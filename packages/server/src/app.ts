@@ -1,0 +1,670 @@
+import {
+  type SendOptions,
+  type Strategy,
+  isStrategy,
+  newId,
+  normalizeBatch,
+  normalizeEmail,
+  timingSafeEqualString,
+} from "@opendevsociety/sendpool-core";
+import {
+  catalog,
+  catalogEntry,
+  getAdapter,
+} from "@opendevsociety/sendpool-providers";
+import { Hono } from "hono";
+import { cors } from "hono/cors";
+import { type Runtime, deliver, ingestEvents, sendBody } from "./send.ts";
+import type { ProviderDraft, Store } from "./store.ts";
+import { VERSION } from "./version.ts";
+
+type Variables = { requestId: string };
+
+export type AppDeps = {
+  store: Store;
+  apiKey: string;
+  fetch?: typeof fetch;
+  now?: () => Date;
+  corsOrigin?: string;
+  publicUrl?: string;
+  serveDashboard?: (urlPath: string) => Promise<Response | null>;
+};
+
+const STRATEGIES: { id: Strategy; summary: string }[] = [
+  {
+    id: "failover",
+    summary:
+      "Try providers in priority order. Lower priority numbers go first. Skip anyone at a ceiling or cooling down.",
+  },
+  {
+    id: "quota",
+    summary:
+      "Prefer the provider with the most room under the ceiling you set.",
+  },
+  {
+    id: "cost",
+    summary:
+      "Prefer the lowest cost per thousand you entered. Ties break on priority.",
+  },
+  {
+    id: "round-robin",
+    summary:
+      "Rotate the starting provider across sends. Later providers are still fallbacks.",
+  },
+];
+
+export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
+  const app = new Hono<{ Variables: Variables }>();
+  const runtime = (): Runtime => ({
+    store: deps.store,
+    fetch: deps.fetch ?? fetch,
+    now: deps.now ?? (() => new Date()),
+  });
+
+  app.use("*", cors({ origin: deps.corsOrigin ?? "*" }));
+  app.use("*", async (c, next) => {
+    const requestId = c.req.header("x-request-id") || newId("req");
+    c.set("requestId", requestId);
+    await next();
+    c.header("x-request-id", requestId);
+    c.header("x-content-type-options", "nosniff");
+    c.header("referrer-policy", "no-referrer");
+  });
+
+  app.get("/health", async (c) => {
+    try {
+      await deps.store.ping();
+      return c.json({ ok: true, version: VERSION });
+    } catch {
+      return c.json(
+        { ok: false, version: VERSION, error: "database unavailable" },
+        503,
+      );
+    }
+  });
+
+  app.use("/emails", (c, next) => authenticate(c, next, deps.apiKey));
+  app.use("/emails/*", (c, next) => authenticate(c, next, deps.apiKey));
+  app.use("/v1/*", (c, next) => authenticate(c, next, deps.apiKey));
+
+  app.post("/emails/batch", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const batch = normalizeBatch(body.value);
+    if (!batch.ok) return error(c, 422, "validation_error", batch.message);
+    const header = readRoutingHeaders(c);
+    if (!header.ok) return error(c, 422, "validation_error", header.message);
+    const key = idempotencyKey(c);
+    const data: Record<string, unknown>[] = [];
+    let failures = 0;
+    for (let index = 0; index < batch.messages.length; index++) {
+      const message = batch.messages[index];
+      if (!message) continue;
+      const outcome = await deliver(runtime(), {
+        email: message.email,
+        options: mergeOptions(message.options, header.options),
+        idempotencyKey: key ? `${key}:${index}` : null,
+        requestId: c.get("requestId"),
+      });
+      if (outcome.status === 200) data.push(outcome.body);
+      else {
+        failures += 1;
+        data.push({ error: outcome.body });
+      }
+    }
+    const status = failures === 0 ? 200 : 207;
+    return c.json({ data }, status);
+  });
+
+  app.post("/emails", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const normalized = normalizeEmail(body.value);
+    if (!normalized.ok)
+      return error(c, 422, "validation_error", normalized.message);
+    const header = readRoutingHeaders(c);
+    if (!header.ok) return error(c, 422, "validation_error", header.message);
+    const outcome = await deliver(runtime(), {
+      email: normalized.email,
+      options: mergeOptions(normalized.options, header.options),
+      idempotencyKey: idempotencyKey(c),
+      requestId: c.get("requestId"),
+    });
+    return c.json(outcome.body, outcome.status);
+  });
+
+  app.get("/emails", async (c) => {
+    const limit = clampLimit(c.req.query("limit"), 25);
+    const sends = await deps.store.listSends(limit);
+    return c.json({ data: sends.map(sendBody) });
+  });
+
+  app.get("/emails/:id", async (c) => {
+    const send = await deps.store.getSend(c.req.param("id"));
+    if (!send) return error(c, 404, "not_found", "Email not found.");
+    const events = await deps.store.listEvents(send.id);
+    return c.json({ ...sendBody(send), events });
+  });
+
+  app.get("/v1/meta", (c) => {
+    return c.json({
+      version: VERSION,
+      publicUrl: deps.publicUrl ?? null,
+      strategies: STRATEGIES,
+      providers: catalog,
+      webhookPath: "/hooks/providers/:id",
+    });
+  });
+
+  app.get("/v1/overview", async (c) => {
+    const [providers, sends, suppressionCount, routes, webhooks] =
+      await Promise.all([
+        deps.store.listProviders(runtime().now()),
+        deps.store.listSends(8),
+        deps.store.countSuppressions(),
+        deps.store.listRoutes(),
+        deps.store.listWebhooks(),
+      ]);
+    return c.json({
+      providers,
+      sends: sends.map(sendBody),
+      suppressionCount,
+      routes,
+      webhooks: webhooks.map(maskWebhook),
+      version: VERSION,
+    });
+  });
+
+  app.get("/v1/providers", async (c) =>
+    c.json({ data: await deps.store.listProviders(runtime().now()) }),
+  );
+
+  app.post("/v1/providers", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const parsed = parseProvider(body.value, false);
+    if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+    if (parsed.draft.id && (await deps.store.getProvider(parsed.draft.id))) {
+      return error(
+        c,
+        409,
+        "conflict",
+        "A provider with that id already exists.",
+      );
+    }
+    try {
+      const created = await deps.store.createProvider(
+        parsed.draft,
+        runtime().now(),
+      );
+      return c.json(created, 201);
+    } catch (err) {
+      if (unique(err))
+        return error(
+          c,
+          409,
+          "conflict",
+          "A provider with that id already exists.",
+        );
+      throw err;
+    }
+  });
+
+  app.patch("/v1/providers/:id", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const current = await deps.store.getProvider(c.req.param("id"));
+    if (!current) return error(c, 404, "not_found", "Provider not found.");
+    const parsed = parseProvider(
+      { ...(body.value as object), kind: current.kind },
+      true,
+    );
+    if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+    const updated = await deps.store.updateProvider(
+      current.id,
+      { ...parsed.draft, id: current.id },
+      runtime().now(),
+    );
+    return c.json(updated);
+  });
+
+  app.delete("/v1/providers/:id", async (c) => {
+    const removed = await deps.store.deleteProvider(c.req.param("id"));
+    if (!removed) return error(c, 404, "not_found", "Provider not found.");
+    return c.json({ deleted: true });
+  });
+
+  app.get("/v1/routes", async (c) =>
+    c.json({ data: await deps.store.listRoutes() }),
+  );
+
+  app.post("/v1/routes", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const parsed = parseRoute(body.value);
+    if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+    return c.json(
+      await deps.store.createRoute(parsed.route, runtime().now()),
+      201,
+    );
+  });
+
+  app.patch("/v1/routes/:id", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const parsed = parseRoute(body.value);
+    if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+    const updated = await deps.store.updateRoute(
+      c.req.param("id"),
+      parsed.route,
+      runtime().now(),
+    );
+    if (!updated) return error(c, 404, "not_found", "Route not found.");
+    return c.json(updated);
+  });
+
+  app.delete("/v1/routes/:id", async (c) => {
+    const removed = await deps.store.deleteRoute(c.req.param("id"));
+    if (!removed) return error(c, 404, "not_found", "Route not found.");
+    return c.json({ deleted: true });
+  });
+
+  app.get("/v1/suppressions", async (c) =>
+    c.json({
+      data: await deps.store.listSuppressions(
+        clampLimit(c.req.query("limit"), 200),
+      ),
+    }),
+  );
+
+  app.post("/v1/suppressions", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok || !body.value || typeof body.value !== "object")
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const record = body.value as Record<string, unknown>;
+    const email =
+      typeof record.email === "string" ? record.email.trim().toLowerCase() : "";
+    if (!email.includes("@"))
+      return error(
+        c,
+        422,
+        "validation_error",
+        "email must be an email address.",
+      );
+    const reason =
+      typeof record.reason === "string" && record.reason.trim()
+        ? record.reason.trim()
+        : "manual";
+    await deps.store.suppress(
+      email,
+      reason,
+      null,
+      typeof record.detail === "string" ? record.detail : null,
+      runtime().now(),
+    );
+    return c.json({ email, reason }, 201);
+  });
+
+  app.delete("/v1/suppressions/:email", async (c) => {
+    const removed = await deps.store.unsuppress(
+      decodeURIComponent(c.req.param("email")),
+    );
+    if (!removed) return error(c, 404, "not_found", "Suppression not found.");
+    return c.json({ deleted: true });
+  });
+
+  app.get("/v1/webhooks", async (c) =>
+    c.json({ data: (await deps.store.listWebhooks()).map(maskWebhook) }),
+  );
+
+  app.post("/v1/webhooks", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok || !body.value || typeof body.value !== "object")
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    const url = (body.value as Record<string, unknown>).url;
+    if (typeof url !== "string" || !/^https?:\/\//.test(url))
+      return error(c, 422, "validation_error", "url must be an http(s) URL.");
+    const created = await deps.store.createWebhook(url, runtime().now());
+    return c.json(created, 201);
+  });
+
+  app.delete("/v1/webhooks/:id", async (c) => {
+    const removed = await deps.store.deleteWebhook(c.req.param("id"));
+    if (!removed) return error(c, 404, "not_found", "Webhook not found.");
+    return c.json({ deleted: true });
+  });
+
+  app.post("/hooks/providers/:id", async (c) => {
+    const provider = await deps.store.getProvider(
+      c.req.param("id"),
+      runtime().now(),
+    );
+    if (!provider) return error(c, 404, "not_found", "Provider not found.");
+    const rawBody = await c.req.text();
+    const headers: Record<string, string> = {};
+    c.req.raw.headers.forEach((value, key) => {
+      headers[key.toLowerCase()] = value;
+    });
+    let adapter: ReturnType<typeof getAdapter>;
+    try {
+      adapter = getAdapter(provider.kind);
+    } catch {
+      return error(c, 422, "validation_error", "This provider has no adapter.");
+    }
+    const input = { rawBody, headers };
+    const call = {
+      providerId: provider.id,
+      secrets: provider.secrets,
+      config: provider.config,
+      fetch: runtime().fetch,
+      now: runtime().now(),
+    };
+    if (adapter.verifyWebhook && !(await adapter.verifyWebhook(input, call))) {
+      return error(
+        c,
+        401,
+        "authentication_error",
+        "Webhook signature was rejected.",
+      );
+    }
+    const events = await adapter.parseWebhook(input, call);
+    const stored = await ingestEvents(runtime(), provider.id, events);
+    return c.json({ received: stored.length });
+  });
+
+  app.all("*", async (c) => {
+    const path = c.req.path;
+    const api =
+      path === "/health" ||
+      path.startsWith("/emails") ||
+      path.startsWith("/v1/") ||
+      path.startsWith("/hooks/");
+    if (
+      !api &&
+      deps.serveDashboard &&
+      (c.req.method === "GET" || c.req.method === "HEAD")
+    ) {
+      const response = await deps.serveDashboard(path);
+      if (response) return response;
+    }
+    return error(c, 404, "not_found", "Not found.");
+  });
+
+  return app;
+}
+
+async function authenticate(
+  c: {
+    req: { header(name: string): string | undefined };
+    json: (body: unknown, status: number) => Response;
+  },
+  next: () => Promise<void>,
+  apiKey: string,
+): Promise<Response | undefined> {
+  const header = c.req.header("authorization") ?? "";
+  const token = header.toLowerCase().startsWith("bearer ")
+    ? header.slice(7).trim()
+    : "";
+  if (!token || !timingSafeEqualString(token, apiKey)) {
+    return error(c, 401, "authentication_error", "Invalid API key.");
+  }
+  await next();
+}
+
+async function readJson(c: { req: { json(): Promise<unknown> } }): Promise<
+  { ok: true; value: unknown } | { ok: false }
+> {
+  try {
+    return { ok: true, value: await c.req.json() };
+  } catch {
+    return { ok: false };
+  }
+}
+
+function error(
+  c: { json: (body: unknown, status: number) => Response },
+  status: 401 | 404 | 409 | 422 | 503,
+  name: string,
+  message: string,
+): Response {
+  return c.json({ statusCode: status, name, message }, status);
+}
+
+function idempotencyKey(c: {
+  req: { header(name: string): string | undefined };
+}): string | null {
+  const key = c.req.header("idempotency-key")?.trim();
+  if (!key) return null;
+  return key.slice(0, 200);
+}
+
+function readRoutingHeaders(c: {
+  req: { header(name: string): string | undefined };
+}): { ok: true; options: SendOptions } | { ok: false; message: string } {
+  const strategyHeader = c.req.header("x-sendpool-strategy");
+  let strategy: Strategy | undefined;
+  if (strategyHeader) {
+    if (!isStrategy(strategyHeader))
+      return {
+        ok: false,
+        message: "X-Sendpool-Strategy is not a known strategy.",
+      };
+    strategy = strategyHeader;
+  }
+  const provider = c.req.header("x-sendpool-provider")?.trim() || undefined;
+  const fallback = (c.req.header("x-sendpool-fallback") ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return { ok: true, options: { strategy, provider, fallback } };
+}
+
+function mergeOptions(body: SendOptions, header: SendOptions): SendOptions {
+  return {
+    strategy: body.strategy ?? header.strategy,
+    provider: body.provider ?? header.provider,
+    fallback: body.fallback.length > 0 ? body.fallback : header.fallback,
+  };
+}
+
+function clampLimit(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+  return Math.min(200, Math.floor(parsed));
+}
+
+function parseProvider(
+  value: unknown,
+  partial: boolean,
+): { ok: true; draft: ProviderDraft } | { ok: false; message: string } {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return { ok: false, message: "Expected a JSON object." };
+  const body = value as Record<string, unknown>;
+  const kind = typeof body.kind === "string" ? body.kind : "";
+  if (!partial && !catalogEntry(kind))
+    return { ok: false, message: "Unknown provider kind." };
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!partial && !name) return { ok: false, message: "name is required." };
+  const id = typeof body.id === "string" ? body.id.trim() : undefined;
+  if (id && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(id))
+    return { ok: false, message: "id must be a lowercase slug." };
+  const secrets = parseSecrets(body.secrets);
+  if (!secrets.ok) return secrets;
+  const config = parseStringRecord(body.config, "config");
+  if (!config.ok) return config;
+  if (!partial && kind !== "mock" && !secrets.secrets.apiKey)
+    return { ok: false, message: "API key is required." };
+  if (
+    !partial &&
+    (kind === "ses" || kind === "mailjet") &&
+    !secrets.secrets.apiSecret
+  ) {
+    return {
+      ok: false,
+      message: "This provider needs a secret key as well as an API key.",
+    };
+  }
+  if (!partial && kind === "ses" && !config.record.region)
+    return { ok: false, message: "SES needs a region." };
+  if (!partial && kind === "mailgun" && !config.record.domain)
+    return { ok: false, message: "Mailgun needs a sending domain." };
+  const priority = optionalInt(body.priority, "priority");
+  if (!priority.ok) return priority;
+  const cost = optionalNumber(body.costPerThousand, "costPerThousand");
+  if (!cost.ok) return cost;
+  const daily = optionalLimit(body.dailyLimit, "dailyLimit");
+  if (!daily.ok) return daily;
+  const monthly = optionalLimit(body.monthlyLimit, "monthlyLimit");
+  if (!monthly.ok) return monthly;
+  return {
+    ok: true,
+    draft: {
+      id,
+      kind,
+      name,
+      secrets: secrets.secrets,
+      config: config.record,
+      enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
+      priority: priority.value,
+      costPerThousand: cost.value,
+      dailyLimit: daily.value,
+      monthlyLimit: monthly.value,
+    },
+  };
+}
+
+function parseRoute(
+  value: unknown,
+):
+  | { ok: true; route: Parameters<Store["createRoute"]>[0] }
+  | { ok: false; message: string } {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return { ok: false, message: "Expected a JSON object." };
+  const body = value as Record<string, unknown>;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!name) return { ok: false, message: "name is required." };
+  if (typeof body.strategy !== "string" || !isStrategy(body.strategy))
+    return { ok: false, message: "strategy is not recognised." };
+  let providerIds: string[] | null = null;
+  if (body.providerIds != null) {
+    if (
+      !Array.isArray(body.providerIds) ||
+      body.providerIds.some((id) => typeof id !== "string")
+    ) {
+      return {
+        ok: false,
+        message: "providerIds must be an array of provider ids.",
+      };
+    }
+    providerIds = body.providerIds as string[];
+  }
+  const tag =
+    typeof body.tag === "string" && body.tag.trim() ? body.tag.trim() : null;
+  const fromDomain =
+    typeof body.fromDomain === "string" && body.fromDomain.trim()
+      ? body.fromDomain.trim().toLowerCase()
+      : null;
+  return {
+    ok: true,
+    route: {
+      name,
+      strategy: body.strategy,
+      providerIds,
+      tag,
+      fromDomain,
+      isDefault: body.isDefault === true,
+      enabled: body.enabled !== false,
+    },
+  };
+}
+
+function parseSecrets(value: unknown):
+  | {
+      ok: true;
+      secrets: { apiKey?: string; apiSecret?: string; webhookSecret?: string };
+    }
+  | { ok: false; message: string } {
+  if (value == null) return { ok: true, secrets: {} };
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return { ok: false, message: "secrets must be an object." };
+  const record = value as Record<string, unknown>;
+  const secrets: ProviderDraft["secrets"] = {};
+  for (const key of ["apiKey", "apiSecret", "webhookSecret"] as const) {
+    if (record[key] == null) continue;
+    if (typeof record[key] !== "string")
+      return { ok: false, message: `secrets.${key} must be a string.` };
+    secrets[key] = record[key];
+  }
+  return { ok: true, secrets };
+}
+
+function parseStringRecord(
+  value: unknown,
+  label: string,
+):
+  | { ok: true; record: Record<string, string> }
+  | { ok: false; message: string } {
+  if (value == null) return { ok: true, record: {} };
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return { ok: false, message: `${label} must be an object.` };
+  const record: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== "string")
+      return { ok: false, message: `${label}.${key} must be a string.` };
+    record[key] = entry;
+  }
+  return { ok: true, record };
+}
+
+function optionalInt(
+  value: unknown,
+  label: string,
+): { ok: true; value?: number } | { ok: false; message: string } {
+  if (value == null) return { ok: true };
+  if (typeof value !== "number" || !Number.isInteger(value))
+    return { ok: false, message: `${label} must be an integer.` };
+  return { ok: true, value };
+}
+
+function optionalNumber(
+  value: unknown,
+  label: string,
+): { ok: true; value?: number } | { ok: false; message: string } {
+  if (value == null) return { ok: true };
+  if (typeof value !== "number" || value < 0)
+    return {
+      ok: false,
+      message: `${label} must be a number that is zero or more.`,
+    };
+  return { ok: true, value };
+}
+
+function optionalLimit(
+  value: unknown,
+  label: string,
+): { ok: true; value?: number | null } | { ok: false; message: string } {
+  if (value === undefined) return { ok: true };
+  if (value === null) return { ok: true, value: null };
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return {
+      ok: false,
+      message: `${label} must be a whole number, or null for no ceiling.`,
+    };
+  }
+  return { ok: true, value };
+}
+
+function maskWebhook<T extends { secret: string }>(webhook: T): T {
+  return { ...webhook, secret: `••••${webhook.secret.slice(-4)}` };
+}
+
+function unique(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /unique/i.test(message);
+}

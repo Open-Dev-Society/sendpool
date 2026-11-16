@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import { planRoute } from "./plan.ts";
+import type { ProviderSnapshot } from "./types.ts";
+
+const now = new Date("2026-11-16T12:00:00.000Z");
+
+function provider(
+  overrides: Partial<ProviderSnapshot> & Pick<ProviderSnapshot, "id">,
+): ProviderSnapshot {
+  return {
+    kind: "mock",
+    enabled: true,
+    priority: 100,
+    costPerThousand: 0,
+    dailyLimit: null,
+    dailyUsed: 0,
+    monthlyLimit: null,
+    monthlyUsed: 0,
+    cooldownUntil: null,
+    ...overrides,
+  };
+}
+
+describe("planRoute", () => {
+  it("orders failover by priority", () => {
+    const plan = planRoute({
+      strategy: "failover",
+      providers: [
+        provider({ id: "b", priority: 20 }),
+        provider({ id: "a", priority: 10 }),
+      ],
+      recipientCount: 1,
+      now,
+    });
+    expect(plan.order).toEqual(["a", "b"]);
+  });
+
+  it("skips disabled, cooling, and exhausted providers", () => {
+    const plan = planRoute({
+      strategy: "failover",
+      providers: [
+        provider({ id: "off", enabled: false, priority: 1 }),
+        provider({
+          id: "hot",
+          priority: 2,
+          cooldownUntil: "2026-11-16T13:00:00.000Z",
+        }),
+        provider({ id: "day", priority: 3, dailyLimit: 1, dailyUsed: 1 }),
+        provider({ id: "month", priority: 4, monthlyLimit: 2, monthlyUsed: 2 }),
+        provider({ id: "ok", priority: 5 }),
+      ],
+      recipientCount: 1,
+      now,
+    });
+    expect(plan.order).toEqual(["ok"]);
+    expect(plan.skipped.map((skip) => skip.id)).toEqual([
+      "off",
+      "hot",
+      "day",
+      "month",
+    ]);
+  });
+
+  it("does not start a send that would cross a ceiling", () => {
+    const plan = planRoute({
+      strategy: "failover",
+      providers: [provider({ id: "tight", dailyLimit: 2, dailyUsed: 1 })],
+      recipientCount: 2,
+      now,
+    });
+    expect(plan.order).toEqual([]);
+  });
+
+  it("prefers the provider with the most remaining quota", () => {
+    const plan = planRoute({
+      strategy: "quota",
+      providers: [
+        provider({
+          id: "small",
+          priority: 1,
+          monthlyLimit: 100,
+          monthlyUsed: 90,
+        }),
+        provider({
+          id: "large",
+          priority: 5,
+          monthlyLimit: 1000,
+          monthlyUsed: 10,
+        }),
+      ],
+      recipientCount: 1,
+      now,
+    });
+    expect(plan.order).toEqual(["large", "small"]);
+  });
+
+  it("prefers the cheaper provider and breaks ties with priority", () => {
+    const plan = planRoute({
+      strategy: "cost",
+      providers: [
+        provider({ id: "pricey", costPerThousand: 1.2, priority: 1 }),
+        provider({ id: "second", costPerThousand: 0.1, priority: 20 }),
+        provider({ id: "first", costPerThousand: 0.1, priority: 10 }),
+      ],
+      recipientCount: 1,
+      now,
+    });
+    expect(plan.order).toEqual(["first", "second", "pricey"]);
+  });
+
+  it("rotates round-robin and advances the cursor", () => {
+    const providers = [
+      provider({ id: "a", priority: 1 }),
+      provider({ id: "b", priority: 2 }),
+      provider({ id: "c", priority: 3 }),
+    ];
+    const first = planRoute({
+      strategy: "round-robin",
+      providers,
+      recipientCount: 1,
+      now,
+      roundRobinCursor: 0,
+    });
+    const second = planRoute({
+      strategy: "round-robin",
+      providers,
+      recipientCount: 1,
+      now,
+      roundRobinCursor: first.nextCursor,
+    });
+    expect(first.order).toEqual(["a", "b", "c"]);
+    expect(second.order).toEqual(["b", "c", "a"]);
+    expect(second.nextCursor).toBe(2);
+  });
+
+  it("uses an explicit provider and fallbacks and ignores the rest of the pool", () => {
+    const plan = planRoute({
+      strategy: "cost",
+      preferred: "preferred",
+      fallbacks: ["backup"],
+      providers: [
+        provider({ id: "cheap", costPerThousand: 0, priority: 1 }),
+        provider({
+          id: "preferred",
+          costPerThousand: 9,
+          dailyLimit: 1,
+          dailyUsed: 1,
+        }),
+        provider({ id: "backup", costPerThousand: 9 }),
+      ],
+      recipientCount: 1,
+      now,
+    });
+    expect(plan.order).toEqual(["backup"]);
+    expect(plan.skipped.some((skip) => skip.id === "preferred")).toBe(true);
+    expect(plan.order).not.toContain("cheap");
+  });
+
+  it("reports an unknown preferred provider", () => {
+    const plan = planRoute({
+      strategy: "failover",
+      preferred: "missing",
+      providers: [provider({ id: "a" })],
+      recipientCount: 1,
+      now,
+    });
+    expect(plan.order).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { id: "missing", reason: "unknown provider" },
+    ]);
+  });
+});

@@ -1,0 +1,22 @@
+{
+  "name": "@opendevsociety/sendpool-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sendpool HTTP API. The same Hono app runs on Node and Cloudflare Workers.",
+  "scripts": {
+    "dev": "node --watch src/node.ts",
+    "start": "node src/node.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opendevsociety/sendpool-core": "workspace:*",
+    "@opendevsociety/sendpool-providers": "workspace:*",
+    "hono": "^4.10.4",
+    "postgres": "^3.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

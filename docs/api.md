@@ -1,0 +1,124 @@
+# HTTP API
+
+Base URL is the host you run, for example `http://localhost:8787`.
+
+Authenticated routes take `Authorization: Bearer <SENDPOOL_API_KEY>`. `GET /health` and `POST /hooks/providers/:id` do not.
+
+Send a request id with `X-Request-Id` if you have one. Otherwise Sendpool generates one and returns it on the response.
+
+## Send
+
+`POST /emails` accepts the Resend send shape.
+
+```json
+{
+  "from": "Ada <ada@example.com>",
+  "to": ["one@example.com"],
+  "cc": ["two@example.com"],
+  "bcc": [],
+  "reply_to": "reply@example.com",
+  "subject": "Hello",
+  "html": "<p>Hello</p>",
+  "text": "Hello",
+  "headers": { "X-Entity": "42" },
+  "tags": [{ "name": "stream", "value": "receipts" }],
+  "attachments": [{ "filename": "note.txt", "content": "<base64>" }],
+  "sendpool": {
+    "strategy": "failover",
+    "provider": "postmark-main",
+    "fallback": ["ses-main"]
+  }
+}
+```
+
+`sendpool` is stripped before a provider sees the message. The same three fields can be sent as headers: `X-Sendpool-Strategy`, `X-Sendpool-Provider`, `X-Sendpool-Fallback` (comma-separated). A header fills a field the body left empty. The body wins when both set a strategy, a provider, or a fallback list.
+
+`react` is rejected. Render React Email in your app and send `html`. `scheduled_at` is rejected. Sendpool sends immediately.
+
+`Idempotency-Key` stores the outcome. A repeat of a successful key returns the original id and does not call a provider again. A key that is still in flight returns 409. A failed key can be retried.
+
+A success looks like:
+
+```json
+{
+  "id": "em_…",
+  "provider": "mock-backup",
+  "provider_message_id": "mock_…",
+  "attempts": [
+    { "provider": "mock-primary", "status": "failed", "retryable": true, "error": "mock provider is rate limited" },
+    { "provider": "mock-backup", "status": "sent", "retryable": false, "error": null }
+  ]
+}
+```
+
+`GET /emails/:id` adds `events`. `GET /emails?limit=25` lists recent sends. Bodies are not stored.
+
+## Batch
+
+`POST /emails/batch` takes a JSON array, at most 100 messages, each with the same shape as `POST /emails`. Each message is routed on its own, so one provider failure does not fail the rest.
+
+When every message is accepted the status is 200 and the body is `{ "data": [ { "id": "…" } ] }`. When at least one message fails the status is **207** and failed items are `{ "error": { "statusCode", "name", "message" } }`. That differs from Resend, which does not return a mixed batch. An `Idempotency-Key` on the batch becomes one key per index: `<key>:0`, `<key>:1`.
+
+## Routing
+
+| Strategy | Order |
+|---|---|
+| `failover` | Ascending `priority`. Lower numbers first. |
+| `quota` | Most remaining room under your ceiling. A null ceiling counts as unlimited. |
+| `cost` | Ascending `costPerThousand` in US dollars. You set the number. Ties use priority. |
+| `round-robin` | Rotates the start through the failover order. The rest of the list is the fallback. |
+
+Providers that are disabled, cooling down, or short of daily or monthly ceiling for this recipient count are skipped. An explicit `provider` plus `fallback` tries only that list.
+
+Failover continues after HTTP 429, 408, 402, 5xx, a timeout, a quota error, or an authentication error (so one bad key does not block the route). It stops on a permanent 4xx such as a rejected sender. A timeout may already have been accepted by that provider. See `SECURITY.md`.
+
+Quota windows are UTC calendar days and UTC calendar months. Each recipient in To, Cc, and Bcc counts as one.
+
+## Webhooks in
+
+Point a provider at `POST /hooks/providers/<provider id>`.
+
+Resend: set the provider webhook secret to the `whsec_…` signing secret. Mailgun: set it to the HTTP webhook signing key. Everyone else: set a shared secret and send it as `X-Sendpool-Webhook-Secret`, `Authorization: Bearer <secret>`, or HTTP basic auth (the password is the secret). Postmark can use the basic-auth fields in its webhook settings.
+
+Events are normalised to `email.delivered`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `email.deferred`, `email.unsubscribed`. Hard bounces, complaints, and unsubscribes join the suppression list. Soft bounces and deferrals do not. Sendpool also emits `email.accepted` when a provider accepts a send. That is not a delivery.
+
+## Webhooks out
+
+`POST /v1/webhooks` with `{ "url": "https://example.com/hooks/sendpool" }` returns the signing secret once.
+
+Each event is a JSON POST:
+
+```json
+{
+  "id": "evt_…",
+  "type": "email.bounced",
+  "created_at": "2026-11-16T12:00:00.000Z",
+  "data": {
+    "email_id": "em_…",
+    "provider": "postmark-main",
+    "provider_message_id": "…",
+    "to": "person@example.com",
+    "reason": "unknown user"
+  }
+}
+```
+
+Header `X-Sendpool-Signature` is `t=<unix>,v1=<hex>`. The hex is HMAC-SHA256 of `${t}.${rawBody}` using the endpoint secret.
+
+## Everything else
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | `{ "ok": true, "version": "0.1.0" }` |
+| GET | `/v1/meta` | Strategies and the provider catalog, including form fields |
+| GET | `/v1/overview` | Providers with quota, recent sends, routes, webhook endpoints |
+| GET, POST | `/v1/providers` | List or connect. Secrets are write-only. |
+| PATCH, DELETE | `/v1/providers/:id` | Update or remove. An empty secret field keeps the saved value. |
+| GET, POST | `/v1/routes` | List or create |
+| PATCH, DELETE | `/v1/routes/:id` | Update or delete |
+| GET, POST | `/v1/suppressions` | List or add `{ "email", "reason" }` |
+| DELETE | `/v1/suppressions/:email` | Remove |
+| GET, POST | `/v1/webhooks` | List (secret masked) or create |
+| DELETE | `/v1/webhooks/:id` | Remove |
+
+Errors use `{ "statusCode", "name", "message" }`, the same shape Resend uses, plus `attempts` or `skipped` when routing ran.

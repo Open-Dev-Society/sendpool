@@ -1,0 +1,25 @@
+name: Bug report
+description: Something in Sendpool behaved wrongly.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you sent, what you expected, and what Sendpool did. Do not paste API keys.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to reproduce
+      description: Commands, provider kind (not the key), and whether the mock provider was involved.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true

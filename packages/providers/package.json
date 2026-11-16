@@ -1,0 +1,21 @@
+{
+  "name": "@opendevsociety/sendpool-providers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Email provider adapters for Sendpool. HTTP only, no provider SDKs.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opendevsociety/sendpool-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,22 @@
+name = "sendpool"
+main = "src/worker.ts"
+compatibility_date = "2026-11-16"
+workers_dev = true
+
+# Static dashboard. Build it first: pnpm --filter @opendevsociety/sendpool-dashboard build
+[assets]
+directory = "../dashboard/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sendpool"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+SENDPOOL_CORS_ORIGIN = "*"
+# Set SENDPOOL_API_KEY, SENDPOOL_SECRET, and optionally SENDPOOL_SEED_MOCK
+# with `wrangler secret put`, not in this file.

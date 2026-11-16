@@ -128,6 +128,14 @@ dist
 # pnpm
 .pnpm-store
 
+# Sendpool local state
+data/
+*.sqlite
+*.sqlite-*
+*.sqlite-journal
+.wrangler/
+.dev.vars
+
 # yarn v3
 .pnp.*
 .yarn/*
