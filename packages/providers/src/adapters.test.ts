@@ -1,0 +1,561 @@
+import {
+  type OutboundEmail,
+  type ProviderAdapter,
+  type ProviderCallContext,
+  bytesToBase64,
+  utf8,
+} from "@opendevsociety/sendpool-core";
+import { hex } from "@opendevsociety/sendpool-core";
+import { describe, expect, it } from "vitest";
+import { brevo } from "./adapters/brevo.ts";
+import { elasticemail } from "./adapters/elasticemail.ts";
+import { mailersend } from "./adapters/mailersend.ts";
+import { mailgun } from "./adapters/mailgun.ts";
+import { mailjet } from "./adapters/mailjet.ts";
+import { mailtrap } from "./adapters/mailtrap.ts";
+import { mock } from "./adapters/mock.ts";
+import { plunk } from "./adapters/plunk.ts";
+import { postmark } from "./adapters/postmark.ts";
+import { resend } from "./adapters/resend.ts";
+import { sendgrid } from "./adapters/sendgrid.ts";
+import { deriveSigningKey, ses, sha256Hex } from "./adapters/ses.ts";
+import { smtp2go } from "./adapters/smtp2go.ts";
+import { verifyMailgun, verifySvix } from "./webhook.ts";
+
+const email: OutboundEmail = {
+  from: "Ada <ada@example.com>",
+  to: ["one@example.com"],
+  cc: ["cc@example.com"],
+  bcc: [],
+  replyTo: "reply@example.com",
+  subject: "Hello",
+  html: "<p>Hello</p>",
+  text: "Hello",
+  headers: { "X-Entity": "42" },
+  tags: [{ name: "stream", value: "receipts" }],
+  attachments: [],
+};
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
+  return new Response(body == null ? null : JSON.stringify(body), {
+    status,
+    headers,
+  });
+}
+
+function ctx(
+  fetchImpl: typeof fetch,
+  extra: Partial<ProviderCallContext> = {},
+): ProviderCallContext {
+  return {
+    providerId: extra.providerId ?? "prov",
+    secrets: { apiKey: "key", apiSecret: "secret", ...extra.secrets },
+    config: extra.config ?? {},
+    fetch: fetchImpl,
+    idempotencyKey: "idem-1",
+    now: new Date("2026-11-16T12:00:00.000Z"),
+    ...extra,
+  };
+}
+
+describe("adapter sends", () => {
+  it("posts a Resend-shaped body", async () => {
+    const seen = await capture(resend, jsonResponse({ id: "re_1" }), {});
+    expect(seen.url).toBe("https://api.resend.com/emails");
+    expect(seen.headers.authorization).toBe("Bearer key");
+    expect(seen.headers["idempotency-key"]).toBe("idem-1");
+    expect(seen.json).toMatchObject({
+      from: email.from,
+      to: email.to,
+      subject: "Hello",
+      html: email.html,
+    });
+  });
+
+  it("signs an SES request and reads MessageId", async () => {
+    const seen = await capture(ses, jsonResponse({ MessageId: "ses_1" }), {
+      config: { region: "us-east-1" },
+    });
+    expect(seen.url).toBe(
+      "https://email.us-east-1.amazonaws.com/v2/email/outbound-emails",
+    );
+    expect(seen.headers.authorization).toContain("AWS4-HMAC-SHA256");
+    expect(seen.headers["x-amz-date"]).toBe("20261116T120000Z");
+    expect(seen.json).toMatchObject({
+      FromEmailAddress: "Ada <ada@example.com>",
+    });
+  });
+
+  it("calls Postmark with the server token", async () => {
+    const seen = await capture(
+      postmark,
+      jsonResponse({ ErrorCode: 0, Message: "OK", MessageID: "pm_1" }),
+      {},
+    );
+    expect(seen.url).toBe("https://api.postmarkapp.com/email");
+    expect(seen.headers["x-postmark-server-token"]).toBe("key");
+    expect(seen.json).toMatchObject({
+      From: email.from,
+      MessageStream: "outbound",
+    });
+  });
+
+  it("calls Mailgun with basic auth and the domain", async () => {
+    const seen = await capture(
+      mailgun,
+      jsonResponse({ id: "<mg_1>", message: "Queued" }),
+      { config: { domain: "mg.example.com" } },
+    );
+    expect(seen.url).toBe("https://api.mailgun.net/v3/mg.example.com/messages");
+    expect(seen.headers.authorization).toBe(`Basic ${btoa("api:key")}`);
+    expect(seen.form?.get("from")).toBe(email.from);
+    expect(seen.form?.get("to")).toBe("one@example.com");
+  });
+
+  it("calls SendGrid and reads x-message-id", async () => {
+    const seen = await capture(
+      sendgrid,
+      jsonResponse(null, 202, { "x-message-id": "sg_1" }),
+      {},
+    );
+    expect(seen.url).toBe("https://api.sendgrid.com/v3/mail/send");
+    expect(seen.json).toMatchObject({ subject: "Hello" });
+  });
+
+  it("calls Brevo with the api-key header", async () => {
+    const seen = await capture(
+      brevo,
+      jsonResponse({ messageId: "<brevo>" }),
+      {},
+    );
+    expect(seen.url).toBe("https://api.brevo.com/v3/smtp/email");
+    expect(seen.headers["api-key"]).toBe("key");
+  });
+
+  it("calls MailerSend and reads x-message-id", async () => {
+    const seen = await capture(
+      mailersend,
+      jsonResponse(null, 202, { "x-message-id": "ms_1" }),
+      {},
+    );
+    expect(seen.url).toBe("https://api.mailersend.com/v1/email");
+  });
+
+  it("calls SMTP2GO", async () => {
+    const seen = await capture(
+      smtp2go,
+      jsonResponse({ data: { succeeded: 1, failed: 0, email_id: "s2g" } }),
+      {},
+    );
+    expect(seen.url).toBe("https://api.smtp2go.com/v3/email/send");
+    expect(seen.headers["x-smtp2go-api-key"]).toBe("key");
+  });
+
+  it("calls Mailjet v3.1", async () => {
+    const seen = await capture(
+      mailjet,
+      jsonResponse({
+        Messages: [
+          { Status: "success", To: [{ MessageUUID: "mj_1", MessageID: 1 }] },
+        ],
+      }),
+      {},
+    );
+    expect(seen.url).toBe("https://api.mailjet.com/v3.1/send");
+    expect(seen.headers.authorization?.startsWith("Basic ")).toBe(true);
+  });
+
+  it("calls Mailtrap", async () => {
+    const seen = await capture(
+      mailtrap,
+      jsonResponse({ success: true, message_ids: ["mt_1"] }),
+      {},
+    );
+    expect(seen.url).toBe("https://send.api.mailtrap.io/api/send");
+  });
+
+  it("calls Elastic Email v4", async () => {
+    const seen = await capture(
+      elasticemail,
+      jsonResponse({ TransactionID: "tx", MessageID: "ee_1" }),
+      {},
+    );
+    expect(seen.url).toBe(
+      "https://api.elasticemail.com/v4/emails/transactional",
+    );
+    expect(seen.headers["x-elasticemail-apikey"]).toBe("key");
+  });
+
+  it("calls Plunk and refuses to hide cc", async () => {
+    const plain: OutboundEmail = { ...email, cc: [], bcc: [] };
+    const seen = await capture(
+      plunk,
+      jsonResponse({ success: true, data: { emails: [{ email: "pl_1" }] } }),
+      {},
+      plain,
+    );
+    expect(seen.url).toBe("https://next-api.useplunk.com/v1/send");
+    await expect(
+      plunk.send(
+        email,
+        ctx(async () => jsonResponse({})),
+      ),
+    ).rejects.toMatchObject({ retryable: true });
+  });
+
+  it("classifies HTTP 429 as retryable and HTTP 422 as permanent", async () => {
+    await expect(
+      resend.send(
+        email,
+        ctx(async () => jsonResponse({ message: "rate limit" }, 429)),
+      ),
+    ).rejects.toMatchObject({
+      retryable: true,
+      kind: "retryable",
+      status: 429,
+    });
+    await expect(
+      resend.send(
+        email,
+        ctx(async () => jsonResponse({ message: "invalid from" }, 422)),
+      ),
+    ).rejects.toMatchObject({
+      retryable: false,
+      kind: "permanent",
+    });
+    await expect(
+      resend.send(
+        email,
+        ctx(async () => jsonResponse({ message: "bad key" }, 401)),
+      ),
+    ).rejects.toMatchObject({
+      kind: "auth",
+      retryable: true,
+    });
+  });
+});
+
+describe("adapter webhooks", () => {
+  const call = { providerId: "p", secrets: { apiKey: "k" }, config: {}, fetch };
+
+  it("parses provider payloads into one event vocabulary", async () => {
+    const first = async (value: ReturnType<ProviderAdapter["parseWebhook"]>) =>
+      (await value)[0];
+    expect(
+      await first(
+        resend.parseWebhook(
+          raw({
+            type: "email.bounced",
+            data: {
+              email_id: "1",
+              to: ["a@b.co"],
+              bounce: { type: "Permanent", message: "unknown" },
+            },
+          }),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "bounced",
+      suppress: true,
+      email: "a@b.co",
+    });
+    expect(
+      await first(
+        postmark.parseWebhook(
+          raw({
+            RecordType: "Bounce",
+            Type: "HardBounce",
+            MessageID: "pm",
+            Email: "a@b.co",
+            Description: "gone",
+          }),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "bounced",
+      suppress: true,
+    });
+    expect(
+      (
+        await first(
+          postmark.parseWebhook(
+            raw({
+              RecordType: "Bounce",
+              Type: "Transient",
+              MessageID: "pm",
+              Email: "a@b.co",
+            }),
+            call,
+          ),
+        )
+      )?.type,
+    ).toBe("deferred");
+    expect(
+      await first(
+        sendgrid.parseWebhook(
+          raw([
+            {
+              event: "spamreport",
+              email: "a@b.co",
+              sg_message_id: "sg.1",
+              timestamp: 1,
+            },
+          ]),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "complained",
+      suppress: true,
+    });
+    expect(
+      await first(
+        mailgun.parseWebhook(
+          raw({
+            "event-data": {
+              event: "failed",
+              severity: "permanent",
+              recipient: "a@b.co",
+              reason: "bounce",
+              message: { headers: { "message-id": "mg" } },
+            },
+          }),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "bounced",
+      suppress: true,
+    });
+    expect(
+      (
+        await first(
+          brevo.parseWebhook(
+            raw({ event: "hardBounce", email: "a@b.co", "message-id": "br" }),
+            call,
+          ),
+        )
+      )?.type,
+    ).toBe("bounced");
+    expect(
+      await first(
+        mailersend.parseWebhook(
+          raw({
+            type: "activity.soft_bounced",
+            data: { email: { id: "ms", recipient: { email: "a@b.co" } } },
+          }),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "deferred",
+      suppress: false,
+    });
+    expect(
+      (
+        await first(
+          smtp2go.parseWebhook(
+            raw({ event: "unsubscribe", rcpt: "a@b.co", email_id: "s" }),
+            call,
+          ),
+        )
+      )?.type,
+    ).toBe("unsubscribed");
+    expect(
+      (
+        await first(
+          mailjet.parseWebhook(
+            raw({ event: "unsub", email: "a@b.co", MessageID: 9 }),
+            call,
+          ),
+        )
+      )?.type,
+    ).toBe("unsubscribed");
+    expect(
+      (
+        await first(
+          mailtrap.parseWebhook(
+            raw({
+              events: [
+                { event: "delivery", email: "a@b.co", message_id: "mt" },
+              ],
+            }),
+            call,
+          ),
+        )
+      )?.type,
+    ).toBe("delivered");
+    expect(
+      await first(
+        elasticemail.parseWebhook(
+          raw({
+            status: "Error",
+            to: "a@b.co",
+            messageid: "ee",
+            category: "NoMailbox",
+          }),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "bounced",
+      suppress: true,
+    });
+    expect(
+      await first(
+        plunk.parseWebhook(
+          raw({
+            event: "email.bounce",
+            data: { email: "a@b.co", emailId: "pl" },
+          }),
+          call,
+        ),
+      ),
+    ).toMatchObject({
+      type: "bounced",
+      suppress: true,
+    });
+    await expect(
+      ses.parseWebhook(
+        raw({
+          notificationType: "Complaint",
+          mail: { messageId: "ses" },
+          complaint: { complainedRecipients: [{ emailAddress: "a@b.co" }] },
+        }),
+        call,
+      ),
+    ).resolves.toMatchObject([
+      { type: "complained", email: "a@b.co", suppress: true },
+    ]);
+  });
+
+  it("verifies Svix and Mailgun signatures", async () => {
+    const secret = `whsec_${bytesToBase64(utf8("super-secret-key"))}`;
+    const rawBody = JSON.stringify({ type: "email.delivered" });
+    const id = "msg_1";
+    const timestamp = "1700000000";
+    const key = await crypto.subtle.importKey(
+      "raw",
+      utf8("super-secret-key"),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const mac = new Uint8Array(
+      await crypto.subtle.sign(
+        "HMAC",
+        key,
+        utf8(`${id}.${timestamp}.${rawBody}`),
+      ),
+    );
+    const signature = `v1,${bytesToBase64(mac)}`;
+    const input = {
+      rawBody,
+      headers: {
+        "svix-id": id,
+        "svix-timestamp": timestamp,
+        "svix-signature": signature,
+      },
+    };
+    expect(await verifySvix(input, secret)).toBe(true);
+    expect(await verifySvix({ ...input, rawBody: "{}" }, secret)).toBe(false);
+
+    const signingKey = "mailgun-key";
+    const token = "token";
+    const mgKey = await crypto.subtle.importKey(
+      "raw",
+      utf8(signingKey),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const mgMac = hex(
+      await crypto.subtle.sign("HMAC", mgKey, utf8(`${timestamp}${token}`)),
+    );
+    const mgBody = JSON.stringify({
+      signature: { timestamp, token, signature: mgMac },
+      "event-data": { event: "delivered" },
+    });
+    expect(
+      await verifyMailgun({ rawBody: mgBody, headers: {} }, signingKey),
+    ).toBe(true);
+    expect(await verifyMailgun({ rawBody: mgBody, headers: {} }, "other")).toBe(
+      false,
+    );
+  });
+});
+
+describe("mock provider", () => {
+  it("fails over styles of error and synthesizes a bounce", async () => {
+    await expect(
+      mock.send(email, ctx(fetch, { config: { failMode: "always-429" } })),
+    ).rejects.toMatchObject({ status: 429, retryable: true });
+    await expect(
+      mock.send(email, ctx(fetch, { config: { failMode: "timeout" } })),
+    ).rejects.toMatchObject({ kind: "timeout" });
+    const result = await mock.send(
+      { ...email, to: ["bounce@example.com"], cc: [] },
+      ctx(fetch, { config: { failMode: "never" } }),
+    );
+    expect(result.providerMessageId.startsWith("mock_")).toBe(true);
+    expect(result.syntheticEvents?.[0]).toMatchObject({
+      type: "bounced",
+      email: "bounce@example.com",
+      suppress: true,
+    });
+  });
+});
+
+describe("SES signing key", () => {
+  it("matches the published AWS example and the empty-payload hash", async () => {
+    const key = await deriveSigningKey(
+      "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+      "20120215",
+      "us-east-1",
+      "iam",
+    );
+    expect(hex(key)).toBe(
+      "f4780e2d9f65fa895f9c67b32ce1baf0b0d8a43505a000a1a9e090d414db404d",
+    );
+    expect(await sha256Hex("")).toBe(
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    );
+  });
+});
+
+function raw(body: unknown) {
+  return { rawBody: JSON.stringify(body), headers: {} };
+}
+
+async function capture(
+  adapter: ProviderAdapter,
+  response: Response,
+  extra: Partial<ProviderCallContext>,
+  message: OutboundEmail = email,
+): Promise<{
+  url: string;
+  headers: Record<string, string>;
+  json: unknown;
+  form?: FormData;
+}> {
+  let url = "";
+  let headers: Record<string, string> = {};
+  let json: unknown;
+  let form: FormData | undefined;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    url = String(input);
+    headers = Object.fromEntries(new Headers(init?.headers).entries());
+    if (typeof init?.body === "string") json = JSON.parse(init.body);
+    if (init?.body instanceof FormData) form = init.body;
+    return response;
+  };
+  const result = await adapter.send(message, ctx(fetchImpl, extra));
+  expect(result.providerMessageId.length).toBeGreaterThan(0);
+  return { url, headers, json, form };
+}

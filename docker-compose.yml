@@ -1,0 +1,31 @@
+services:
+  sendpool:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      SENDPOOL_API_KEY: ${SENDPOOL_API_KEY:-sp_dev_change_me}
+      SENDPOOL_SECRET: ${SENDPOOL_SECRET:-dev-only-secret-change-me}
+      SENDPOOL_SEED_MOCK: ${SENDPOOL_SEED_MOCK:-true}
+      SENDPOOL_PUBLIC_URL: ${SENDPOOL_PUBLIC_URL:-http://localhost:8787}
+      DATABASE_PATH: /data/sendpool.sqlite
+    volumes:
+      - sendpool-data:/data
+    restart: unless-stopped
+
+  # Optional. Start with: docker compose --profile postgres up
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: sendpool
+      POSTGRES_PASSWORD: sendpool
+      POSTGRES_DB: sendpool
+    ports:
+      - "5432:5432"
+    volumes:
+      - sendpool-postgres:/var/lib/postgresql/data
+
+volumes:
+  sendpool-data:
+  sendpool-postgres:

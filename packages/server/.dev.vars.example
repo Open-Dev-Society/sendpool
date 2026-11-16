@@ -1,0 +1,4 @@
+SENDPOOL_API_KEY=replace-me
+SENDPOOL_SECRET=replace-me-with-a-long-random-string
+SENDPOOL_SEED_MOCK=true
+SENDPOOL_PUBLIC_URL=http://localhost:8787
