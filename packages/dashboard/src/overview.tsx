@@ -6,7 +6,7 @@ import { STRATEGY, StrategyPicker } from "./forms.tsx";
 import { Log } from "./pages.tsx";
 import { nextInLine } from "./routing.ts";
 import { ServiceTable } from "./table.tsx";
-import { Bar, Figure, Ground, Icon, full, usd } from "./ui.tsx";
+import { Bar, Figure, Icon, full, usd } from "./ui.tsx";
 
 const ROWS = 6;
 
@@ -186,7 +186,6 @@ function Latest({ overview, meta, run }: Shell) {
        "subject":"Hello","text":"It works"}'`;
   return (
     <section className="latest">
-      <Ground />
       <header>
         <h2>Latest sends</h2>
         <a className="more-link" href="#/sends">

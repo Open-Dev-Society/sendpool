@@ -179,28 +179,6 @@ output {
   outline-offset: 2px;
 }
 
-/* Digits */
-.digits {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-}
-.digits canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-/* Takes the height a page has left, so nothing ends in an empty panel. */
-.ground {
-  position: relative;
-  isolation: isolate;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  pointer-events: none;
-  mask-image: linear-gradient(180deg, transparent, #000 45%);
-}
-
 /* Glass */
 .glass {
   border: 1px solid rgb(255 255 255 / 25%);
@@ -373,8 +351,15 @@ input[type="checkbox"]:checked {
   display: flex;
   min-width: 0;
   overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 6%);
   border-radius: 26px;
-  background: #0b0208;
+  /* A low pink light where the panel is empty. */
+  background: radial-gradient(
+      130% 42% at 70% 84%,
+      rgb(255 90 168 / 15%),
+      transparent
+    )
+    var(--panel);
 }
 .side {
   /* Its menus open over the panel beside it. */
@@ -382,7 +367,7 @@ input[type="checkbox"]:checked {
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px;
+  padding: 15px;
 }
 .side > .glass:not(footer) {
   display: flex;
@@ -1151,32 +1136,28 @@ main:focus {
 .day {
   position: relative;
 }
-/* A quiet day prints its zero. */
+/* A quiet day leaves a mark on the axis. */
 .zero {
   position: absolute;
-  inset: auto 0 5px;
-  color: #8a5a6d;
-  font-size: 8px;
-  line-height: 8px;
-  text-align: center;
+  right: 0;
+  bottom: 1px;
+  width: min(17px, 100% - 1px);
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 12%);
 }
+/* Lit from its top edge, fading toward the axis. */
 .bar-part {
   position: absolute;
   right: 0;
   width: min(17px, 100% - 1px);
   min-height: 2px;
-  padding-left: 2px;
-  border-top: 2px solid var(--tone);
-  border-radius: 3px 3px 0 0;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 18%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 25%, transparent);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  line-height: 8px;
-  text-align: center;
-  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(
+    var(--tone) 2px,
+    color-mix(in srgb, var(--tone) 58%, transparent) 2px,
+    color-mix(in srgb, var(--tone) 16%, transparent)
+  );
 }
 .tip {
   position: absolute;
@@ -1231,11 +1212,6 @@ figcaption {
   flex-direction: column;
   min-width: 0;
   min-height: 240px;
-}
-.latest > .ground {
-  position: absolute;
-  inset: 112px 0 0;
-  z-index: -1;
 }
 .latest > header {
   display: flex;
@@ -1699,11 +1675,6 @@ td .round {
   color: var(--dim);
   text-align: center;
 }
-.empty > .ground {
-  position: absolute;
-  inset: 30% 0 0;
-  z-index: -1;
-}
 .empty h2 {
   color: var(--ink);
 }
@@ -1716,9 +1687,6 @@ td .round {
 }
 .latest .empty {
   min-height: 160px;
-}
-.latest .empty > .ground {
-  display: none;
 }
 
 /* Menus, dialogs, toast */
