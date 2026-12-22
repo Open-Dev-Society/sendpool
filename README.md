@@ -228,6 +228,13 @@ Official API use with the customer's own key is how these APIs are meant to be u
 
 Adapter tests mock HTTP. They lock the URL, the auth header, and a sample webhook payload. The AWS SigV4 signing key matches the published example (`20120215`, `us-east-1`, service `iam`). No adapter was called against a live provider account from this repository.
 
+To check your own accounts, connect them in the dashboard, then send one real message with an attachment through each. It uses your quota:
+
+```bash
+SENDPOOL_API_KEY=replace-me LIVE_FROM="You <you@your-domain.com>" LIVE_TO=you@example.com \
+  node examples/live-check.ts
+```
+
 Treat these as unverified until you send a real message and compare it with the current docs:
 
 - SES attachment `RawContent` is the base64 string documented for JSON blobs. Not confirmed with a live call.
