@@ -8,6 +8,7 @@ import {
 } from "@opendevsociety/sendpool-core";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { smtp, smtpTarget } from "./adapters/smtp.ts";
+import { catalogEntry } from "./catalog.ts";
 import {
   type FakeOptions,
   type Identity,
