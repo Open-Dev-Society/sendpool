@@ -36,7 +36,10 @@ export type ProviderRecord = {
   name: string;
   enabled: boolean;
   priority: number;
-  costPerThousand: number;
+  /** US dollars. Null means nobody has entered a price yet. */
+  costPerThousand: number | null;
+  /** Emails a month the plan already covers. */
+  includedMonthly?: number | null;
   dailyLimit: number | null;
   dailyUsed: number;
   monthlyLimit: number | null;
@@ -44,6 +47,25 @@ export type ProviderRecord = {
   cooldownUntil: string | null;
   lastError: string | null;
   config: Record<string, string>;
+};
+
+export type DailyStat = {
+  date: string;
+  provider: string;
+  sent: number;
+  failed: number;
+  delivered: number;
+  bounced: number;
+};
+
+export type Savings = {
+  emails: number;
+  freeEmails: number;
+  unpricedEmails: number;
+  spent: number;
+  baseline: number | null;
+  baselineProvider: string | null;
+  saved: number | null;
 };
 
 export type CatalogField = {
