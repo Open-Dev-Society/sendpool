@@ -1875,7 +1875,7 @@ th.date {
     width: 25%;
   }
   th.date {
-    width: 138px;
+    width: 158px;
   }
   .services {
     --cols: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 88px;
