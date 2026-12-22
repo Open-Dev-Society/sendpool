@@ -194,7 +194,7 @@ export function Menu({
 export const keepFocus = () =>
   requestAnimationFrame(() => {
     if (document.activeElement === document.body)
-      document.querySelector("main")?.focus();
+      document.querySelector("main")?.focus({ preventScroll: true });
   });
 
 export function Dialog({

@@ -102,13 +102,16 @@ export function App() {
       try {
         await task();
         await refresh();
-        // Without a message, success only clears an error that was there before it.
+        // An error that came up while this ran is newer, so it stays. Without a
+        // message, success only clears an error that was there before it.
         setToast((shown) =>
-          done
-            ? { text: done, bad: false }
-            : shown?.bad && shown === before
-              ? null
-              : shown,
+          shown?.bad && shown !== before
+            ? shown
+            : done
+              ? { text: done, bad: false }
+              : shown?.bad
+                ? null
+                : shown,
         );
         keepFocus();
         return true;
@@ -147,6 +150,9 @@ export function App() {
   useEffect(() => {
     const change = () => {
       setPath(readPath());
+      // The page scrolls on a phone, the panel on a desktop.
+      scrollTo(0, 0);
+      document.querySelector("main")?.scrollTo(0, 0);
       keepFocus();
       // An error belongs to the page it happened on; "connected" can follow along.
       setToast((shown) => (shown?.bad ? null : shown));

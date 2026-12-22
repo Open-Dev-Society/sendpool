@@ -1962,6 +1962,8 @@ dialog .well:has(> .picker) > input {
   color: var(--ink);
   translate: -50% 0;
   animation: toast 180ms ease-out;
+  /* Good news has nothing to press, so what it covers stays usable. */
+  pointer-events: none;
 }
 .toast > .icon {
   color: var(--mint);
@@ -1972,6 +1974,7 @@ dialog .well:has(> .picker) > input {
 }
 .toast.bad {
   padding: 5px 5px 5px 12px;
+  pointer-events: auto;
 }
 .toast.bad > .icon {
   color: var(--coral);
@@ -2217,7 +2220,7 @@ dialog .well:has(> .picker) > input {
 
 @media (max-width: 1023px) {
   th:first-child {
-    width: 26%;
+    width: 30%;
   }
   .app {
     grid-template-columns: minmax(0, 1fr);
@@ -2260,6 +2263,10 @@ dialog .well:has(> .picker) > input {
   }
   .bar h1 {
     max-width: 100%;
+  }
+  /* The title keeps its row, so the state sits with the buttons below. */
+  .crumb + h1 {
+    flex: 1 1 calc(100% - 110px);
   }
   .bar .state {
     flex: 1;
