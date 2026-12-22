@@ -68,19 +68,14 @@ export function Volume({
       failed: sum.failed + sum.bounced,
     };
     // Failed stands on the axis, then accepted, then delivered.
-    let total = 0;
-    const parts = (["failed", "accepted", "delivered"] as const)
-      .filter((part) => count[part] > 0 && !hidden.includes(part))
-      .map((part) => {
-        const from = total;
-        total += count[part];
-        return { part, from, value: count[part] };
-      });
+    const parts = (["failed", "accepted", "delivered"] as const).filter(
+      (part) => count[part] > 0 && !hidden.includes(part),
+    );
     return {
       name: shortDay.format(Date.now() - back * DAY),
       count,
       parts,
-      total,
+      total: parts.reduce((sum, part) => sum + count[part], 0),
     };
   });
   const step = niceStep(Math.max(...bars.map((bar) => bar.total)));
@@ -134,14 +129,13 @@ export function Volume({
                 aria-label={`${bar.name}: ${bar.count.delivered} delivered, ${bar.count.accepted} accepted, ${bar.count.failed} failed`}
               >
                 <span className="lamps">
-                  {bar.parts.map(({ part, from, value }) => (
+                  {bar.parts.map((part) => (
                     <span
                       key={part}
                       className={`bar-part ${part}`}
                       style={
                         {
-                          "--start": `${(from / top) * 100}%`,
-                          "--end": `${((from + value) / top) * 100}%`,
+                          "--size": `${(bar.count[part] / top) * 100}%`,
                         } as CSSProperties
                       }
                     />

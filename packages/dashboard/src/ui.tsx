@@ -105,6 +105,7 @@ export function Menu({
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties>({});
   const root = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const toggle = () => {
     const box = root.current?.getBoundingClientRect();
     if (box) {
@@ -124,11 +125,15 @@ export function Menu({
   };
   useEffect(() => {
     if (!open) return;
+    // In the top layer nothing it opens from can clip it.
+    list.current?.showPopover();
     const close = (event: Event) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      // One press closes this list, not the menu it sits in as well.
+      event.preventDefault();
       setOpen(false);
       root.current?.querySelector("button")?.focus();
     };
@@ -160,7 +165,7 @@ export function Menu({
         {trigger}
       </button>
       {open ? (
-        <div className="popover" style={place}>
+        <div ref={list} popover="manual" className="popover" style={place}>
           {items?.map((item) => (
             <button
               type="button"
@@ -252,12 +257,12 @@ export function Toast({
   // Each message is its own element (keyed by the caller), so it is shown once
   // and the browser hides it when it is removed.
   useEffect(() => {
-    if (!bad) ref.current?.showPopover();
-  }, [bad]);
+    ref.current?.showPopover();
+  }, []);
   return createPortal(
     <div
       ref={ref}
-      popover={bad ? undefined : "manual"}
+      popover="manual"
       className={bad ? "toast bad" : "toast"}
       role={bad ? "alert" : "status"}
     >

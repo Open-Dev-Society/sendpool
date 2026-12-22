@@ -222,6 +222,7 @@ export function App() {
         current={page === "p" ? argument : ""}
         onForget={() => signOut("")}
       />
+      <div className="scrim" />
       <main tabIndex={-1}>
         {page === "sends" ? (
           <SendsPage {...shell} provider={argument} />
@@ -292,6 +293,18 @@ function Side({
       id="menu"
       className="side"
       popover="auto"
+      onToggle={(event) => {
+        if (event.newState === "open") setInert(true);
+        // A tap outside leaves the keyboard nowhere: back to the menu button.
+        else if (document.activeElement === document.body)
+          document
+            .querySelector<HTMLElement>(".topbar button")
+            ?.focus({ preventScroll: true });
+      }}
+      onBeforeToggle={(event) => {
+        // Before the browser hands focus back to the menu button.
+        if (event.newState === "closed") setInert(false);
+      }}
       onClick={(event) => {
         if ((event.target as Element).closest("a")) close();
       }}
@@ -396,6 +409,12 @@ function Side({
       </footer>
     </aside>
   );
+}
+
+/** Keeps the keyboard in the open menu. The scrim keeps taps off the page. */
+function setInert(inert: boolean) {
+  for (const part of document.querySelectorAll<HTMLElement>("main, .topbar"))
+    part.inert = inert;
 }
 
 /** Phones and tablets: the name, and the button that brings the menu in. */
