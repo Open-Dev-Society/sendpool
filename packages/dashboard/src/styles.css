@@ -534,6 +534,10 @@ input[type="checkbox"]:checked {
   font-size: 12px;
   line-height: 17px;
 }
+/* Only the open menu shows it, on phones and tablets. */
+.scrim {
+  display: none;
+}
 main {
   position: relative;
   display: flex;
@@ -1166,24 +1170,24 @@ main:focus {
 /* A column of lamps on one grid, lit up to the day's count. */
 .lamps {
   position: absolute;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow: hidden;
   inset: 0 0 1px auto;
   width: min(17px, 100% - 3px);
   background: rgb(255 255 255 / 4%);
   mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 5px);
 }
+/* Every count above zero keeps a lamp of its own, however busy the chart is. */
 .bar-part {
-  --from: round(var(--start), 5px);
-  position: absolute;
-  inset: auto 0 var(--from);
-  height: max(5px, round(var(--end), 5px) - var(--from));
+  flex: none;
+  height: max(5px, round(var(--size), 5px));
   background: linear-gradient(
     var(--tone),
     color-mix(in srgb, var(--tone) 52%, #0d0d0f)
   );
 }
-/* Even one failure in a busy day keeps a lamp. */
 .bar-part.failed {
-  z-index: 1;
   background: var(--tone);
 }
 .tip {
@@ -1748,7 +1752,9 @@ td .round {
 }
 .popover {
   position: fixed;
-  z-index: 20;
+  inset: auto;
+  margin: 0;
+  color: inherit;
   display: grid;
   gap: 3px;
   min-width: 236px;
@@ -2287,21 +2293,41 @@ dialog .well:has(> .picker) > input {
     translate: 0;
     animation: slide 260ms cubic-bezier(0.2, 0, 0, 1);
   }
-  .side::backdrop {
+  /* A backdrop lets taps through to the page, so this takes them. It stays
+     until the menu is gone, which covers the tap that closes it. */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 7;
     background: rgb(4 3 5 / 74%);
     opacity: 0;
-    transition: opacity 260ms, overlay 260ms allow-discrete, display 260ms
-      allow-discrete;
+    transition: opacity 260ms, display 260ms allow-discrete;
   }
-  .side:popover-open::backdrop {
+  .side:popover-open ~ .scrim {
+    display: block;
     opacity: 1;
     animation: fade 260ms;
+  }
+  html {
+    /* Focused controls stop below the top bar. */
+    scroll-padding-top: 96px;
   }
   html:has(.side:popover-open) {
     overflow: hidden;
   }
 }
 
+/* A phone on its side: pages and services scroll as one list. */
+@media (max-width: 1023px) and (max-height: 760px) {
+  .side > .glass > .well:not(.endpoint) {
+    overflow-y: auto;
+  }
+  .side .connected,
+  .connected > div {
+    flex: none;
+    overflow: visible;
+  }
+}
 @media (max-width: 767px) {
   /* A finger needs 40px. */
   .side nav a,
@@ -2358,6 +2384,15 @@ dialog .well:has(> .picker) > input {
 }
 
 @media (max-width: 639px) {
+  .day:nth-child(-n + 11) .tip {
+    left: 0;
+    translate: 0 0;
+  }
+  .day:nth-last-child(-n + 11) .tip {
+    right: 0;
+    left: auto;
+    translate: 0 0;
+  }
   input:not([type="checkbox"]),
   select {
     /* Smaller text makes iOS zoom the page. */
