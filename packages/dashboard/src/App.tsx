@@ -17,6 +17,7 @@ import {
   savedKey,
   seedOf,
 } from "./api.ts";
+import { DigitField } from "./digits.tsx";
 import { NewProvider } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import { OverviewPage } from "./overview.tsx";
@@ -265,6 +266,7 @@ function Side({
   }, [copied]);
   return (
     <aside className="side">
+      <DigitField glow="side" rim />
       <div className="glass">
         <Brand />
         <div className="well">
@@ -363,11 +365,14 @@ function Brand() {
   );
 }
 
-/** Everything before the app itself. */
+/** Everything before the app itself, on the full digit panel. */
 function Gate({ children }: { children: ReactNode }) {
   return (
     <div className="gate">
-      <div>{children}</div>
+      <div>
+        <DigitField glow="side" rim />
+        {children}
+      </div>
     </div>
   );
 }

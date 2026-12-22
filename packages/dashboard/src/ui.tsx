@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { DigitField } from "./digits.tsx";
 
 /* Icons share one 24px grid and one stroke, and take their colour from text. */
 const PATHS = {
@@ -313,9 +314,23 @@ export function Figure({
   );
 }
 
-/** What a page says when it has nothing to list. */
+/** What a page says when it has nothing to list, over the digit field. */
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+  return (
+    <div className="empty">
+      <Ground />
+      {children}
+    </div>
+  );
+}
+
+/** Digits on the ground of a panel. In a page it takes the height that is left. */
+export function Ground() {
+  return (
+    <div className="ground" aria-hidden="true">
+      <DigitField glow="panel" />
+    </div>
+  );
 }
 
 export function Field({

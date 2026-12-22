@@ -1,5 +1,6 @@
 import { type CSSProperties, useState } from "react";
 import type { DailyStat } from "./api.ts";
+import { GLYPHS } from "./digits.tsx";
 import { full, short } from "./ui.tsx";
 
 const DAY = 86_400_000;
@@ -51,6 +52,13 @@ const SERIES = [
   ["failed", "Failed", undefined],
 ] as const;
 type Series = (typeof SERIES)[number][0];
+
+/** What a bar is printed with: two digits a line, brightest at its top. */
+const PRINT = Array.from(
+  { length: 160 },
+  (_, line) =>
+    `${GLYPHS[Math.max(2, 11 - Math.floor(line / 5))]}${GLYPHS[Math.max(1, 10 - Math.floor((line + 2) / 5))]}`,
+).join(" ");
 
 /** One stacked bar per day: delivered, accepted without confirmation, failed. */
 export function Volume({
@@ -133,7 +141,7 @@ export function Volume({
                 role="img"
                 aria-label={`${bar.name}: ${bar.count.delivered} delivered, ${bar.count.accepted} accepted, ${bar.count.failed} failed`}
               >
-                {bar.total === 0 ? <span className="zero" /> : null}
+                {bar.total === 0 ? <span className="zero">0</span> : null}
                 {bar.parts.map(({ part, from, value }) => (
                   <span
                     key={part}
@@ -142,7 +150,9 @@ export function Volume({
                       bottom: `calc(${(from / top) * 100}% + 1px)`,
                       height: `calc(${(value / top) * 100}% - 2px)`,
                     }}
-                  />
+                  >
+                    {PRINT}
+                  </span>
                 ))}
                 <span className="tip">
                   <b>{bar.name}</b>
