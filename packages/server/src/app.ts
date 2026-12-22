@@ -11,6 +11,7 @@ import {
   catalog,
   catalogEntry,
   getAdapter,
+  smtpTarget,
 } from "@opendevsociety/sendpool-providers";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -198,6 +199,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
       return error(c, 422, "validation_error", "Request body must be JSON.");
     const parsed = parseProvider(body.value, false);
     if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+    const problem = smtpProblem(parsed.draft);
+    if (problem) return error(c, 422, "validation_error", problem);
     if (parsed.draft.id && (await deps.store.getProvider(parsed.draft.id))) {
       return error(
         c,
@@ -235,6 +238,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
       true,
     );
     if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+    const problem = smtpProblem(parsed.draft, current);
+    if (problem) return error(c, 422, "validation_error", problem);
     const updated = await deps.store.updateProvider(
       current.id,
       { ...parsed.draft, id: current.id },
@@ -498,6 +503,35 @@ function sinceDays(value: string | undefined, now: Date): Date {
   return since;
 }
 
+/**
+ * What is wrong with an SMTP provider as it would be saved, if anything. An edit is judged
+ * together with what is stored, the way updateProvider merges it: a blank secret keeps the
+ * saved one, a blank setting removes it.
+ */
+function smtpProblem(
+  draft: ProviderDraft,
+  current?: {
+    secrets: { apiKey?: string; apiSecret?: string };
+    config: Record<string, string>;
+  },
+): string | undefined {
+  if (draft.kind !== "smtp") return undefined;
+  const { secrets = {}, config = {} } = draft;
+  // Renaming or disabling must work even for a provider that was saved broken.
+  if (current && !Object.keys({ ...secrets, ...config }).length)
+    return undefined;
+  const username = secrets.apiKey || current?.secrets.apiKey;
+  if (!username?.trim()) return "SMTP needs a username (secrets.apiKey).";
+  const password = secrets.apiSecret || current?.secrets.apiSecret;
+  if (!password?.trim()) return "SMTP needs a password (secrets.apiSecret).";
+  try {
+    smtpTarget({ ...current?.config, ...config });
+    return undefined;
+  } catch (err) {
+    return err instanceof Error ? err.message : "Invalid SMTP settings.";
+  }
+}
+
 function parseProvider(
   value: unknown,
   partial: boolean,
@@ -517,7 +551,7 @@ function parseProvider(
   if (!secrets.ok) return secrets;
   const config = parseStringRecord(body.config, "config");
   if (!config.ok) return config;
-  if (!partial && kind !== "mock" && !secrets.secrets.apiKey)
+  if (!partial && kind !== "mock" && kind !== "smtp" && !secrets.secrets.apiKey)
     return { ok: false, message: "API key is required." };
   if (
     !partial &&

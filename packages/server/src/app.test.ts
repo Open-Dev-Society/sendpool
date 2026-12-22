@@ -477,6 +477,63 @@ describe("sendpool http", () => {
     });
   });
 
+  it("refuses SMTP settings that cannot work, on create and on edit", async () => {
+    const app = testApp();
+    const call = async (method: string, path: string, body: unknown) => {
+      const response = await app.request(path, {
+        method,
+        headers: {
+          authorization: `Bearer ${API_KEY}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      const json = (await response.json()) as { message?: string };
+      return [response.status, json.message] as const;
+    };
+    const secrets = { apiKey: "ada", apiSecret: "good" };
+    const config = { host: "mail.example.com", port: "587" };
+    const base = { id: "relay", kind: "smtp", name: "Relay", secrets, config };
+    for (const [change, message] of [
+      [{ secrets: {} }, /username/],
+      [{ secrets: { apiKey: "ada" } }, /password/],
+      [{ secrets: { apiKey: "ada", apiSecret: "  " } }, /password/],
+      [{ config: {} }, /host/],
+      [{ config: { host: "https://mail.example.com" } }, /host/],
+      [{ config: { ...config, port: "99999" } }, /port/],
+      [{ config: { ...config, security: "none" } }, /security/],
+      [{ config: { service: "nope" } }, /Unknown SMTP service/],
+      [{ config: { service: "mailcow" } }, /mailcow needs a host/],
+    ] as const) {
+      const [status, text] = await call("POST", "/v1/providers", {
+        ...base,
+        ...change,
+      });
+      expect(status).toBe(422);
+      expect(text).toMatch(message);
+    }
+    expect(await store.getProvider("relay")).toBeUndefined();
+    expect((await call("POST", "/v1/providers", base))[0]).toBe(201);
+
+    const patch = (body: unknown) => call("PATCH", "/v1/providers/relay", body);
+    expect((await patch({ config: { port: "0" } }))[1]).toMatch(/port/);
+    expect((await patch({ config: { host: "" } }))[1]).toMatch(/host/);
+    expect((await patch({ config: { port: "465" } }))[0]).toBe(200);
+    expect(
+      (await patch({ config: { host: "", port: "", service: "gmail" } }))[0],
+    ).toBe(200);
+    expect(await store.getProvider("relay")).toMatchObject({
+      secrets,
+      config: { service: "gmail" },
+    });
+
+    // One saved before this check existed can still be switched off.
+    await store.createProvider({ id: "old", kind: "smtp", name: "Old" });
+    const old = (body: unknown) => call("PATCH", "/v1/providers/old", body);
+    expect((await old({ enabled: false, config: {} }))[0]).toBe(200);
+    expect((await old({ config }))[1]).toMatch(/username/);
+  });
+
   it("sends a batch as independent messages", async () => {
     const app = testApp();
     const response = await authed(app, "/emails/batch", {

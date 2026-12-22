@@ -13,6 +13,7 @@ import { mailersend } from "./adapters/mailersend.ts";
 import { mailgun } from "./adapters/mailgun.ts";
 import { mailjet } from "./adapters/mailjet.ts";
 import { mailtrap } from "./adapters/mailtrap.ts";
+import { mandrill } from "./adapters/mandrill.ts";
 import { mock } from "./adapters/mock.ts";
 import { plunk } from "./adapters/plunk.ts";
 import { postmark } from "./adapters/postmark.ts";
@@ -20,7 +21,10 @@ import { resend } from "./adapters/resend.ts";
 import { sendgrid } from "./adapters/sendgrid.ts";
 import { deriveSigningKey, ses, sha256Hex } from "./adapters/ses.ts";
 import { smtp2go } from "./adapters/smtp2go.ts";
-import { verifyMailgun, verifySvix } from "./webhook.ts";
+import { sparkpost } from "./adapters/sparkpost.ts";
+import { zeptomail } from "./adapters/zeptomail.ts";
+import { catalog, listAdapters } from "./index.ts";
+import { hmacBase64, verifyMailgun, verifySvix } from "./webhook.ts";
 
 const email: OutboundEmail = {
   from: "Ada <ada@example.com>",
@@ -61,6 +65,16 @@ function ctx(
     ...extra,
   };
 }
+
+describe("catalog", () => {
+  it("has an adapter for every entry", () => {
+    expect(catalog.map(({ id }) => id).sort()).toEqual(
+      listAdapters()
+        .map(({ id }) => id)
+        .sort(),
+    );
+  });
+});
 
 describe("adapter sends", () => {
   it("posts a Resend-shaped body", async () => {
@@ -205,6 +219,96 @@ describe("adapter sends", () => {
         ctx(async () => jsonResponse({})),
       ),
     ).rejects.toMatchObject({ retryable: true });
+  });
+
+  it("calls Mandrill, and reports refusals inside a 200", async () => {
+    const answer = [
+      { email: "one@example.com", status: "sent", _id: "md_1" },
+      {
+        email: "cc@example.com",
+        status: "rejected",
+        _id: "md_2",
+        reject_reason: "hard-bounce",
+      },
+    ];
+    const seen = await capture(mandrill, jsonResponse(answer), {});
+    expect(seen.url).toBe("https://mandrillapp.com/api/1.4/messages/send");
+    expect(seen.json).toMatchObject({
+      key: "key",
+      message: {
+        from_email: "ada@example.com",
+        from_name: "Ada",
+        to: [
+          { email: "one@example.com", type: "to" },
+          { email: "cc@example.com", type: "cc" },
+        ],
+        headers: { "X-Entity": "42", "Reply-To": "reply@example.com" },
+        tags: ["receipts"],
+      },
+    });
+    await expect(
+      mandrill.send(
+        email,
+        ctx(async () => jsonResponse(answer)),
+      ),
+    ).resolves.toMatchObject({
+      messageIds: ["md_1"],
+      syntheticEvents: [{ email: "cc@example.com", suppress: true }],
+    });
+    await expect(
+      mandrill.send(
+        email,
+        ctx(async () => jsonResponse(answer.slice(1))),
+      ),
+    ).rejects.toMatchObject({ kind: "permanent", retryable: false });
+  });
+
+  it("calls SparkPost without letting it evaluate the message", async () => {
+    const seen = await capture(
+      sparkpost,
+      jsonResponse({ results: { id: "sp_1", total_accepted_recipients: 2 } }),
+      { config: { region: "eu" } },
+      { ...email, bcc: ["hidden@example.com"], html: "a{b}c {{x}}" },
+    );
+    expect(seen.url).toBe("https://api.eu.sparkpost.com/api/v1/transmissions");
+    expect(seen.headers.authorization).toBe("key");
+    expect(seen.headers["idempotency-key"]).toBe("idem-1");
+    const open = "{{opening_single_curly()}}";
+    const close = "{{closing_single_curly()}}";
+    expect(seen.json).toMatchObject({
+      recipients: [
+        { address: { email: "one@example.com" } },
+        { address: { email: "cc@example.com", header_to: "one@example.com" } },
+        {
+          address: {
+            email: "hidden@example.com",
+            header_to: "one@example.com",
+          },
+        },
+      ],
+      content: {
+        from: { email: "ada@example.com", name: "Ada" },
+        html: `a{b}c ${open}${open}x${close}${close}`,
+        headers: { CC: "cc@example.com" },
+      },
+    });
+    expect(JSON.stringify(seen.json).match(/hidden@example/g)).toHaveLength(1);
+  });
+
+  it("calls ZeptoMail with the key's scheme once", async () => {
+    const seen = await capture(
+      zeptomail,
+      jsonResponse({ request_id: "zm_1", message: "OK" }, 201),
+      { secrets: { apiKey: "Zoho-enczapikey abc" } },
+    );
+    expect(seen.url).toBe("https://cpaas.zoho.com/v1.1/email");
+    expect(seen.headers.authorization).toBe("Zoho-enczapikey abc");
+    expect(seen.json).toMatchObject({
+      from: { address: "ada@example.com", name: "Ada" },
+      to: [{ email_address: { address: "one@example.com" } }],
+      reply_to: [{ address: "reply@example.com" }],
+      htmlbody: "<p>Hello</p>",
+    });
   });
 
   it("classifies HTTP 429 as retryable and HTTP 422 as permanent", async () => {
@@ -433,6 +537,126 @@ describe("adapter webhooks", () => {
     ).resolves.toMatchObject([
       { type: "complained", email: "a@b.co", suppress: true },
     ]);
+  });
+
+  it("parses and verifies Mandrill, SparkPost and ZeptoMail", async () => {
+    const batch = JSON.stringify([
+      {
+        event: "hard_bounce",
+        ts: 1700000000,
+        _id: "md",
+        msg: { _id: "md", email: "a@b.co", diag: "550 gone" },
+      },
+      { event: "reject", _id: "md2", msg: { email: "c@d.co" } },
+    ]);
+    const form = {
+      rawBody: new URLSearchParams({ mandrill_events: batch }).toString(),
+      headers: {},
+    };
+    expect(await mandrill.parseWebhook(form, call)).toMatchObject([
+      { type: "bounced", email: "a@b.co", providerMessageId: "md" },
+      { type: "bounced", suppress: false },
+    ]);
+    const webhookUrl = "https://x.example/hooks/providers/m";
+    const signed = (secret: string) => ({
+      ...call,
+      config: { webhookUrl },
+      secrets: { apiKey: "k", webhookSecret: secret },
+    });
+    const mandrillInput = {
+      ...form,
+      headers: {
+        "x-mandrill-signature": await hmacBase64(
+          "SHA-1",
+          "secret",
+          `${webhookUrl}mandrill_events${batch}`,
+        ),
+      },
+    };
+    expect(
+      await mandrill.verifyWebhook?.(mandrillInput, signed("secret")),
+    ).toBe(true);
+    expect(await mandrill.verifyWebhook?.(mandrillInput, signed("other"))).toBe(
+      false,
+    );
+    expect(await mandrill.verifyWebhook?.(form, signed("secret"))).toBe(false);
+
+    expect(
+      await sparkpost.parseWebhook(
+        raw([
+          { msys: {} },
+          {
+            msys: {
+              message_event: {
+                type: "bounce",
+                bounce_class: "10",
+                transmission_id: "sp",
+                rcpt_to: "A@b.co",
+                timestamp: "1460989507",
+              },
+            },
+          },
+          {
+            msys: {
+              message_event: { type: "bounce", bounce_class: "50" },
+            },
+          },
+        ]),
+        call,
+      ),
+    ).toMatchObject([
+      {
+        type: "bounced",
+        suppress: true,
+        email: "a@b.co",
+        providerMessageId: "sp",
+      },
+      { type: "bounced", suppress: false },
+    ]);
+
+    const zepto = raw({
+      event_name: ["hardbounce"],
+      event_message: [
+        {
+          request_id: "zm",
+          event_data: [
+            {
+              object: "hardbounce",
+              details: [
+                {
+                  bounced_recipient: "a@b.co",
+                  diagnostic_message: "bad-mailbox",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(await zeptomail.parseWebhook(zepto, call)).toMatchObject([
+      {
+        type: "bounced",
+        suppress: true,
+        email: "a@b.co",
+        providerMessageId: "zm",
+      },
+    ]);
+    const mac = await hmacBase64("SHA-256", "secret", zepto.rawBody);
+    const zeptoInput = {
+      ...zepto,
+      headers: {
+        "producer-signature": `ts=1;s=${encodeURIComponent(mac)};s-algorithm=HmacSHA256`,
+      },
+    };
+    expect(await zeptomail.verifyWebhook?.(zeptoInput, signed("secret"))).toBe(
+      true,
+    );
+    expect(await zeptomail.verifyWebhook?.(zeptoInput, signed("other"))).toBe(
+      false,
+    );
+    expect(await zeptomail.verifyWebhook?.(zepto, signed("secret"))).toBe(
+      false,
+    );
   });
 
   it("verifies Svix and Mailgun signatures", async () => {

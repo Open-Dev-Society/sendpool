@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import type { Socket } from "node:net";
 import tls from "node:tls";
 import {
   type OutboundEmail,
@@ -7,7 +9,7 @@ import {
   utf8,
 } from "@opendevsociety/sendpool-core";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { smtp, smtpTarget } from "./adapters/smtp.ts";
+import { smtp, smtpTarget, whenReady } from "./adapters/smtp.ts";
 import { catalogEntry } from "./catalog.ts";
 import {
   type FakeOptions,
@@ -179,6 +181,29 @@ describe("smtp send", () => {
     await expect(smtp.send(base, ctx())).rejects.toMatchObject(timeout);
   });
 
+  it.each([
+    [{ tls: true, stallAt: "EHLO" }],
+    [{ stallAt: "STARTTLS" }],
+    [{ stallAt: "HANDSHAKE" }],
+    [{ stallAt: "AUTH" }],
+    [{ tls: true, stallAt: "MAIL" }],
+  ])("gives up on a relay that goes quiet %o", async (options) => {
+    const { ctx } = await start(options);
+    await expect(
+      smtp.send(base, ctx({ timeoutMs: 200 })),
+    ).rejects.toMatchObject({ kind: "timeout", retryable: true });
+  });
+
+  it("gives up on TLS that is never answered", async () => {
+    const { ctx } = await start({ silent: true });
+    const call = ctx({ timeoutMs: 200 });
+    call.config = { ...call.config, security: "tls" };
+    await expect(smtp.send(base, call)).rejects.toMatchObject({
+      kind: "timeout",
+      retryable: true,
+    });
+  });
+
   it("treats a connection lost after the message as a timeout", async () => {
     const { server, ctx } = await start();
     await expect(
@@ -228,6 +253,48 @@ describe("smtp send", () => {
     );
     expect(server.messages[0]?.to).toEqual(["one@example.com"]);
     expect(server.messages[0]?.raw).not.toMatch(/^(Bcc|X-Evil):/im);
+  });
+});
+
+describe("connecting", () => {
+  /** Like a workerd socket: destroying it emits nothing. */
+  function mute() {
+    let destroyed = 0;
+    const socket = Object.assign(new EventEmitter(), {
+      destroy: () => {
+        destroyed++;
+      },
+    });
+    const results: (Error | null)[] = [];
+    const wait = (ms: number) =>
+      whenReady(socket as unknown as Socket, "connect", ms, (error) =>
+        results.push(error),
+      );
+    return { socket, results, wait, destroyed: () => destroyed };
+  }
+  const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+  it("times out by itself, once, and drops a late connection", async () => {
+    const { socket, results, wait, destroyed } = mute();
+    wait(10);
+    await pause(30);
+    expect(results).toEqual([expect.any(Error)]);
+    expect(destroyed()).toBe(1);
+    // An unheard "error" would throw here.
+    socket.emit("error", new Error("late"));
+    socket.emit("connect");
+    expect(results).toHaveLength(1);
+    expect(destroyed()).toBe(2);
+  });
+
+  it("hands a connected socket over and stops the timer", async () => {
+    const { socket, results, wait, destroyed } = mute();
+    wait(10);
+    socket.emit("connect");
+    await pause(30);
+    expect(results).toEqual([null]);
+    expect(destroyed()).toBe(0);
+    expect(socket.listenerCount("error")).toBe(0);
   });
 });
 

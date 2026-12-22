@@ -2,7 +2,7 @@
 
 Why stick to one email provider? Use them all through one API: higher limits, no downtime, lower cost.
 
-Sendpool is an open-source, self-hostable email router from [Open Dev Society](https://opendevsociety.org). You bring the API keys you already have for Resend, Amazon SES, Postmark, Mailgun, SendGrid, Brevo, MailerSend, SMTP2GO, Mailjet, Mailtrap, Elastic Email, or Plunk. Sendpool gives you one send API, spreads each provider's quota, fails over when a provider is down or capped, and turns bounces into one stream.
+Sendpool is an open-source, self-hostable email router from [Open Dev Society](https://opendevsociety.org). You bring the API keys you already have for Resend, Amazon SES, Postmark, Mailgun, SendGrid, Brevo, MailerSend, SMTP2GO, Mailjet, Mailtrap, Elastic Email, Plunk, Mandrill, SparkPost, or ZeptoMail, or the SMTP login of any other service. Sendpool gives you one send API, spreads each provider's quota, fails over when a provider is down or capped, and turns bounces into one stream.
 
 It is a router, not a pile of free accounts. One account per provider. Your keys. See [Provider terms](#provider-terms).
 
@@ -118,9 +118,47 @@ SMTP ingest is not in v1. Point SMTP apps at a provider directly until that list
 | Mailtrap | Transactional `https://send.api.mailtrap.io/api/send` | Best-effort | Set base URL to `https://bulk.api.mailtrap.io` for the bulk stream. Auth is `Authorization: Bearer`, matching Mailtrap's curl example |
 | Elastic Email | `POST /v4/emails/transactional` | Best-effort status names | `x-elasticemail-apikey` |
 | Plunk | `https://next-api.useplunk.com/v1/send` | Best-effort | Refuses cc/bcc rather than hiding them in `to` |
+| Mandrill | `POST /api/1.4/messages/send` | Delivered, deferral, bounce, reject, spam, unsubscribe, open, click | Mailchimp Transactional. One id per recipient. Signature checked when the webhook URL is filled in |
+| SparkPost | Transmissions API | Delivery, delay, bounce, spam, unsubscribe, open, click | US or EU region. Webhooks are unsigned, so use basic auth |
+| Zoho ZeptoMail | `https://cpaas.zoho.com/v1.1/email` | Bounce, delivered, complaint, open, click | Signature checked. Accounts outside the US data centre can use SMTP |
+| SMTP | Any relay with a login, over STARTTLS or TLS | None: SMTP has no events | 100 services by name, or your own host. See [Any SMTP service](#any-smtp-service) |
 | Mock | Local, no network | Synthetic events from the recipient | `failMode`: `never`, `always-429`, `always-500`, `timeout` |
 
-Loops, Bird, and Zoho ZeptoMail are not in v1. Their APIs were not confirmed for this release.
+Loops is not supported. Its API and its SMTP relay only send templates stored at Loops, not a message you write.
+
+### Any SMTP service
+
+Choose the SMTP provider, then pick your service by name or enter a host. Over the API, `service` is the id from `GET /v1/meta` (the `services` list of the `smtp` entry). `host`, `port` and `security` are optional with a service, and win over its values.
+
+```bash
+curl -sS http://localhost:8787/v1/providers \
+  -H "Authorization: Bearer $SENDPOOL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"kind":"smtp","name":"Fastmail","secrets":{"apiKey":"you@example.com","apiSecret":"an app password"},"config":{"service":"fastmail"}}'
+```
+
+For any other server use `"config":{"host":"smtp.example.com","port":"587","security":"starttls"}`. `apiKey` is the username and `apiSecret` the password.
+
+Each host, port and TLS mode below was read on the provider's own page on 23 December 2026, and every entry links that page. Services in the table above are left out, because their own adapter also reports deliveries and bounces.
+
+| Kind | Services |
+|---|---|
+| Sending | AhaSend, AutoSend, Bird, Emailit, EmailLabs, HubSpot transactional email, Inboxroad, Infobip, JetEmail, Lettermint, Lettr, Maileroo, MailPace, Netcore Email API, SendLayer, SendPost, SendPulse, Sidemail, SMTP.com, SocketLabs, Telnyx Email, Tipimail, turboSMTP, Zoho ZeptoMail |
+| Cloud | Alibaba Cloud DirectMail, Azure Communication Services (being retired), Cloudflare Email Service, NHN Cloud Email, Oracle Cloud Email Delivery, Scaleway Transactional Email, Tencent Cloud SES, Yandex Cloud Postbox |
+| Regional | Acumbamail, blastengine, DashaMail, EngageLab, EnvíaloSimple Transaccional, Mailercloud, Mailketing, SendCloud (sendcloud.net), SMTPeter |
+| Mailbox | Comcast Xfinity, Daum Mail, Disroot, DreamHost, Fastmail, Forward Email, Gandi Mail, Gmail, GMX, Google Workspace, Hetzner webhosting mail, Hostinger Email, Hover, iCloud Mail, ImprovMX, Infomaniak Mail, IONOS Mail, Kolab Now, Loopia, mail.com, Mail.ru, mailbox.org, Mailfence, Mailo, Microsoft 365, Migadu, Namecheap Private Email, OVHcloud MX Plan, Posteo, Proton Mail, Purelymail, QQ Mail, Rackspace Email, Rediffmail Pro, Runbox, Seznam Email, Soverin, STRATO, Tencent Exmail, WEB.DE, Yahoo Mail, Yandex Mail, Zoho Mail, Zone.eu |
+| Self-hosted (you enter the host) | Axigen, cPanel hosted mail, docker-mailserver, Haraka, iRedMail, Maddy, Mail-in-a-Box, mailcow, Mailu, Microsoft Exchange Server, Mox, Postal, Poste.io, Stalwart, Zimbra |
+
+Mailbox providers are for one person's mail. Many cap daily sending, and Fastmail, Zoho, iCloud and Microsoft 365 say no to bulk mail. The `note` on an entry has what the provider's page states. Outlook.com is missing because it only accepts OAuth. Microsoft 365 starts turning password logins off by default at the end of January 2027.
+
+What to expect:
+
+- The connection is always encrypted and the certificate always checked. A server without TLS gets no login. For a private CA on Node, set `NODE_EXTRA_CA_CERTS`.
+- A 4xx reply, a refused login, or a server that does not answer (10 seconds to connect, 30 seconds of silence after that) moves on to the next provider. A 5xx about the sender, recipient or content stops, except for the account's own sending limit.
+- When a server takes some recipients and refuses others, the send counts as sent and does not fail over, so nobody gets it twice. Each refused address becomes a `bounced` event and is not retried. It is suppressed only when the server said the mailbox does not exist.
+- If the connection drops after the message went out, the server may have accepted it. Sendpool fails over, as it does after an HTTP timeout, and that can deliver the message twice.
+- Later bounces go to the From mailbox, not to Sendpool. Tags are not sent.
+- Workers need the `nodejs_compat` flag, which `wrangler.toml` sets. They cannot connect to port 25, and they report a rejected certificate only as an internal error.
 
 ### Free-plan ceilings, as of 22 December 2026
 
@@ -228,6 +266,13 @@ Official API use with the customer's own key is how these APIs are meant to be u
 
 Adapter tests mock HTTP. They lock the URL, the auth header, and a sample webhook payload. The AWS SigV4 signing key matches the published example (`20120215`, `us-east-1`, service `iam`). No adapter was called against a live provider account from this repository.
 
+The SMTP adapter runs against a pretend relay in `packages/providers/src/fake-smtp.ts`, on Node in the tests and by hand in `wrangler dev`. No SMTP service in the list was contacted. To repeat the Workers check, start the relay, then start `wrangler dev` with the certificate it prints and connect to `127.0.0.1`, port 2587 (STARTTLS) or 2465 (TLS), with the password `good`:
+
+```bash
+node packages/providers/src/fake-smtp.ts /tmp
+cd packages/server && NODE_EXTRA_CA_CERTS=/tmp/ca.pem npx wrangler dev
+```
+
 To check your own accounts, connect them in the dashboard, then send one real message with an attachment through each. It uses your quota:
 
 ```bash
@@ -241,6 +286,7 @@ Treat these as unverified until you send a real message and compare it with the 
 - SendGrid event signatures (ECDSA) are not verified. A shared secret is.
 - SMTP2GO, Mailtrap, Elastic Email, and Plunk webhook shapes are parsed from documented event names, not from a captured production payload. Look for `NOTE(unverified):` in `packages/providers`.
 - Plunk attachment object keys follow the docs' description of base64 content. The exact key names were not copied from a full schema sample.
+- Mandrill's `Reply-To` header, SparkPost's `CC` header and bounce classes, and the name of ZeptoMail's delivered event were not on the pages that were read.
 - Mailtrap's docs also mention an `Api-Token` header. This adapter sends `Authorization: Bearer`, which is what Mailtrap's curl example uses.
 
 Prices and caps move. The table above is a snapshot.
@@ -253,7 +299,6 @@ Not in v1, and not implied by the mock:
 - SMTP ingest.
 - Inbound email.
 - Go and Python SDKs.
-- Loops, Bird, and Zoho ZeptoMail, once their send APIs are confirmed.
 - Domain helpers for SPF, DKIM, and DMARC across providers.
 - A transport plugin for tools such as Novu or Listmonk.
 
@@ -262,7 +307,7 @@ Not in v1, and not implied by the mock:
 | Package | What it is |
 |---|---|
 | `packages/core` | Route planning, failover, address parsing |
-| `packages/providers` | One narrow `ProviderAdapter` per company, raw `fetch` |
+| `packages/providers` | One narrow `ProviderAdapter` per company, raw `fetch`, plus SMTP through nodemailer |
 | `packages/server` | Hono API, SQLite, Postgres, D1, dashboard files |
 | `packages/sdk` | `@opendevsociety/sendpool` client |
 | `packages/dashboard` | React console |
