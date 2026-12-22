@@ -223,23 +223,3 @@ export function Meter({
     </span>
   );
 }
-
-/** One bar split by value. */
-export function Split({
-  parts,
-  label,
-}: { parts: { tone: string; value: number }[]; label: string }) {
-  return (
-    <span className="split" role="img" aria-label={label}>
-      {parts.map((part) =>
-        part.value > 0 ? (
-          <i
-            key={part.tone}
-            className={part.tone}
-            style={{ flexGrow: part.value }}
-          />
-        ) : null,
-      )}
-    </span>
-  );
-}

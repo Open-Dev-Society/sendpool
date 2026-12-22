@@ -53,7 +53,7 @@ export function DigitField({
       pen.textBaseline = "middle";
       for (let i = 0; i < LEVELS; i++) {
         const v = i / (LEVELS - 1);
-        pen.fillStyle = `rgba(${Math.round(176 + 62 * v)},${Math.round(92 + 116 * v)},${Math.round(122 + 96 * v)},${(0.03 + 0.75 * v ** 1.15).toFixed(3)})`;
+        pen.fillStyle = `rgba(${Math.round(70 + 150 * v)},${Math.round(120 + 112 * v)},${Math.round(190 + 58 * v)},${(0.03 + 0.75 * v ** 1.15).toFixed(3)})`;
         pen.fillText(
           GLYPHS[Math.floor(i / 2)] ?? "0",
           (i + 0.5) * size,

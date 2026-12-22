@@ -1,4 +1,4 @@
-/* Graphite panels, one sidebar in a glass frame. Rose marks what is next or in
+/* Graphite panels, one sidebar in a glass frame. Blue marks what is next or in
    use; mint, amber and coral only ever say how a service or send is doing. */
 @font-face {
   font-family: "Instrument Sans";
@@ -24,36 +24,36 @@
 }
 
 :root {
-  --bg: #08090a;
-  --panel: #101113;
-  --well: #0b0c0e;
-  --field: #17181b;
-  --raised: #1f2125;
-  --ink: #f3f4f6;
-  --soft: #b6bac2;
-  --cell: #abafb8;
-  --dim: #8f949e;
-  --faint: #8b909a;
+  --bg: #050506;
+  --panel: #0d0e0f;
+  --well: #08090a;
+  --field: #151617;
+  --raised: #1d1e20;
+  --ink: #f5f5f6;
+  --soft: #b7b8bb;
+  --cell: #acadb1;
+  --dim: #909195;
+  --faint: #8b8c90;
   --line: rgb(255 255 255 / 7%);
   --edge: rgb(255 255 255 / 12%);
   --hover: rgb(255 255 255 / 6%);
-  --wire: #383b41;
-  --accent: #f36ba6;
-  --accent-edge: #5b5f68;
-  --accent-text: #f9a3c8;
-  --accent-fill: #24262b;
-  --mint: #58d3a0;
-  --mint-soft: #a5cfc0;
-  --amber: #eab45a;
-  --coral: #f0705c;
-  --coral-text: #f79a8b;
-  --coral-fill: #2a1615;
+  --wire: #37383b;
+  --accent: #5aa7ff;
+  --accent-edge: #54565a;
+  --accent-text: #a5cfff;
+  --accent-fill: #222325;
+  --mint: #4ecb8f;
+  --mint-soft: #a3cdb8;
+  --amber: #f2b84b;
+  --coral: #f4605f;
+  --coral-text: #fb9490;
+  --coral-fill: #2a1414;
   --glass: linear-gradient(
     180deg,
-    #2f3237 0%,
-    #24262a 24%,
-    #222428 88%,
-    #33363b 100%
+    #313235 0%,
+    #252628 24%,
+    #232425 88%,
+    #353639 100%
   );
   --sans: "Instrument Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -359,7 +359,7 @@ input[type="checkbox"]:checked {
   min-width: 0;
   overflow: hidden;
   border-radius: 26px;
-  background: #0a0608;
+  background: #04060a;
 }
 .side {
   /* Its menus open over the panel beside it. */
@@ -688,6 +688,155 @@ main:focus {
   white-space: normal;
 }
 
+/* Cards: light coming up through water, with the figure in lamps above it. */
+.cards {
+  display: grid;
+  gap: 12px;
+  flex: none;
+  padding: calc(16px - 4 * var(--tight));
+  border-bottom: 1px solid var(--line);
+}
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: calc(16px - 5 * var(--tight));
+  border-radius: 22px;
+  color: #fff;
+  background: radial-gradient(
+      78% 30% at 50% 106%,
+      rgb(214 236 255 / 95%),
+      rgb(120 186 255 / 60%) 45%,
+      transparent
+    ), radial-gradient(60% 80% at 0% 45%, rgb(150 180 215 / 20%), transparent),
+    radial-gradient(60% 80% at 100% 45%, rgb(150 180 215 / 20%), transparent),
+    linear-gradient(180deg, #0b1119 0%, #0b2142 36%, #0c3d86 70%, #1c66cc 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 0 0 1px
+    rgb(255 255 255 / 9%), 0 18px 40px -18px rgb(43 127 228 / 55%);
+  overflow: hidden;
+}
+/* Grain, so the light never bands. */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  opacity: 0.35;
+}
+.card header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.card h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.badge,
+.pill {
+  flex: none;
+  background: rgb(255 255 255 / 13%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+.badge {
+  display: grid;
+  place-items: center;
+  width: calc(34px - 6 * var(--tight));
+  height: calc(34px - 6 * var(--tight));
+  border-radius: 50%;
+}
+.badge .icon {
+  width: 15px;
+  height: 15px;
+}
+.pill {
+  max-width: 60%;
+  overflow: hidden;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pill:has(a) {
+  padding: 0;
+}
+.pill a {
+  display: block;
+  padding: 5px 12px;
+  border-radius: 99px;
+  text-decoration: none;
+}
+.dots {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 9px;
+  margin: calc(12px - 9 * var(--tight)) 0 calc(8px - 6 * var(--tight));
+  font-size: 22px;
+  line-height: 20px;
+}
+.dots svg {
+  height: calc(54px - 14 * var(--tight));
+  max-width: 80%;
+  fill: #fff;
+  filter: drop-shadow(0 0 7px rgb(190 224 255 / 45%));
+}
+.dots.none {
+  opacity: 0.55;
+}
+.card dl {
+  display: flex;
+  justify-content: space-between;
+}
+.card dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.card dl > div + div {
+  text-align: right;
+}
+.card dt {
+  color: rgb(255 255 255 / 84%);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.card dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+.ticks {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  height: calc(20px - 7 * var(--tight));
+  margin-top: calc(11px - 4 * var(--tight));
+}
+.ticks i {
+  width: 3px;
+  border-radius: 1.5px;
+  background: rgb(255 255 255 / 20%);
+}
+.ticks .lit,
+.ticks .now {
+  background: #fff;
+}
+.ticks .now {
+  width: 9px;
+  border-radius: 2px;
+  box-shadow: 0 0 10px rgb(255 255 255 / 70%);
+}
+
 /* Figures: hairlines are the list's own ground showing through its gaps. */
 .figures {
   display: grid;
@@ -723,7 +872,6 @@ main:focus {
   text-decoration-color: rgb(255 255 255 / 30%);
   text-underline-offset: 4px;
 }
-.split,
 .meter {
   display: flex;
   height: 4px;
@@ -731,23 +879,8 @@ main:focus {
   background: color-mix(in srgb, #fff 12%, var(--panel));
   overflow: hidden;
 }
-.split {
-  gap: 2px;
-  margin: 2px 0 6px;
-  background: none;
-}
-.split i {
-  flex-basis: 0;
-  min-width: 3px;
-}
 .free {
   background: var(--mint);
-}
-.paid {
-  background: #e4e4e7;
-}
-.unknown {
-  background: color-mix(in srgb, var(--dim) 45%, var(--panel));
 }
 .meter .ink {
   background: #96969d;
@@ -2358,6 +2491,12 @@ dialog .well:has(> .picker) > input {
   }
 }
 
+@media (min-width: 900px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* The app fills the window. The panel scrolls, the page never does. */
 @media (min-width: 1024px) {
   .topbar,
@@ -2388,32 +2527,13 @@ dialog .well:has(> .picker) > input {
 
 @media (min-width: 1280px) {
   .overview {
-    --tall: 664px;
+    --tall: 806px;
     --tight: clamp(
       0px,
       (var(--tall) + 62px * var(--rows) - 100dvh) /
-      (108 + 16 * var(--rows)),
+      (152 + 16 * var(--rows)),
       1px
     );
-  }
-  .overview:has(.split) {
-    --tall: 676px;
-  }
-  /* A long service name can't stretch the row. */
-  .overview .note:not(:has(.split)) {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-  .overview .figures {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .overview .figure:not(:first-child) {
-    padding-inline: 18px;
-  }
-  .overview .figure:first-child {
-    padding-right: 18px;
   }
   .lower {
     flex: 1 0 calc(278px - 50 * var(--tight));

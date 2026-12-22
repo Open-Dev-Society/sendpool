@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
 import type { Shell } from "./App.tsx";
 import type { ProviderRecord } from "./api.ts";
-import { Split, Volume, totals } from "./charts.tsx";
+import { Card } from "./cards.tsx";
+import { Volume, totals } from "./charts.tsx";
 import { STRATEGY, StrategyPicker } from "./forms.tsx";
 import { Log } from "./pages.tsx";
 import { nextInLine } from "./routing.ts";
 import { ServiceTable } from "./table.tsx";
-import { Bar, Figure, Icon, full, usd } from "./ui.tsx";
+import { Bar, Icon, full, short, usd } from "./ui.tsx";
 
 const ROWS = 6;
 
@@ -100,8 +101,15 @@ function Reset() {
 
 function Figures({ overview, stats, savings }: Shell) {
   const month = totals(stats, 29);
+  const reached = month.sent
+    ? Math.min(month.delivered, month.sent) / month.sent
+    : 0;
   const free = overview.providers.filter(
     (provider) => provider.enabled && (provider.includedMonthly ?? 0) > 0,
+  );
+  const included = free.reduce(
+    (sum, provider) => sum + (provider.includedMonthly ?? 0),
+    0,
   );
   const left = free.reduce(
     (sum, provider) =>
@@ -109,71 +117,64 @@ function Figures({ overview, stats, savings }: Shell) {
     0,
   );
   const priced = savings ? savings.emails - savings.unpricedEmails : 0;
-  const paid = savings ? priced - savings.freeEmails : 0;
+  const cheap = savings && priced ? savings.freeEmails / priced : 0;
   const saved = priced > 0 ? (savings?.saved ?? null) : null;
   const base = overview.providers.find(
     (provider) => provider.id === savings?.baselineProvider,
   );
+  const first = overview.providers[0];
   const unpriced = overview.providers.find(
     (provider) => provider.costPerThousand === null,
   );
+  const settings = (provider: ProviderRecord, words: string) => (
+    <a href={`#/p/${encodeURIComponent(provider.id)}`}>{words}</a>
+  );
   return (
-    <section className="figures" aria-label="Last 30 days">
-      <Figure label="Sent" value={full(month.sent)}>
-        Last 30 days
-      </Figure>
-      <Figure
-        label="Delivered"
-        value={
-          month.sent
-            ? `${((Math.min(month.delivered, month.sent) / month.sent) * 100).toFixed(1)}%`
-            : "–"
+    <section className="cards" aria-label="Totals">
+      <Card
+        icon="send"
+        title="Delivered"
+        note="Last 30 days"
+        value={month.sent ? `${(reached * 100).toFixed(1)}%` : "–"}
+        pair={[
+          ["Sent", full(month.sent)],
+          ["Failed tries", full(month.failed)],
+        ]}
+        share={reached}
+        shareLabel={`${full(month.delivered)} of ${full(month.sent)} confirmed delivered, ${full(month.bounced)} bounced`}
+      />
+      <Card
+        icon="mail"
+        title="Free emails left"
+        note={
+          !free.length && first ? settings(first, "Add limits") : "This month"
         }
-      >
-        {full(month.delivered)} confirmed by services
-      </Figure>
-      <Figure label="Failed tries" value={full(month.failed)}>
-        {full(month.bounced)} bounced later
-      </Figure>
-      <Figure label="Free emails left" value={full(left)}>
-        {free.length
-          ? `This month, across ${free.length} ${free.length === 1 ? "service" : "services"}`
-          : "Add what each plan includes"}
-      </Figure>
-      <Figure
-        label="Spent"
-        value={savings && priced ? usd(savings.spent) : "–"}
-      >
-        {savings && priced ? (
-          <>
-            <Split
-              label={`${savings.freeEmails} free, ${paid} paid, ${savings.unpricedEmails} without a price`}
-              parts={[
-                { tone: "free", value: savings.freeEmails },
-                { tone: "paid", value: paid },
-                { tone: "unknown", value: savings.unpricedEmails },
-              ]}
-            />
-            {full(savings.freeEmails)} free, {full(paid)} paid
-          </>
-        ) : (
-          "No prices yet"
-        )}
-      </Figure>
-      <Figure
-        label={saved !== null && saved < 0 ? "Extra spent" : "Saved"}
+        value={left < 1e6 ? full(left) : short(left)}
+        pair={[
+          ["Used", full(included - left)],
+          ["Included", full(included)],
+        ]}
+        share={included ? left / included : 0}
+        shareLabel={`${full(left)} of ${full(included)} free emails left`}
+      />
+      <Card
+        icon="coin"
+        title={saved !== null && saved < 0 ? "Extra spent" : "Saved"}
+        note={
+          saved === null && unpriced
+            ? settings(unpriced, "Add prices")
+            : base && saved !== null
+              ? `Against ${base.name}`
+              : "Last 30 days"
+        }
         value={saved === null ? "–" : usd(Math.abs(saved))}
-      >
-        {saved !== null ? (
-          `Against using only ${base?.name ?? "one service"}`
-        ) : unpriced ? (
-          <a href={`#/p/${encodeURIComponent(unpriced.id)}`}>
-            Add prices to see this
-          </a>
-        ) : (
-          "Appears after your first priced send"
-        )}
-      </Figure>
+        pair={[
+          ["Spent", savings && priced ? usd(savings.spent) : "–"],
+          ["Sent free", savings ? full(savings.freeEmails) : "–"],
+        ]}
+        share={cheap}
+        shareLabel={`${Math.round(cheap * 100)}% of priced emails went out free`}
+      />
     </section>
   );
 }
