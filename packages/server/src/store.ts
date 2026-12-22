@@ -45,6 +45,13 @@ export type ProviderDraft = {
   monthlyLimit?: number | null;
 };
 
+type StatField = "sent" | "failed" | "delivered" | "bounced";
+export type DailyStat = { date: string; provider: string } & Record<
+  StatField,
+  number
+>;
+type StatRow = { day: string; provider_id: string | null; n: number };
+
 export type StoredSend = {
   id: string;
   idempotencyKey: string | null;
@@ -576,6 +583,52 @@ export class Store {
       detail: row.detail,
       createdAt: row.created_at,
     }));
+  }
+
+  /** Daily totals per provider, oldest first. Days with nothing are left out. */
+  async stats(since: Date): Promise<DailyStat[]> {
+    const from = since.toISOString();
+    const [sent, failed, events] = await Promise.all([
+      this.db.all<StatRow>(
+        `SELECT substr(created_at, 1, 10) AS day, provider_id, COUNT(*) AS n FROM sends
+         WHERE created_at >= ? AND status = 'sent' GROUP BY substr(created_at, 1, 10), provider_id`,
+        [from],
+      ),
+      // ponytail: scans attempt logs in the window, add an attempts table if this gets slow.
+      this.db.all<StatRow>(
+        `SELECT substr(s.created_at, 1, 10) AS day, p.id AS provider_id, COUNT(*) AS n
+         FROM sends s JOIN providers p
+           ON s.attempts_json LIKE '%"providerId":"' || p.id || '","status":"failed"%'
+         WHERE s.created_at >= ? GROUP BY substr(s.created_at, 1, 10), p.id`,
+        [from],
+      ),
+      this.db.all<StatRow & { type: string }>(
+        `SELECT substr(created_at, 1, 10) AS day, provider_id, type, COUNT(*) AS n FROM events
+         WHERE created_at >= ? AND type IN ('delivered', 'bounced', 'complained')
+         GROUP BY substr(created_at, 1, 10), provider_id, type`,
+        [from],
+      ),
+    ]);
+    const days = new Map<string, DailyStat>();
+    const add = (row: StatRow, field: StatField) => {
+      if (!row.provider_id) return;
+      const key = `${row.day} ${row.provider_id}`;
+      const stat = days.get(key) ?? {
+        date: row.day,
+        provider: row.provider_id,
+        sent: 0,
+        failed: 0,
+        delivered: 0,
+        bounced: 0,
+      };
+      stat[field] += Number(row.n);
+      days.set(key, stat);
+    };
+    for (const row of sent) add(row, "sent");
+    for (const row of failed) add(row, "failed");
+    for (const row of events)
+      add(row, row.type === "delivered" ? "delivered" : "bounced");
+    return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async countSuppressions(): Promise<number> {

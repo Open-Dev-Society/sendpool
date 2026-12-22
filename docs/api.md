@@ -112,6 +112,7 @@ Header `X-Sendpool-Signature` is `t=<unix>,v1=<hex>`. The hex is HMAC-SHA256 of 
 | GET | `/health` | `{ "ok": true, "version": "0.1.0" }` |
 | GET | `/v1/meta` | Strategies and the provider catalog, including form fields |
 | GET | `/v1/overview` | Providers with quota, recent sends, routes, webhook endpoints |
+| GET | `/v1/stats?days=30` | Sent, failed, delivered, and bounced per provider per UTC day, up to 200 days. Empty days are left out |
 | GET, POST | `/v1/providers` | List or connect. Secrets are write-only. |
 | PATCH, DELETE | `/v1/providers/:id` | Update or remove. An empty secret field keeps the saved value. |
 | GET, POST | `/v1/routes` | List or create |

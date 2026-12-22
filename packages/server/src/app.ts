@@ -177,6 +177,13 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
     });
   });
 
+  app.get("/v1/stats", async (c) => {
+    const days = clampLimit(c.req.query("days"), 30);
+    const since = new Date(runtime().now().getTime() - (days - 1) * 86_400_000);
+    since.setUTCHours(0, 0, 0, 0);
+    return c.json({ data: await deps.store.stats(since) });
+  });
+
   app.get("/v1/providers", async (c) =>
     c.json({ data: await deps.store.listProviders(runtime().now()) }),
   );

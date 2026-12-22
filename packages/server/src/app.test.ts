@@ -247,6 +247,27 @@ describe("sendpool http", () => {
     });
   });
 
+  it("reports daily totals per provider", async () => {
+    const app = testApp();
+    await send(app, { to: ["bounce@example.com"] });
+    const stats = await authed(app, "/v1/stats?days=7");
+    const { data } = (await stats.json()) as { data: { provider: string }[] };
+    const today = new Date().toISOString().slice(0, 10);
+    const zero = { date: today, sent: 0, failed: 0, delivered: 0, bounced: 0 };
+    expect(data).toHaveLength(2);
+    expect(data).toContainEqual({
+      ...zero,
+      provider: "mock-primary",
+      failed: 1,
+    });
+    expect(data).toContainEqual({
+      ...zero,
+      provider: "mock-backup",
+      sent: 1,
+      bounced: 1,
+    });
+  });
+
   it("sends a batch as independent messages", async () => {
     const app = testApp();
     const response = await authed(app, "/emails/batch", {
