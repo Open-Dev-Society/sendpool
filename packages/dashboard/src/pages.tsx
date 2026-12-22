@@ -544,8 +544,8 @@ export function SuppressionsPage({ run }: Shell) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.email}>
-                  <td>{row.email}</td>
-                  <td data-label="Why">
+                  <td title={row.email}>{row.email}</td>
+                  <td data-label="Why" className="wrap">
                     <Status value={row.reason} /> {row.detail}
                   </td>
                   <td data-label="Reported by">
@@ -640,7 +640,7 @@ export function WebhooksPage({ overview, run }: Shell) {
                 <tr key={hook.id}>
                   <td title={hook.url}>{hook.url}</td>
                   <td data-label="Secret">{hook.secret}</td>
-                  <td data-label="Last delivery">
+                  <td data-label="Last delivery" className="wrap">
                     {hook.lastStatus === null ? (
                       "Not used yet"
                     ) : hook.lastError ? (

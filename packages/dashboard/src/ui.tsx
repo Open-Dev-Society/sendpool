@@ -284,13 +284,11 @@ export function Toast({
   onClose,
 }: { text: string; bad: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new message must rise above a newer dialog
+  // Each message is its own element (keyed by the caller), so it is shown once
+  // and the browser hides it when it is removed.
   useEffect(() => {
-    const toast = ref.current;
-    if (!toast || bad) return;
-    toast.showPopover();
-    return () => toast.hidePopover();
-  }, [text, bad]);
+    if (!bad) ref.current?.showPopover();
+  }, [bad]);
   return createPortal(
     <div
       ref={ref}
@@ -300,9 +298,12 @@ export function Toast({
     >
       <Icon name={bad ? "bell" : "check"} />
       <span>{text}</span>
-      <button type="button" aria-label="Dismiss" onClick={onClose}>
-        <Icon name="x" />
-      </button>
+      {/* Good news leaves by itself, and could not be clicked behind a dialog. */}
+      {bad ? (
+        <button type="button" aria-label="Dismiss" onClick={onClose}>
+          <Icon name="x" />
+        </button>
+      ) : null}
     </div>,
     (bad && document.querySelector("dialog[open]")) || document.body,
   );

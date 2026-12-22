@@ -206,7 +206,13 @@ export function App() {
       {connecting ? (
         <NewProvider {...shell} onClose={() => setConnecting(false)} />
       ) : null}
-      {toast ? <Toast {...toast} onClose={() => setToast(null)} /> : null}
+      {toast ? (
+        <Toast
+          key={`${toast.bad} ${toast.text}`}
+          {...toast}
+          onClose={() => setToast(null)}
+        />
+      ) : null}
     </div>
   );
 }

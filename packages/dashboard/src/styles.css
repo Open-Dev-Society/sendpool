@@ -1344,6 +1344,12 @@ td.wrap {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+th:first-child {
+  width: 32%;
+}
+th:has(.sr) {
+  width: 110px;
+}
 th:first-child,
 td:first-child {
   padding-left: var(--gutter);
@@ -1600,8 +1606,15 @@ dialog.drawer {
   translate: -50% 0;
   animation: toast 180ms var(--ease);
 }
+.toast:not(.bad) {
+  padding: 12px 16px 12px 14px;
+}
 .toast.bad {
   background: #a8242a;
+}
+td.wrap .status {
+  flex-shrink: 1;
+  white-space: normal;
 }
 .toast button {
   width: 30px;
@@ -1847,6 +1860,13 @@ dialog.drawer {
 }
 
 @media (max-width: 940px) {
+  th,
+  td {
+    padding-inline: 7px;
+  }
+  th:has(.sr) {
+    width: 88px;
+  }
   .services {
     --cols: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 88px;
   }
