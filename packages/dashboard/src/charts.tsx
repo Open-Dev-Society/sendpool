@@ -187,6 +187,7 @@ export function Health({ stats }: { stats: DailyStat[] }) {
   return (
     <span
       className="health"
+      data-label="Health"
       role="img"
       aria-label={
         rate === null

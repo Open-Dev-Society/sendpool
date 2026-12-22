@@ -85,11 +85,12 @@ export function ServiceTable({
                   <em>{strategy === "round-robin" ? "In rotation" : "Next"}</em>
                 ) : null}
               </span>
+              {/* On a phone the head row is gone, so each figure carries its label. */}
               <Health stats={mine} />
               <Allowance provider={provider} />
               <DailyLimit provider={provider} />
               <Price provider={provider} />
-              <span className="end num">
+              <span className="end num" data-label="Sent, 30 days">
                 {full(sent)}
                 <small>
                   {everything ? Math.round((sent / everything) * 100) : 0}%
@@ -106,10 +107,15 @@ export function ServiceTable({
 
 function Allowance({ provider }: { provider: ProviderRecord }) {
   const included = provider.includedMonthly ?? 0;
-  if (included <= 0) return <span className="quota none">None entered</span>;
+  if (included <= 0)
+    return (
+      <span className="quota none" data-label="Free left">
+        None entered
+      </span>
+    );
   const left = Math.max(0, included - provider.monthlyUsed);
   return (
-    <span className="quota">
+    <span className="quota" data-label="Free left">
       <span className="num">
         {full(left)}{" "}
         <small>of {(included < 100_000 ? full : short)(included)}</small>
@@ -122,9 +128,13 @@ function Allowance({ provider }: { provider: ProviderRecord }) {
 function DailyLimit({ provider }: { provider: ProviderRecord }) {
   const { dailyLimit: limit, dailyUsed: used } = provider;
   if (limit === null)
-    return <span className="quota none">{full(used)} today, no limit</span>;
+    return (
+      <span className="quota none" data-label="Daily limit">
+        {full(used)} today, no limit
+      </span>
+    );
   return (
-    <span className="quota">
+    <span className="quota" data-label="Daily limit">
       <span className="num">
         {full(used)} <small>of {(limit < 100_000 ? full : short)(limit)}</small>
       </span>
@@ -139,7 +149,7 @@ function Price({ provider }: { provider: ProviderRecord }) {
     1,
   );
   return (
-    <span className="end num price">
+    <span className="end num price" data-label="Price now">
       {micros === null ? (
         <u>Add price</u>
       ) : micros === 0 ? (

@@ -435,7 +435,7 @@ export function RoutesPage({ overview, meta, run }: Shell) {
       {adding ? (
         <Dialog title="New route" onClose={() => setAdding(false)} size="wide">
           <form
-            className="fields"
+            className="fields route"
             onSubmit={async (event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);

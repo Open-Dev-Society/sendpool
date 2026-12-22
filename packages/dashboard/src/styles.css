@@ -2257,6 +2257,58 @@ dialog .well:has(> .picker) > input {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* A finger needs 40px. */
+  .side nav a,
+  .segments button,
+  .legend button,
+  .popover button,
+  .checks label,
+  .first-send button {
+    height: auto;
+    min-height: 40px;
+  }
+  .bare,
+  .toast button,
+  td .round,
+  dialog > .glass > header .round {
+    width: 40px;
+    height: 40px;
+  }
+  .crumb,
+  .more-link,
+  summary,
+  td .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .latest > header {
+    padding-block: 6px;
+  }
+  /* A link inside a sentence is easier to hit without moving its lines. */
+  :is(.well, .note, .preset) a:not([class], .side a) {
+    padding-block: 12px;
+  }
+  .tile {
+    font-size: max(11px, calc(var(--size) * 0.38));
+  }
+  /* There is no hover to ask for: a tap on a day shows its numbers. */
+  .day {
+    /* iOS only sends taps to things that look pressable. */
+    cursor: pointer;
+  }
+  .day:hover > .tip {
+    display: grid;
+  }
+  /* Centred between both edges, so a long message gets the whole width. */
+  .toast {
+    right: 16px;
+    left: 16px;
+    width: fit-content;
+    margin-inline: auto;
+    translate: none;
+    animation-name: rise;
+  }
 }
 
 @media (max-width: 639px) {
@@ -2287,6 +2339,7 @@ dialog .well:has(> .picker) > input {
   .bar form {
     flex: 1 0 100%;
     order: 1;
+    min-width: 0;
   }
   .bar form input,
   .bar select {
@@ -2294,8 +2347,122 @@ dialog .well:has(> .picker) > input {
     width: auto;
     min-width: 0;
   }
-  .picker ul {
+  .picker ul,
+  .route {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Six equal icons. The page's name is the heading right below. */
+  .app:not(.home) .side nav a {
+    flex: 1;
+    justify-content: center;
+    padding: 0;
+  }
+  .app:not(.home) .side nav a span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* Names that differ only at their end are shown in full. */
+  .picker button {
+    height: auto;
+    min-height: 54px;
+    padding-block: 8px;
+  }
+  .picker strong {
+    white-space: normal;
+  }
+  .segments {
+    width: 100%;
+  }
+  /* A service is a block: its name, then every figure under its own label. */
+  .scroller {
+    overflow: visible;
+  }
+  .services,
+  .services.ranked {
+    --cols: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+  }
+  .services.ranked {
+    --cols: 36px repeat(2, minmax(0, 1fr));
+  }
+  .services:not(.ranked) .head,
+  .row.head > :nth-child(n + 3) {
+    display: none;
+  }
+  .row:not(.head, .more) {
+    gap: 12px 16px;
+    align-items: start;
+    height: auto;
+    padding-block: 14px;
+  }
+  .row [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--dim);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+  .row .service,
+  .row .health {
+    grid-column: -3 / -1;
+  }
+  .health > span {
+    flex: 1;
+    gap: 1px;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .health i {
+    flex: 0 1 4px;
+  }
+  .row .quota,
+  .row .quota .num,
+  .row .end:last-child {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .row .end {
+    text-align: left;
+  }
+  .row .quota.none,
+  .row .end {
+    line-height: 18px;
+  }
+  /* The line runs past the padding, through the number beside the name. */
+  .row:not(.head, .more) .stop {
+    grid-row: 1 / span 4;
+    align-items: start;
+    margin-block: -14px;
+    padding-top: 18px;
+  }
+  .row:not(.head, .more) .stop::before {
+    height: 31px;
+  }
+  .row:not(.head, .more) .stop::after {
+    top: 31px;
+    height: auto;
+  }
+  /* Every send: subject and time, address, then the services it went through. */
+  .log button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+  }
+  .log time {
+    grid-area: 1 / 2;
+    align-self: start;
+    line-height: 19px;
+  }
+  .log button > span:nth-child(2) {
+    grid-area: 1 / 1;
+  }
+  .log .path {
+    grid-column: 1 / -1;
+    max-width: 100%;
   }
   .preset {
     flex-wrap: wrap;
@@ -2328,6 +2495,8 @@ dialog .well:has(> .picker) > input {
     min-height: 32px;
     padding: 4px 0;
     border: 0;
+    /* Nothing to cut here, and a focus ring needs the room. */
+    overflow: visible;
     overflow-wrap: anywhere;
     white-space: normal;
   }
