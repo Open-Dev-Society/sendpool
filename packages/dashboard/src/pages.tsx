@@ -163,6 +163,14 @@ export function SendsPage({
   const serviceOf = (id: string | null) =>
     overview.providers.find((item) => item.id === id);
   const [query, search] = useSearch();
+  const picked = serviceOf(provider);
+  const filter = (id: string) =>
+    go(hashFor("sends", encodeURIComponent(id), query).slice(2));
+  // Follows the app's own refresh, so there is nothing to press.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: overview is the tick
+  useEffect(() => {
+    if (sends) load().catch(() => undefined);
+  }, [overview]);
   const rows = (sends ?? []).filter(
     (send) =>
       (!provider || send.provider === provider) &&
@@ -188,30 +196,26 @@ export function SendsPage({
           value={query}
           onChange={(event) => search(event.target.value)}
         />
-        <select
-          aria-label="Service"
-          value={provider}
-          onChange={(event) =>
-            go(
-              hashFor(
-                "sends",
-                encodeURIComponent(event.target.value),
-                query,
-              ).slice(2),
-            )
+        <Menu
+          label={`Service: ${picked?.name ?? "All services"}`}
+          className="filter"
+          trigger={
+            <>
+              {picked ? (
+                <Avatar name={picked.name} seed={seedOf(picked)} />
+              ) : null}
+              <span className="cut">{picked?.name ?? "All services"}</span>
+              <Icon name="chevron" />
+            </>
           }
-        >
-          <option value="">Every service</option>
-          {overview.providers.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <Round
-          icon="refresh"
-          label="Refresh"
-          onClick={() => run(load, "Up to date")}
+          items={[
+            { label: "All services", onSelect: () => filter("") },
+            ...overview.providers.map((item) => ({
+              label: item.name,
+              icon: <Avatar name={item.name} seed={seedOf(item)} />,
+              onSelect: () => filter(item.id),
+            })),
+          ]}
         />
       </Bar>
       {rows.length > 0 ? (

@@ -18,13 +18,15 @@ export type CatalogEntry = {
   configFields: CatalogField[];
   /** Only set when an official page, last read 22 December 2026, restricts extra accounts or bypassing limits. */
   tosNote?: string;
-  /** Official free-plan ceilings as of each entry's `asOf` date. A button in the dashboard can copy them in. They are not applied automatically. */
+  /** Official free-plan ceilings as of each entry's `asOf` date. The connect form offers them as the "Free plan" choice. */
   preset?: {
     daily?: number;
     monthly?: number;
     asOf: string;
     source: string;
     note: string;
+    /** A trial or a sandbox: real limits, but not a free plan. */
+    trial?: boolean;
   };
   /** Named services this entry can connect to. Only on `smtp`: `config.service` holds the id. */
   services?: SmtpService[];
@@ -100,6 +102,7 @@ export const catalog: CatalogEntry[] = [
       asOf: AS_OF,
       source:
         "https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html",
+      trial: true,
       note: "Sandbox ceiling only. Production quotas are account-specific. There is no reliable SES-specific monthly free quota on the current pricing page.",
     },
   },
@@ -171,6 +174,7 @@ export const catalog: CatalogEntry[] = [
       daily: 100,
       asOf: AS_OF,
       source: "https://www.twilio.com/en-us/products/email-api/pricing",
+      trial: true,
       note: "60-day trial only. Do not treat this as an ongoing monthly ceiling.",
     },
   },

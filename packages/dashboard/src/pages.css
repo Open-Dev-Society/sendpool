@@ -108,28 +108,8 @@ li.bones {
 }
 
 /* Forms */
-.preset {
-  gap: 16px;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.picker button {
-  height: 44px;
-}
-.picker button > span:last-child {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
 
 @media (max-width: 639px) {
-  .picker button {
-    min-height: 44px;
-    height: auto;
-  }
   /* What a row opens or does sits at the end of its first line. */
   tr {
     position: relative;

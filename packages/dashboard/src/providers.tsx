@@ -74,6 +74,7 @@ export function ServicesPage({
 export function ServicePage(props: Shell & { provider: ProviderRecord }) {
   const { meta, stats, run, go, provider } = props;
   const [testing, setTesting] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const { rows, failed, load } = useList<SendRecord>("/emails?limit=200", run);
   const recent = (rows ?? [])
@@ -154,6 +155,9 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
         <button type="button" onClick={() => setTesting(true)}>
           <Icon name="send" /> Send test
         </button>
+        <button type="button" onClick={() => setEditing(true)}>
+          <Icon name="sliders" /> Settings
+        </button>
         <Menu
           label={`${provider.name} actions`}
           className="round"
@@ -224,14 +228,17 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
             )}
           </section>
         </div>
-        <section className="settings">
-          <header>
-            <h2>Settings</h2>
-          </header>
-          <ProviderSettings {...props} />
-        </section>
       </div>
 
+      {editing ? (
+        <Dialog
+          title={`${provider.name} settings`}
+          mark={<Avatar name={provider.name} seed={seedOf(provider)} />}
+          onClose={() => setEditing(false)}
+        >
+          <ProviderSettings {...props} onClose={() => setEditing(false)} />
+        </Dialog>
+      ) : null}
       {testing ? (
         <TestSend
           {...props}

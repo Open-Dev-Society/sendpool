@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type ReactElement,
   type ReactNode,
   useEffect,
   useRef,
@@ -32,6 +33,8 @@ const PATHS = {
     "M4 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM16 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM8 5H20M17 2L20 5L17 8M6 7V15Q6 19 10 19H16",
   send: "M21 3L3 10L10.5 13.5L14 21ZM21 3L10.5 13.5",
   server: "M3 4H21V11H3ZM3 13H21V20H3ZM7 7.5H11M7 16.5H11",
+  sliders:
+    "M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11.5h4M10.5 15h3",
   user: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM4.5 20.5C5 12.8 19 12.8 19.5 20.5",
   x: "M6 6l12 12M18 6 6 18",
@@ -84,7 +87,7 @@ export function Round({
 
 export type MenuItem = {
   label: string;
-  icon?: IconName;
+  icon?: IconName | ReactElement;
   hint?: string;
   danger?: boolean;
   onSelect: () => void;
@@ -178,7 +181,11 @@ export function Menu({
                 item.onSelect();
               }}
             >
-              {item.icon ? <Icon name={item.icon} /> : null}
+              {typeof item.icon === "string" ? (
+                <Icon name={item.icon} />
+              ) : (
+                item.icon
+              )}
               <span>{item.label}</span>
               {item.hint ? <small>{item.hint}</small> : null}
             </button>
@@ -199,11 +206,13 @@ export const keepFocus = () =>
 
 export function Dialog({
   title,
+  mark,
   onClose,
   children,
   size,
 }: {
   title: string;
+  mark?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   size?: "wide";
@@ -236,6 +245,7 @@ export function Dialog({
     >
       <div className="glass">
         <header>
+          {mark}
           <h2>{title}</h2>
           <Round icon="x" label="Close" onClick={onClose} />
         </header>
@@ -289,9 +299,13 @@ export function Bar({
   return (
     <header className="bar">
       {back ? (
-        <a className="crumb" href={back[1]}>
+        <a
+          className="round button"
+          href={back[1]}
+          aria-label={`Back to ${back[0]}`}
+          title={back[0]}
+        >
           <Icon name="back" />
-          {back[0]}
         </a>
       ) : null}
       <h1>{title}</h1>

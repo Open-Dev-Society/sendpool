@@ -93,6 +93,7 @@ export type SmtpService = {
   username: string;
   docsUrl: string;
   note?: string;
+  preset?: { daily?: number; monthly?: number; note: string };
 };
 
 export type CatalogEntry = {
@@ -110,6 +111,7 @@ export type CatalogEntry = {
     asOf: string;
     source: string;
     note: string;
+    trial?: boolean;
   };
 };
 

@@ -70,6 +70,13 @@
       rgb(150 205 255 / 75%),
       transparent
     ), linear-gradient(180deg, #12305c, #1a57ad);
+  /* Every control is cut from the same glass; every field is sunk into it. */
+  --key: linear-gradient(180deg, #2f3945, #1b232e);
+  --key-rim: inset 0 1px 0 rgb(255 255 255 / 16%), inset 0 0 0 1px
+    rgb(255 255 255 / 7%), 0 6px 14px -8px rgb(0 0 0 / 90%);
+  --sunk: rgb(2 6 13 / 62%);
+  --sunk-rim: inset 0 1px 3px rgb(0 0 0 / 60%), inset 0 0 0 1px
+    rgb(160 190 230 / 24%);
   --rim: inset 0 1px 0 rgb(255 255 255 / 14%), inset 0 0 0 1px
     rgb(255 255 255 / 5%);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -235,47 +242,52 @@ output {
 }
 
 /* Controls */
-button {
+button,
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   flex: none;
   height: 40px;
-  padding: 0 15px;
-  border: 1px solid var(--edge);
+  padding: 0 16px;
+  border: 0;
   border-radius: 12px;
   color: var(--ink);
-  background: var(--raised);
+  background: var(--key);
+  box-shadow: var(--key-rim);
   font: inherit;
   font-weight: 600;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
-  transition:
-    transform 150ms ease-out, filter 150ms ease-out, background-color
-    150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  transition: transform 150ms ease-out, filter 150ms ease-out, color 150ms
+    ease-out;
 }
 button:active {
   transform: scale(0.98);
 }
-button .icon {
-  width: 14px;
-  height: 14px;
+button .icon,
+.button .icon {
+  width: 15px;
+  height: 15px;
+  opacity: 0.85;
 }
 button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }
 .primary {
-  border: 0;
-  color: #0c1420;
-  background: linear-gradient(180deg, #fff 30%, #cfe2f8);
-  box-shadow: inset 0 1px 0 #fff, 0 10px 24px -12px rgb(90 167 255 / 80%);
+  color: #0b1a30;
+  background: linear-gradient(180deg, #fff 25%, #c9dffa);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgb(60 120 200 / 25%), 0 10px
+    24px -12px rgb(90 167 255 / 85%);
 }
 .destroy {
-  border-color: rgb(from var(--coral) r g b / 55%);
-  color: var(--coral-text);
-  background: var(--coral-fill);
+  color: #ffd9d6;
+  background: linear-gradient(180deg, #6b2523, #431615);
+  box-shadow: inset 0 1px 0 rgb(255 190 185 / 28%), inset 0 0 0 1px
+    rgb(244 96 95 / 28%), 0 6px 14px -8px rgb(0 0 0 / 90%);
 }
 .round {
   width: 40px;
@@ -288,9 +300,9 @@ button[aria-disabled="true"] {
 }
 .bare,
 .link {
-  border: 0;
   color: var(--soft);
   background: none;
+  box-shadow: none;
   font-weight: 500;
 }
 .bare {
@@ -305,25 +317,25 @@ button[aria-disabled="true"] {
   border-radius: 3px;
   text-decoration: none;
 }
-input:not([type="checkbox"]),
+input:not([type="checkbox"], [type="radio"]),
 select {
   width: 100%;
   height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--edge);
+  padding: 0 13px;
+  border: 0;
   border-radius: 12px;
   color: var(--ink);
-  background: var(--field);
+  background: var(--sunk);
+  box-shadow: var(--sunk-rim);
   font: inherit;
   text-overflow: ellipsis;
-  transition: border-color 150ms ease-out, background-color 150ms ease-out;
 }
-input:not([type="checkbox"]):focus,
+input:not([type="checkbox"], [type="radio"]):focus,
 select:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
-input:not([type="checkbox"]):focus:not(:focus-visible),
+input:not([type="checkbox"], [type="radio"]):focus:not(:focus-visible),
 select:focus:not(:focus-visible) {
   outline: none;
 }
@@ -333,7 +345,12 @@ input::placeholder {
 }
 input:-webkit-autofill {
   -webkit-text-fill-color: var(--ink);
-  box-shadow: inset 0 0 0 40px var(--field);
+  box-shadow: inset 0 0 0 40px #0a1019;
+}
+input[type="search"]:not([type="radio"]) {
+  padding-left: 38px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239fb0c6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0ZM16.2 16.2L20.5 20.5'/%3E%3C/svg%3E")
+    13px center / 16px no-repeat, var(--sunk);
 }
 input[type="number"] {
   appearance: textfield;
@@ -344,9 +361,10 @@ input::-webkit-inner-spin-button {
 select {
   padding-right: 34px;
   appearance: none;
-  background: var(--field)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b4ba' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-    right 11px center / 15px no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b4ba' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    right 11px center / 15px no-repeat, var(--key);
+  box-shadow: var(--key-rim);
+  font-weight: 600;
   cursor: pointer;
 }
 input[type="checkbox"] {
@@ -364,7 +382,7 @@ input[type="checkbox"] {
 input[type="checkbox"]:checked {
   border-color: var(--accent);
   background: var(--accent)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a0617' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5L9.5 18L20 6.5'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306182c' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5L9.5 18L20 6.5'/%3E%3C/svg%3E")
     center / 11px no-repeat;
 }
 
@@ -668,30 +686,12 @@ main:focus {
 .bar > input {
   width: 250px;
 }
-.bar select {
-  width: 190px;
-}
 .bar form {
   display: flex;
   gap: 10px;
 }
 .bar form input {
   width: 300px;
-}
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: -6px;
-  padding: 5px 8px 5px 2px;
-  border-radius: 8px;
-  color: var(--dim);
-  text-decoration: none;
-  transition: color 150ms ease-out;
-}
-.crumb .icon {
-  width: 14px;
-  height: 14px;
 }
 .lede {
   max-width: 150ch;
@@ -1060,6 +1060,7 @@ main:focus {
   background: none;
   font-size: 12.5px;
   font-weight: 500;
+  box-shadow: none;
 }
 .segments [aria-pressed="true"] {
   color: #fff;
@@ -1248,6 +1249,7 @@ main:focus {
   background: none;
   font-size: 12px;
   font-weight: 400;
+  box-shadow: none;
 }
 .legend i,
 .tip i {
@@ -1547,24 +1549,6 @@ figcaption {
 .detail .latest {
   flex: 1 0 auto;
 }
-.settings > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px var(--gutter) 12px;
-  border-bottom: 1px solid var(--line);
-}
-.settings h2 {
-  flex: none;
-}
-.settings code {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* One send. A rail runs through a row of seats, and each service sits in one. */
 .subject {
@@ -1824,22 +1808,6 @@ figcaption {
 
 /* Forms */
 .fields,
-.scroll {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 16px 12px;
-}
-.scroll {
-  grid-column: 1 / -1;
-}
-.settings form {
-  padding: 18px var(--gutter) 24px;
-}
-.settings form > .primary {
-  position: sticky;
-  bottom: 20px;
-}
 .full {
   grid-column: 1 / -1;
 }
@@ -1875,7 +1843,7 @@ legend {
   font-weight: 400;
   line-height: 40px;
 }
-.affix > b + input:not([type="checkbox"]) {
+.affix > b + input:not([type="checkbox"], [type="radio"]) {
   padding-left: 27px;
 }
 .affix .tile {
@@ -1884,7 +1852,7 @@ legend {
   top: 8px;
   left: 8px;
 }
-.affix .tile + input:not([type="checkbox"]) {
+.affix .tile + input:not([type="checkbox"], [type="radio"]) {
   padding-left: 42px;
 }
 summary {
@@ -1946,15 +1914,6 @@ legend {
   gap: 10px;
 }
 .notice,
-.preset {
-  padding: 11px 14px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  color: var(--soft);
-  background: var(--field);
-  font-size: 12px;
-  line-height: 18px;
-}
 .notice.good {
   display: flex;
   gap: 9px;
@@ -1965,15 +1924,6 @@ legend {
 .notice.good .icon {
   margin-top: 1px;
   color: var(--mint);
-}
-.preset {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.preset p {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Tables */
@@ -2139,6 +2089,7 @@ td .round {
   font-weight: 500;
   text-align: left;
   white-space: normal;
+  box-shadow: none;
 }
 .popover button .icon {
   width: 16px;
@@ -2181,7 +2132,7 @@ dialog::backdrop {
   background: rgb(4 3 5 / 74%);
 }
 dialog.wide {
-  width: min(740px, calc(100vw - 24px));
+  width: min(860px, calc(100vw - 24px));
 }
 dialog > .glass {
   flex: 1;
@@ -2200,6 +2151,7 @@ dialog > .glass > header h2 {
   font: 700 17px / 1.3 var(--sans);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+  flex: 1;
 }
 dialog > .glass > header .round {
   width: 34px;
@@ -2250,47 +2202,154 @@ dialog .well:has(> .picker) > input {
 }
 .picker {
   position: relative;
-  padding: 0 8px 8px;
-  border-top: 1px solid var(--line);
+  padding: 4px 16px 18px;
   overflow-y: auto;
 }
 .picker h3 {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   margin: 0;
-  padding: 13px 10px 7px;
-  color: var(--faint);
-  background: var(--well);
+  padding: 16px 2px 10px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
 }
 .picker ul {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
+}
+.picker .cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.picker .plain {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 10px;
 }
 .picker button {
+  position: relative;
   justify-content: start;
-  gap: 11px;
   width: 100%;
-  height: 54px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
+  height: 48px;
+  padding: 0 8px;
   background: none;
+  box-shadow: none;
   text-align: left;
 }
-.picker button:focus-visible {
-  outline-offset: -2px;
-}
-.picker button > span:last-child {
-  min-width: 0;
-}
-.picker strong,
-.picker small {
-  display: block;
+.picker strong {
   overflow: hidden;
-  font-weight: 400;
+  font-size: 13.5px;
+  line-height: 19px;
   text-overflow: ellipsis;
+}
+.picker em {
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 17px;
+}
+.picker .cards button {
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+  height: 126px;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #171d26, #0c121b 60%, #101d30);
+  box-shadow: var(--rim), 0 12px 22px -16px #000;
+}
+.picker .cards .tile {
+  --size: 40px;
+  margin-bottom: auto;
+}
+.picker .cards strong {
+  max-width: 100%;
+}
+.picker .plain button {
+  gap: 10px;
+}
+.picker .plain .tile {
+  --size: 28px;
+}
+.picker .plain strong {
+  flex: 1;
+  font-weight: 500;
+}
+.picker .plain em {
+  flex: none;
+  font-size: 11.5px;
+}
+.joined {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--lit);
+}
+.joined .icon {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+  opacity: 1;
+}
+.cards .joined {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+.plan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.plan label {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: var(--cell);
+  background: var(--sunk);
+  box-shadow: var(--sunk-rim);
+  font-size: 12.5px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.plan strong {
+  color: #fff;
+  font-size: 14px;
+  line-height: 20px;
+}
+.plan label:has(:checked) {
+  color: rgb(255 255 255 / 88%);
+  background: var(--lit);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+.plan label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.plan input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.filter {
+  max-width: 210px;
+}
+.filter .tile {
+  --size: 22px;
+}
+.popover .tile {
+  --size: 22px;
+}
+.actions > a {
+  margin-right: auto;
+  align-self: center;
+  color: var(--soft);
+  text-underline-offset: 4px;
 }
 .picker strong {
   font-weight: 600;
@@ -2338,6 +2397,7 @@ dialog .well:has(> .picker) > input {
   border-radius: 9px;
   color: var(--soft);
   background: none;
+  box-shadow: none;
 }
 @keyframes toast {
   from {
@@ -2387,19 +2447,11 @@ dialog .well:has(> .picker) > input {
 }
 
 @media (hover: hover) {
-  button:hover {
-    background: #26262b;
+  :is(button, .button, select):not([aria-disabled="true"]):hover {
+    filter: brightness(1.18);
   }
-  button[aria-disabled="true"]:hover {
-    background: var(--raised);
-  }
-  .primary:hover,
-  .primary[aria-disabled="true"]:hover {
-    background: #f4f4f5;
-    filter: brightness(0.93);
-  }
-  .destroy:hover {
-    background: #3a1917;
+  .primary:not([aria-disabled="true"]):hover {
+    filter: brightness(0.94);
   }
   .side nav a:not([aria-current]):hover,
   .bare:hover,
@@ -2420,7 +2472,7 @@ dialog .well:has(> .picker) > input {
     background: var(--coral-fill);
   }
   .segments [aria-pressed="true"]:hover {
-    background: var(--accent-fill);
+    background: var(--lit);
   }
   .row:not(.head):hover,
   tbody tr:hover {
@@ -2446,15 +2498,11 @@ dialog .well:has(> .picker) > input {
   .row:hover .price u {
     color: var(--accent-text);
   }
-  .crumb:hover {
-    color: #fff;
-  }
   .checks label:hover {
     color: #fff;
   }
-  input:not([type="checkbox"], :focus):hover,
-  select:not(:focus):hover {
-    border-color: rgb(255 255 255 / 22%);
+  input:not([type="checkbox"], [type="radio"], :focus):hover {
+    background-color: rgb(12 22 38 / 80%);
   }
 }
 
@@ -2516,18 +2564,6 @@ dialog .well:has(> .picker) > input {
   }
   .story {
     border-right: 1px solid var(--line);
-  }
-  .detail {
-    grid-template-columns: minmax(0, 1fr) 400px;
-  }
-  .settings {
-    border-left: 1px solid var(--line);
-  }
-}
-
-@media (max-width: 1279px) {
-  .settings {
-    border-top: 1px solid var(--line);
   }
 }
 
@@ -2692,7 +2728,7 @@ dialog .well:has(> .picker) > input {
     --fall: translateX(34%) rotate(8deg);
   }
   /* A link inside a sentence is easier to hit without moving its lines. */
-  :is(.well, .preset) a:not([class], .side a) {
+  .well a:not([class], .side a) {
     padding-block: 12px;
   }
   .tile {
@@ -2727,7 +2763,7 @@ dialog .well:has(> .picker) > input {
     left: auto;
     translate: 0 0;
   }
-  input:not([type="checkbox"]),
+  input:not([type="checkbox"], [type="radio"]),
   select {
     /* Smaller text makes iOS zoom the page. */
     font-size: 16px;
@@ -2863,12 +2899,6 @@ dialog .well:has(> .picker) > input {
   .story li > span:first-child {
     display: none;
   }
-  .preset {
-    flex-wrap: wrap;
-  }
-  .preset p {
-    flex-basis: 100%;
-  }
   /* A row becomes a block, so nothing sits off screen. */
   table,
   tbody,
@@ -2967,5 +2997,17 @@ dialog .well:has(> .picker) > input {
   .relay .add::before {
     width: 10px;
     height: 20px;
+  }
+}
+
+@media (max-width: 639px) {
+  .bar:has(> .button) h1 {
+    flex: 1 1 60%;
+  }
+  .picker .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .picker .plain {
+    grid-template-columns: 1fr;
   }
 }
