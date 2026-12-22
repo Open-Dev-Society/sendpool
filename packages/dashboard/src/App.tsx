@@ -30,16 +30,7 @@ import {
 import { ServicePage, ServicesPage } from "./providers.tsx";
 import { SendPage } from "./send.tsx";
 import { stateOf } from "./table.tsx";
-import {
-  Field,
-  Ground,
-  Icon,
-  Logo,
-  Menu,
-  Toast,
-  clock,
-  keepFocus,
-} from "./ui.tsx";
+import { Field, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
 
 export type Data = {
   overview: Overview;
@@ -312,8 +303,7 @@ function Side({
         if ((event.target as Element).closest("a")) close();
       }}
     >
-      <DigitField glow="side" rim />
-      <div className="glass">
+      <div className="lists">
         <header>
           <Brand />
           <button
@@ -326,7 +316,7 @@ function Side({
             <Icon name="x" />
           </button>
         </header>
-        <div className="well">
+        <div>
           <nav aria-label="Pages">
             {PAGES.map(([id, name, icon]) => (
               <a
@@ -369,11 +359,10 @@ function Side({
               Not updating since {clock(stale)}. Still trying.
             </output>
           ) : null}
-          <Ground />
         </div>
       </div>
-      <footer className="glass">
-        <div className="well endpoint">
+      <footer>
+        <div className="endpoint">
           <div>
             <output className={copied ? "copied" : undefined}>
               {copied ? "Copied" : "API address"}
@@ -396,7 +385,7 @@ function Side({
         </div>
         <Menu
           label="Account"
-          className="well account"
+          className="bare"
           trigger={<Icon name="user" />}
           items={[
             {
@@ -425,19 +414,16 @@ function TopBar({ stale }: { stale: string }) {
   return (
     <div className="topbar">
       <div>
-        <DigitField glow="side" rim />
-        <div className="glass">
-          <Brand />
-          {stale ? <span className="late">Not updating</span> : null}
-          <button
-            type="button"
-            className="bare"
-            aria-label="Open menu"
-            popoverTarget="menu"
-          >
-            <Icon name="menu" />
-          </button>
-        </div>
+        <Brand />
+        {stale ? <span className="late">Not updating</span> : null}
+        <button
+          type="button"
+          className="bare"
+          aria-label="Open menu"
+          popoverTarget="menu"
+        >
+          <Icon name="menu" />
+        </button>
       </div>
     </div>
   );

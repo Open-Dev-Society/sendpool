@@ -12,7 +12,7 @@ import {
 } from "./api.ts";
 import { STRATEGY } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
-import { Bar, Empty, Ground, Icon, usd } from "./ui.tsx";
+import { Bar, Empty, Icon, usd } from "./ui.tsx";
 
 /** What can be known about an email, the most telling first, and its tone. */
 const STATE: Record<string, [string, string]> = {
@@ -131,7 +131,6 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
         providers={overview.providers}
       />
       <div className="lower record">
-        <Ground />
         <Story send={send} events={events} providers={overview.providers} />
         <Facts send={send} run={run} />
       </div>
@@ -257,7 +256,6 @@ function Journey({
           </div>
         </li>
       </ol>
-      <Ground />
     </section>
   );
 }

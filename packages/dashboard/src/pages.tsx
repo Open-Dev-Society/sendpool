@@ -15,7 +15,6 @@ import {
   Dialog,
   Empty,
   Field,
-  Ground,
   Icon,
   Menu,
   Round,
@@ -151,7 +150,6 @@ export function SendsPage({
               ))}
             </tbody>
           </table>
-          <Ground />
         </div>
       ) : failed ? (
         <CouldNotLoad retry={() => run(load)} />
@@ -354,7 +352,6 @@ export function RoutesPage({ overview, meta, run }: Shell) {
               ))}
             </tbody>
           </table>
-          <Ground />
         </div>
       ) : null}
       {overview.routes.length === 0 ? (
@@ -514,7 +511,6 @@ export function SuppressionsPage({ run }: Shell) {
               ))}
             </tbody>
           </table>
-          <Ground />
         </div>
       ) : failed ? (
         <CouldNotLoad retry={() => run(load)} />
@@ -612,7 +608,6 @@ export function WebhooksPage({ overview, run }: Shell) {
               ))}
             </tbody>
           </table>
-          <Ground />
         </div>
       ) : (
         <Empty>

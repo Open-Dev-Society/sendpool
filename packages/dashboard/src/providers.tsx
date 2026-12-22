@@ -11,7 +11,6 @@ import {
   Dialog,
   Empty,
   Figure,
-  Ground,
   Icon,
   Menu,
   type MenuItem,
@@ -47,7 +46,6 @@ export function ServicesPage({
       {found.length ? (
         <>
           <ServiceTable overview={overview} stats={stats} providers={found} />
-          <Ground />
         </>
       ) : (
         <Empty>
