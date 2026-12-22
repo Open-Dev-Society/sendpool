@@ -544,6 +544,16 @@ export class Store {
     return row ? toSend(row) : undefined;
   }
 
+  /** What a send cost in US dollars, fixed when it was accepted. Null when unknown. */
+  async costOf(sendId: string): Promise<number | null> {
+    const row = await this.db.get<{ price_micros: number | string | null }>(
+      `SELECT p.price_micros FROM send_prices p JOIN sends s ON s.id = p.send_id
+       WHERE p.send_id = ? AND s.status = 'sent'`,
+      [sendId],
+    );
+    return row?.price_micros == null ? null : Number(row.price_micros) / 1e6;
+  }
+
   async listSends(limit: number): Promise<StoredSend[]> {
     const rows = await this.db.all<SendRow>(
       "SELECT * FROM sends ORDER BY created_at DESC LIMIT ?",

@@ -14,6 +14,9 @@ export type SendRecord = {
   status: string;
   from: string;
   to: string[];
+  cc: string[];
+  bcc: string[];
+  tags: { name: string; value: string }[];
   subject: string;
   provider: string | null;
   provider_message_id: string | null;
@@ -21,13 +24,18 @@ export type SendRecord = {
   error: string | null;
   attempts: Attempt[];
   created_at: string;
-  events?: {
-    id: string;
-    type: string;
-    email: string | null;
-    reason: string | null;
-    created_at: string;
-  }[];
+  /** These two only come with a single send. */
+  events?: SendEvent[];
+  /** US dollars. Null when the price is unknown. */
+  cost?: number | null;
+};
+
+export type SendEvent = {
+  id: string;
+  type: string;
+  email: string | null;
+  reason: string | null;
+  createdAt: string;
 };
 
 export type ProviderRecord = {
@@ -163,6 +171,7 @@ export function clearKey(): void {
 }
 
 export class KeyRejected extends Error {}
+export class NotFound extends Error {}
 
 /** What the provider's tile colour comes from: the service, not just "smtp". */
 export const seedOf = (provider: ProviderRecord): string =>
@@ -189,6 +198,8 @@ export async function api<T>(
     return {};
   })) as { message?: string };
   if (!response.ok)
-    throw new Error(data.message || `Request failed (${response.status}).`);
+    throw new (response.status === 404 ? NotFound : Error)(
+      data.message || `Request failed (${response.status}).`,
+    );
   return data as T;
 }

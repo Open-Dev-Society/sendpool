@@ -76,7 +76,6 @@ export function SendsPage({
   const nameOf = (id: string | null) =>
     overview.providers.find((item) => item.id === id)?.name ?? id ?? "None";
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<SendRecord | null>(null);
   const rows = (sends ?? []).filter(
     (send) =>
       (!provider || send.provider === provider) &&
@@ -130,18 +129,13 @@ export function SendsPage({
               {rows.map((send) => (
                 <tr key={send.id}>
                   <td>
-                    <button
-                      type="button"
+                    <a
                       className="link"
                       title={send.subject}
-                      onClick={() =>
-                        run(async () =>
-                          setOpen(await api<SendRecord>(`/emails/${send.id}`)),
-                        )
-                      }
+                      href={`#/send/${encodeURIComponent(send.id)}`}
                     >
                       {send.subject}
-                    </button>
+                    </a>
                   </td>
                   <td data-label="To" title={send.to.join(", ")}>
                     {send.to.join(", ")}
@@ -172,47 +166,30 @@ export function SendsPage({
           </p>
         </Empty>
       )}
-      {open ? <SendDetail send={open} onClose={() => setOpen(null)} /> : null}
     </>
   );
 }
 
-/** Sends as one-line rows. Each opens its full story. */
+/** Sends as one-line rows. Each opens its own page. */
 export function Log({
   sends,
   providers,
-  run,
-}: {
-  sends: SendRecord[];
-  providers: ProviderRecord[];
-  run: Shell["run"];
-}) {
-  const [open, setOpen] = useState<SendRecord | null>(null);
+}: { sends: SendRecord[]; providers: ProviderRecord[] }) {
   return (
-    <>
-      <ul className="log">
-        {sends.map((send) => (
-          <li key={send.id}>
-            <button
-              type="button"
-              onClick={() =>
-                run(async () =>
-                  setOpen(await api<SendRecord>(`/emails/${send.id}`)),
-                )
-              }
-            >
-              <time dateTime={send.created_at}>{ago(send.created_at)}</time>
-              <span>
-                <strong className="cut">{send.subject}</strong>
-                <small className="cut">{send.to.join(", ")}</small>
-              </span>
-              <Path send={send} providers={providers} />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {open ? <SendDetail send={open} onClose={() => setOpen(null)} /> : null}
-    </>
+    <ul className="log">
+      {sends.map((send) => (
+        <li key={send.id}>
+          <a href={`#/send/${encodeURIComponent(send.id)}`}>
+            <time dateTime={send.created_at}>{ago(send.created_at)}</time>
+            <span>
+              <strong className="cut">{send.subject}</strong>
+              <small className="cut">{send.to.join(", ")}</small>
+            </span>
+            <Path send={send} providers={providers} />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -245,53 +222,6 @@ function Path({
         );
       })}
     </span>
-  );
-}
-
-export function SendDetail({
-  send,
-  onClose,
-}: { send: SendRecord; onClose: () => void }) {
-  return (
-    <Dialog title={send.subject} onClose={onClose} size="drawer">
-      <p>
-        {send.from} to {send.to.join(", ")}
-      </p>
-      <h3>Route taken</h3>
-      <ol className="steps">
-        {send.attempts.map((attempt, index) => (
-          <li key={`${attempt.provider}-${index}`}>
-            <Status value={attempt.status} />
-            <span>
-              <strong>{attempt.provider}</strong>
-              <small>
-                {attempt.error ?? `Accepted in ${attempt.duration_ms} ms`}
-              </small>
-            </span>
-          </li>
-        ))}
-        {send.attempts.length === 0 ? (
-          <li>{send.error ?? "No provider was tried."}</li>
-        ) : null}
-      </ol>
-      {send.events?.length ? (
-        <>
-          <h3>Events</h3>
-          <ol className="steps">
-            {send.events.map((event) => (
-              <li key={event.id}>
-                <Status value={event.type} />
-                <span>
-                  <strong>{event.email}</strong>
-                  <small>{event.reason ?? event.type}</small>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
-      <p className="hint">{send.id}. Message bodies are never stored.</p>
-    </Dialog>
   );
 }
 

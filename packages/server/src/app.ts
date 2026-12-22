@@ -145,8 +145,11 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
   app.get("/emails/:id", async (c) => {
     const send = await deps.store.getSend(c.req.param("id"));
     if (!send) return error(c, 404, "not_found", "Email not found.");
-    const events = await deps.store.listEvents(send.id);
-    return c.json({ ...sendBody(send), events });
+    const [events, cost] = await Promise.all([
+      deps.store.listEvents(send.id),
+      deps.store.costOf(send.id),
+    ]);
+    return c.json({ ...sendBody(send), events, cost });
   });
 
   app.get("/v1/meta", (c) => {

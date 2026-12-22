@@ -51,7 +51,7 @@ A success looks like:
 }
 ```
 
-`GET /emails/:id` adds `events`. `GET /emails?limit=25` lists recent sends. Bodies are not stored.
+`GET /emails/:id` adds `events` and `cost`. `cost` is what this email cost in US dollars, fixed when a provider accepted it: `0` is free, `null` is unknown or not sent. See [Cost](#cost). `GET /emails?limit=25` lists recent sends. Bodies are not stored.
 
 ## Batch
 

@@ -194,7 +194,7 @@ function Latest({ overview, meta, run }: Shell) {
         </a>
       </header>
       {overview.sends.length ? (
-        <Log sends={overview.sends} providers={overview.providers} run={run} />
+        <Log sends={overview.sends} providers={overview.providers} />
       ) : (
         <div className="first-send">
           <p>Send your first email from anywhere that can make a request.</p>

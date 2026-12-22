@@ -209,11 +209,7 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
               </a>
             </header>
             {recent.length ? (
-              <Log
-                sends={recent}
-                providers={props.overview.providers}
-                run={run}
-              />
+              <Log sends={recent} providers={props.overview.providers} />
             ) : (
               <Empty>
                 <p>

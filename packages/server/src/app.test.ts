@@ -375,6 +375,13 @@ describe("sendpool http", () => {
       const to = Array.from({ length: count }, (_, i) => `p${i}@example.com`);
       const sent = await send(app, { to }, { "x-sendpool-provider": provider });
       expect(sent.status).toBe(200);
+      const { id } = (await sent.json()) as { id: string };
+      return async () =>
+        (
+          (await (await authed(app, `/emails/${id}`)).json()) as {
+            cost: unknown;
+          }
+        ).cost;
     };
     const none = { emails: 0, freeEmails: 0, unpricedEmails: 0, spent: 0 };
     expect(await savings(30)).toEqual({
@@ -405,11 +412,15 @@ describe("sendpool http", () => {
     expect(bad.status).toBe(422);
 
     // November: 3 free, then 2 that straddle the 4 included. December starts again.
-    await via("main", 3);
-    await via("main", 2);
+    const free = await via("main", 3);
+    const partly = await via("main", 2);
     now = new Date("2026-12-01T10:00:00.000Z");
-    await via("cheap", 10);
-    await via("unknown", 2);
+    const cheap = await via("cheap", 10);
+    const unknown = await via("unknown", 2);
+    expect(await free()).toBe(0);
+    expect(await partly()).toBe(0.001);
+    expect(await cheap()).toBe(0.001);
+    expect(await unknown()).toBeNull();
     const report = {
       currency: "USD",
       emails: 17,
@@ -429,6 +440,7 @@ describe("sendpool http", () => {
       includedMonthly: null,
     });
     expect(await savings(30)).toEqual(report);
+    expect(await cheap()).toBe(0.001);
     await patch("main", { costPerThousand: 0.1 });
     expect(await savings(30)).toMatchObject({
       spent: 0.002,
