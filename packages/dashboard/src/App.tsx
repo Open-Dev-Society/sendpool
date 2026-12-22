@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   type DailyStat,
   KeyRejected,
@@ -19,6 +19,7 @@ import {
   SuppressionsPage,
   WebhooksPage,
 } from "./pages.tsx";
+import { Prototype, prototypeAsked } from "./proto/index.tsx";
 import { ServicePage, ServicesPage } from "./providers.tsx";
 import { stateOf } from "./table.tsx";
 import { Avatar, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
@@ -159,6 +160,7 @@ export function App() {
         onKey={(next) => {
           setRefused("");
           saveKey(next);
+          if (prototypeAsked) location.reload();
           setKey(next);
         }}
       />
@@ -183,6 +185,12 @@ export function App() {
 
   const [page = "", argument = ""] = path.split("/").map(decodeURIComponent);
   const shell: Shell = { ...data, refresh, run, go };
+  if (Prototype)
+    return (
+      <Suspense>
+        <Prototype {...shell} />
+      </Suspense>
+    );
   const selected = data.overview.providers.find((item) => item.id === argument);
   const connect = () => setConnecting(true);
   return (
