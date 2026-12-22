@@ -41,96 +41,175 @@ function niceStep(max: number): number {
   return Math.ceil(step * power);
 }
 
-/** Stacked bars: delivered, accepted, and failed. Four weeks or 14 days. */
+/** One stacked bar per day: delivered, accepted without confirmation, failed. */
 export function VolumeChart({
   stats,
-  daily,
-}: { stats: DailyStat[]; daily: boolean }) {
-  const size = daily ? 1 : 7;
-  const buckets = Array.from({ length: daily ? 14 : 4 }, (_, index) => {
-    const back = (daily ? 13 : 3) - index;
-    const to = back * size;
-    const sum = totals(stats, to + size - 1, to);
-    const confirmed = Math.min(sum.delivered, sum.sent);
+  days = 30,
+}: { stats: DailyStat[]; days?: number }) {
+  const bars = Array.from({ length: days }, (_, index) => {
+    const back = days - 1 - index;
+    const sum = totals(stats, back, back);
+    const delivered = Math.min(sum.delivered, sum.sent);
+    const accepted = Math.max(0, sum.sent - delivered - sum.bounced);
     const failed = sum.failed + sum.bounced;
-    const waiting = Math.max(0, sum.sent - confirmed - sum.bounced);
-    const start = Date.now() - (to + size - 1) * DAY;
     return {
-      name: shortDay.format(start),
-      confirmed,
-      waiting,
+      name: shortDay.format(Date.now() - back * DAY),
+      delivered,
+      accepted,
       failed,
-      total: confirmed + waiting + failed,
+      total: delivered + accepted + failed,
     };
   });
-  const step = niceStep(Math.max(...buckets.map((bucket) => bucket.total)));
+  const step = niceStep(Math.max(...bars.map((bar) => bar.total)));
   const top = step * 3;
   return (
-    <>
-      <div className={daily ? "volume daily" : "volume"}>
-        <div className="axis" aria-hidden="true">
-          {[3, 2, 1, 0].map((tick) => (
-            <span key={tick}>{short(tick * step)}</span>
-          ))}
-        </div>
-        {buckets.map((bucket) => (
+    <figure className="volume">
+      <div className="plot">
+        {[3, 2, 1, 0].map((tick) => (
           <div
-            className="bar"
-            key={bucket.name}
-            role="img"
-            aria-label={`${bucket.name}: ${bucket.confirmed} delivered, ${bucket.waiting} accepted, ${bucket.failed} failed`}
-            title={`${full(bucket.confirmed)} delivered · ${full(bucket.waiting)} accepted · ${full(bucket.failed)} failed`}
+            key={tick}
+            className="tick"
+            style={{ bottom: `${(tick / 3) * 100}%` }}
           >
-            <span>{bucket.name}</span>
-            {bucket.total === 0 ? <i className="none" /> : null}
-            {(["confirmed", "waiting", "failed"] as const).map((part) =>
-              bucket[part] > 0 ? (
-                <i
-                  key={part}
-                  className={part}
-                  style={{ height: `${(bucket[part] / top) * 100}%` }}
-                />
-              ) : null,
-            )}
+            <span>{short(tick * step)}</span>
           </div>
         ))}
+        <div className="bars">
+          {bars.map((bar) => (
+            <div
+              key={bar.name}
+              className="day"
+              role="img"
+              aria-label={`${bar.name}: ${bar.delivered} delivered, ${bar.accepted} accepted, ${bar.failed} failed`}
+            >
+              {(["failed", "accepted", "delivered"] as const).map((part) =>
+                bar[part] > 0 ? (
+                  <i
+                    key={part}
+                    className={part}
+                    style={{ height: `${(bar[part] / top) * 100}%` }}
+                  />
+                ) : null,
+              )}
+              <span className="tip">
+                <b>{bar.name}</b>
+                <span>
+                  <i className="delivered" /> Delivered{" "}
+                  <b>{full(bar.delivered)}</b>
+                </span>
+                <span>
+                  <i className="accepted" /> Accepted{" "}
+                  <b>{full(bar.accepted)}</b>
+                </span>
+                <span>
+                  <i className="failed" /> Failed <b>{full(bar.failed)}</b>
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
-      <Legend green="Delivered" lilac="Accepted" hatch="Failed" />
-    </>
+      <figcaption>
+        {[0, 1, 2, 3, 4].map((mark) => (
+          <span key={mark}>
+            {bars[Math.round((mark / 4) * (days - 1))]?.name}
+          </span>
+        ))}
+      </figcaption>
+    </figure>
   );
 }
 
-export function Legend({
-  green,
-  lilac,
-  hatch,
-}: { green: string; lilac: string; hatch: string }) {
+export function Legend() {
   return (
     <ul className="legend">
-      <li className="green">{green}</li>
-      <li className="lilac">{lilac}</li>
-      <li className="hatch">{hatch}</li>
+      <li>
+        <i className="delivered" /> Delivered
+      </li>
+      <li title="The service took the email but has not confirmed delivery">
+        <i className="accepted" /> Accepted
+      </li>
+      <li>
+        <i className="failed" /> Failed
+      </li>
     </ul>
   );
 }
 
-/** One rounded bar split by value. Order matches the legend under it. */
+/** Thirty ticks, one per day, like an uptime strip. */
+export function Health({ stats }: { stats: DailyStat[] }) {
+  const { sent, failed } = totals(stats, 29);
+  const rate = sent + failed ? (sent / (sent + failed)) * 100 : null;
+  const label =
+    rate === null ? "No traffic" : `${rate.toFixed(rate === 100 ? 0 : 1)}%`;
+  return (
+    <span
+      className="health"
+      role="img"
+      aria-label={
+        rate === null
+          ? "No traffic in 30 days"
+          : `${label} of tries accepted in 30 days`
+      }
+      title="Share of tries this service accepted, one tick per day"
+    >
+      <span>
+        {Array.from({ length: 30 }, (_, index) => {
+          const back = 29 - index;
+          const day = totals(stats, back, back);
+          const share = day.failed / (day.sent + day.failed || 1);
+          return (
+            <i
+              key={back}
+              className={
+                day.sent + day.failed === 0
+                  ? ""
+                  : share >= 0.5
+                    ? "bad"
+                    : share > 0.2
+                      ? "warn"
+                      : "good"
+              }
+            />
+          );
+        })}
+      </span>
+      <small className="num">{label}</small>
+    </span>
+  );
+}
+
+export function Meter({
+  value,
+  max,
+  tone,
+}: { value: number; max: number; tone: "free" | "ink" }) {
+  return (
+    <span className="meter" aria-hidden="true">
+      <i
+        className={tone}
+        style={{ width: `${Math.min(100, (value / (max || 1)) * 100)}%` }}
+      />
+    </span>
+  );
+}
+
+/** One bar split by value. */
 export function Split({
   parts,
   label,
 }: { parts: { tone: string; value: number }[]; label: string }) {
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
   return (
-    <div className="split" role="img" aria-label={label}>
+    <span className="split" role="img" aria-label={label}>
       {parts.map((part) =>
         part.value > 0 ? (
           <i
             key={part.tone}
             className={part.tone}
-            style={{ flexGrow: part.value / total }}
+            style={{ flexGrow: part.value }}
           />
         ) : null,
       )}
-    </div>
+    </span>
   );
 }

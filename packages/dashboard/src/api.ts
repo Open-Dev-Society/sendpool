@@ -184,9 +184,10 @@ export async function api<T>(
     throw new KeyRejected("That API key was rejected.");
   }
   // A proxy in front of Sendpool can answer with an HTML error page.
-  const data = (await response.json().catch(() => ({}))) as {
-    message?: string;
-  };
+  const data = (await response.json().catch(() => {
+    if (response.ok) throw new Error("That answer didn't come from Sendpool.");
+    return {};
+  })) as { message?: string };
   if (!response.ok)
     throw new Error(data.message || `Request failed (${response.status}).`);
   return data as T;

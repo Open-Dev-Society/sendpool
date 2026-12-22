@@ -9,6 +9,7 @@ import {
   clearKey,
   saveKey,
   savedKey,
+  seedOf,
 } from "./api.ts";
 import { NewProvider } from "./forms.tsx";
 import { OverviewPage } from "./overview.tsx";
@@ -18,9 +19,9 @@ import {
   SuppressionsPage,
   WebhooksPage,
 } from "./pages.tsx";
-import { ProvidersPage } from "./providers.tsx";
-import { isCooling } from "./routing.ts";
-import { Icon, Logo, Menu, Toast } from "./ui.tsx";
+import { ServicePage, ServicesPage } from "./providers.tsx";
+import { stateOf } from "./table.tsx";
+import { Avatar, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
 
 export type Data = {
   overview: Overview;
@@ -37,12 +38,12 @@ export type Shell = Data & {
 };
 
 const PAGES = [
-  ["", "Overview"],
-  ["providers", "Services"],
-  ["sends", "Sends"],
-  ["routes", "Routes"],
-  ["suppressions", "Suppressions"],
-  ["webhooks", "Webhooks"],
+  ["", "Overview", "grid"],
+  ["providers", "Services", "server"],
+  ["sends", "Sends", "send"],
+  ["routes", "Routes", "route"],
+  ["suppressions", "Suppressions", "ban"],
+  ["webhooks", "Webhooks", "hook"],
 ] as const;
 
 const readPath = () => location.hash.replace(/^#\/?/, "");
@@ -57,6 +58,7 @@ export function App() {
   const [data, setData] = useState<Data | null>(null);
   const [down, setDown] = useState("");
   const [refused, setRefused] = useState("");
+  const [stale, setStale] = useState("");
   const [path, setPath] = useState(readPath);
   const [connecting, setConnecting] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad: boolean } | null>(
@@ -78,6 +80,7 @@ export function App() {
       api<Savings>("/v1/savings?days=30"),
     ]);
     setData({ overview, meta, stats: stats.data, savings });
+    setStale("");
   }, []);
 
   const run = useCallback<Shell["run"]>(
@@ -86,6 +89,7 @@ export function App() {
         await task();
         await refresh();
         setToast(done ? { text: done, bad: false } : null);
+        keepFocus();
         return true;
       } catch (err) {
         if (err instanceof KeyRejected) signOut(err.message);
@@ -108,15 +112,21 @@ export function App() {
     if (key) start();
   }, [key, start]);
   useEffect(() => {
-    // Keeps the map live. A failed poll keeps the last numbers and tries again.
+    // Keeps the page live. A failed poll keeps the last numbers and says so.
     const timer = setInterval(() => {
-      if (savedKey() && !document.hidden) refresh().catch(() => undefined);
+      if (!savedKey() || document.hidden) return;
+      const now = new Date().toISOString();
+      refresh().catch((err: unknown) => {
+        if (err instanceof KeyRejected) signOut(err.message);
+        else setStale((since) => since || now);
+      });
     }, 30_000);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, signOut]);
   useEffect(() => {
     const change = () => {
       setPath(readPath());
+      keepFocus();
       // An error belongs to the page it happened on; "connected" can follow along.
       setToast((shown) => (shown?.bad ? null : shown));
     };
@@ -144,7 +154,7 @@ export function App() {
     return (
       <div className="gate" aria-busy={!down}>
         {down ? (
-          <div className="sheet">
+          <div className="card">
             <Logo />
             <h1>Sendpool isn't answering</h1>
             <p>{down} You are still signed in.</p>
@@ -160,17 +170,18 @@ export function App() {
 
   const [page = "", argument = ""] = path.split("/").map(decodeURIComponent);
   const shell: Shell = { ...data, refresh, run, go };
-  const { providers } = data.overview;
+  const selected = data.overview.providers.find((item) => item.id === argument);
   const connect = () => setConnecting(true);
   return (
     <div className="app">
-      <Header
+      <Side
         {...shell}
-        page={page === "p" ? "providers" : page}
-        onConnect={connect}
+        page={page}
+        stale={stale}
+        current={page === "p" ? argument : ""}
         onForget={() => signOut("")}
       />
-      <main>
+      <main tabIndex={-1}>
         {page === "sends" ? (
           <SendsPage {...shell} provider={argument} />
         ) : page === "routes" ? (
@@ -179,16 +190,10 @@ export function App() {
           <SuppressionsPage {...shell} />
         ) : page === "webhooks" ? (
           <WebhooksPage {...shell} />
+        ) : page === "p" && selected ? (
+          <ServicePage key={selected.id} {...shell} provider={selected} />
         ) : page === "p" || page === "providers" ? (
-          <ProvidersPage
-            {...shell}
-            selected={
-              providers.find((item) => item.id === argument) ??
-              providers[0] ??
-              null
-            }
-            onConnect={connect}
-          />
+          <ServicesPage {...shell} onConnect={connect} />
         ) : (
           <OverviewPage {...shell} onConnect={connect} />
         )}
@@ -201,84 +206,100 @@ export function App() {
   );
 }
 
-function Header({
+function Side({
   overview,
+  meta,
+  run,
   page,
-  onConnect,
+  stale,
+  current,
   onForget,
-}: Shell & { page: string; onConnect: () => void; onForget: () => void }) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  const left = 1440 - (now.getUTCHours() * 60 + now.getUTCMinutes());
-  const issues = overview.providers.filter(
-    (provider) => provider.lastError || isCooling(provider),
-  );
+}: Shell & {
+  page: string;
+  stale: string;
+  current: string;
+  onForget: () => void;
+}) {
+  const endpoint = meta.publicUrl ?? location.origin;
   return (
-    <header className="top">
+    <aside className="side">
       <a href="#/" className="brand">
         <Logo />
         Sendpool
       </a>
-      <nav>
-        {PAGES.map(([id, name]) => (
+      <nav aria-label="Pages">
+        {PAGES.map(([id, name, icon]) => (
           <a
             key={id}
             href={`#/${id}`}
-            aria-current={page === id ? "page" : undefined}
+            aria-current={page === id && !current ? "page" : undefined}
           >
+            <Icon name={icon} />
             {name}
           </a>
         ))}
       </nav>
-      <span className="reset" title="Daily limits reset at 00:00 UTC">
-        <i
-          style={{
-            background: `conic-gradient(var(--ink) ${100 - (left / 1440) * 100}%, var(--edge) 0)`,
-          }}
-        />
-        Limits reset in {left >= 60 ? `${Math.floor(left / 60)}h ` : ""}
-        {left % 60}m
-      </span>
-      <button type="button" className="primary dark" onClick={onConnect}>
-        <Icon name="plus" /> <span>Connect service</span>
-      </button>
-      <Menu
-        label={
-          issues.length
-            ? `${issues.length} ${issues.length === 1 ? "service needs" : "services need"} attention`
-            : "No service problems"
-        }
-        className={issues.length ? "round alert" : "round"}
-        trigger={<Icon name="bell" />}
-        items={issues.map((provider) => ({
-          label: provider.name,
-          hint: isCooling(provider)
-            ? `Resting until ${new Date(provider.cooldownUntil ?? "").toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" })}. ${provider.lastError ?? ""}`
-            : (provider.lastError ?? ""),
-          onSelect: () => go(`p/${encodeURIComponent(provider.id)}`),
-        }))}
-      >
-        {issues.length === 0 ? <p>Every service is healthy.</p> : null}
-      </Menu>
-      <Menu
-        label="Account"
-        className="round"
-        trigger={<Icon name="user" />}
-        items={[
-          {
-            label: "Forget API key",
-            icon: "power",
-            hint: "Signs out of this browser",
-            onSelect: onForget,
-          },
-        ]}
-      >
-        <p>Sendpool {overview.version}</p>
-      </Menu>
-    </header>
+      {overview.providers.length ? (
+        <nav className="connected" aria-label="Connected services">
+          <h2>Connected</h2>
+          {overview.providers.map((provider) => {
+            const [state, tone] = stateOf(provider);
+            return (
+              <a
+                key={provider.id}
+                href={`#/p/${encodeURIComponent(provider.id)}`}
+                aria-current={current === provider.id ? "page" : undefined}
+                title={state}
+              >
+                <Avatar name={provider.name} seed={seedOf(provider)} />
+                <span className="cut">{provider.name}</span>
+                <span className={`dot ${tone}`} />
+                <span className="sr">{state}</span>
+              </a>
+            );
+          })}
+        </nav>
+      ) : null}
+      {stale ? (
+        <output className="stale">
+          Not updating since {clock(stale)}. Still trying.
+        </output>
+      ) : null}
+      <footer>
+        <button
+          type="button"
+          className="endpoint"
+          title="Copy the API address"
+          onClick={() =>
+            run(
+              () => navigator.clipboard.writeText(endpoint),
+              "API address copied",
+            )
+          }
+        >
+          <span>
+            <small>API address</small>
+            <code>{endpoint.replace(/^https?:\/\//, "")}</code>
+          </span>
+          <Icon name="copy" />
+        </button>
+        <Menu
+          label="Account"
+          className="round"
+          trigger={<Icon name="user" />}
+          items={[
+            {
+              label: "Forget API key",
+              icon: "power",
+              hint: "Signs out of this browser",
+              onSelect: onForget,
+            },
+          ]}
+        >
+          <p>Sendpool {overview.version}</p>
+        </Menu>
+      </footer>
+    </aside>
   );
 }
 
@@ -289,7 +310,7 @@ function Login({
   return (
     <div className="gate">
       <form
-        className="sheet"
+        className="card"
         onSubmit={(event) => {
           event.preventDefault();
           const key = new FormData(event.currentTarget).get("key");
@@ -309,6 +330,8 @@ function Login({
             type="password"
             autoComplete="current-password"
             required
+            // biome-ignore lint/a11y/noAutofocus: the only control on this screen
+            autoFocus
           />
         </label>
         {error ? (

@@ -1,16 +1,28 @@
 import { useEffect, useState } from "react";
 import type { Shell } from "./App.tsx";
 import {
+  type ProviderRecord,
   type SendRecord,
   type Suppression,
   type WebhookRecord,
   api,
+  seedOf,
 } from "./api.ts";
 import { STRATEGY } from "./forms.tsx";
-import { Dialog, Field, Icon, Menu, Round, text } from "./ui.tsx";
+import {
+  Avatar,
+  Bar,
+  Dialog,
+  Field,
+  Icon,
+  Menu,
+  Round,
+  ago,
+  text,
+} from "./ui.tsx";
 
 /** Loads a list once, and says so when it can't. */
-function useList<T>(path: string, run: Shell["run"]) {
+export function useList<T>(path: string, run: Shell["run"]) {
   const [rows, setRows] = useState<T[] | null>(null);
   const [failed, setFailed] = useState(false);
   const load = async () => {
@@ -59,6 +71,8 @@ export function SendsPage({
     failed,
     load,
   } = useList<SendRecord>("/emails?limit=200", run);
+  const nameOf = (id: string | null) =>
+    overview.providers.find((item) => item.id === id)?.name ?? id ?? "None";
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<SendRecord | null>(null);
   const rows = (sends ?? []).filter(
@@ -69,9 +83,8 @@ export function SendsPage({
         .includes(query.trim().toLowerCase()),
   );
   return (
-    <section className="sheet page">
-      <header>
-        <h2>Sends</h2>
+    <>
+      <Bar title="Sends">
         <input
           type="search"
           aria-label="Search sends"
@@ -96,10 +109,9 @@ export function SendsPage({
         <Round
           icon="refresh"
           label="Refresh"
-          outline
           onClick={() => run(load, "Up to date")}
         />
-      </header>
+      </Bar>
       {rows.length > 0 ? (
         <div className="table">
           <table>
@@ -107,7 +119,7 @@ export function SendsPage({
               <tr>
                 <th>Subject</th>
                 <th>To</th>
-                <th>Provider</th>
+                <th>Service</th>
                 <th>Status</th>
                 <th>Sent</th>
               </tr>
@@ -131,7 +143,7 @@ export function SendsPage({
                   <td data-label="To" title={send.to.join(", ")}>
                     {send.to.join(", ")}
                   </td>
-                  <td data-label="Provider">{send.provider ?? "None"}</td>
+                  <td data-label="Service">{nameOf(send.provider)}</td>
                   <td data-label="Status">
                     <Status value={send.status} />
                   </td>
@@ -153,7 +165,76 @@ export function SendsPage({
         </p>
       )}
       {open ? <SendDetail send={open} onClose={() => setOpen(null)} /> : null}
-    </section>
+    </>
+  );
+}
+
+/** Sends as one-line rows. Each opens its full story. */
+export function Log({
+  sends,
+  providers,
+  run,
+}: {
+  sends: SendRecord[];
+  providers: ProviderRecord[];
+  run: Shell["run"];
+}) {
+  const [open, setOpen] = useState<SendRecord | null>(null);
+  return (
+    <>
+      <ul className="log">
+        {sends.map((send) => (
+          <li key={send.id}>
+            <button
+              type="button"
+              onClick={() =>
+                run(async () =>
+                  setOpen(await api<SendRecord>(`/emails/${send.id}`)),
+                )
+              }
+            >
+              <time dateTime={send.created_at}>{ago(send.created_at)}</time>
+              <span className="cut">{send.subject}</span>
+              <span className="cut to">{send.to.join(", ")}</span>
+              <Path send={send} providers={providers} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {open ? <SendDetail send={open} onClose={() => setOpen(null)} /> : null}
+    </>
+  );
+}
+
+/** Which services this email went through. A failed one is struck out. */
+function Path({
+  send,
+  providers,
+}: { send: SendRecord; providers: ProviderRecord[] }) {
+  return (
+    <span className="path">
+      {send.attempts.length === 0 ? (
+        <span className="none">No service took it</span>
+      ) : null}
+      {send.attempts.slice(-3).map((hop, index) => {
+        const provider = providers.find((item) => item.id === hop.provider);
+        const failed = hop.status === "failed";
+        const name = provider?.name ?? hop.provider;
+        return (
+          <span
+            key={`${hop.provider}-${index}`}
+            className={failed ? "missed" : undefined}
+            title={hop.error ?? `Accepted by ${name}`}
+          >
+            <Avatar
+              name={name}
+              seed={provider ? seedOf(provider) : hop.provider}
+            />
+            {failed ? <span className="sr">{name} failed</span> : <b>{name}</b>}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -162,7 +243,7 @@ export function SendDetail({
   onClose,
 }: { send: SendRecord; onClose: () => void }) {
   return (
-    <Dialog title={send.subject} onClose={onClose}>
+    <Dialog title={send.subject} onClose={onClose} size="drawer">
       <p>
         {send.from} to {send.to.join(", ")}
       </p>
@@ -217,9 +298,8 @@ function Status({ value }: { value: string }) {
 export function RoutesPage({ overview, meta, run }: Shell) {
   const [adding, setAdding] = useState(false);
   return (
-    <section className="sheet page">
-      <header>
-        <h2>Routes</h2>
+    <>
+      <Bar title="Routes">
         <button
           type="button"
           className="primary"
@@ -227,76 +307,122 @@ export function RoutesPage({ overview, meta, run }: Shell) {
         >
           <Icon name="plus" /> New route
         </button>
-      </header>
+      </Bar>
       <p className="lede">
         A tag or a sender domain picks the route. Everything else uses the
         default. A provider named on the request always wins.
       </p>
-      <div className="tiles">
-        {overview.routes.map((route) => (
-          <article className="card" key={route.id}>
-            <header>
-              <h3>{route.name}</h3>
-              <Menu
-                label={`${route.name} actions`}
-                className="round outline"
-                trigger={<Icon name="dots" />}
-                items={[
-                  {
-                    label: route.enabled ? "Turn off" : "Turn on",
-                    icon: "power",
-                    onSelect: () =>
-                      run(
-                        () =>
-                          api(`/v1/routes/${route.id}`, {
-                            method: "PATCH",
-                            body: { ...route, enabled: !route.enabled },
-                          }),
-                        "Route saved",
-                      ),
-                  },
-                  {
-                    label: "Delete",
-                    icon: "trash",
-                    danger: true,
-                    onSelect: () =>
-                      run(
-                        () =>
-                          api(`/v1/routes/${route.id}`, { method: "DELETE" }),
-                        `${route.name} deleted`,
-                      ),
-                  },
-                ]}
-              />
-            </header>
-            <span className="tags">
-              <b>{STRATEGY[route.strategy]?.[0] ?? route.strategy}</b>
-              <i>
-                {!route.enabled ? "Off" : route.isDefault ? "Default" : "On"}
-              </i>
-            </span>
-            <p>
-              {[
-                route.tag && `Tag “${route.tag}”`,
-                route.fromDomain && `From ${route.fromDomain}`,
-                route.providerIds?.length
-                  ? `Only ${route.providerIds.join(", ")}`
-                  : "Every provider that is on",
-              ]
-                .filter(Boolean)
-                .join(". ")}
-              .
-            </p>
-          </article>
-        ))}
-      </div>
+      {overview.routes.length ? (
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Used when</th>
+                <th>Picks by</th>
+                <th>Services</th>
+                <th>State</th>
+                <th>
+                  <span className="sr">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {overview.routes.map((route) => (
+                <tr key={route.id}>
+                  <td>
+                    <strong>{route.name}</strong>
+                  </td>
+                  <td data-label="Used when" className="wrap">
+                    {[
+                      route.tag && `Tag is ${route.tag}`,
+                      route.fromDomain && `Sender is ${route.fromDomain}`,
+                      route.isDefault && "Nothing else matches",
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "Never. It has no tag or sender"}
+                  </td>
+                  <td data-label="Picks by">
+                    {STRATEGY[route.strategy]?.[0] ?? route.strategy}
+                  </td>
+                  <td data-label="Services">
+                    {route.providerIds?.length ? (
+                      <span className="tiles">
+                        {route.providerIds.map((id) => {
+                          const provider = overview.providers.find(
+                            (item) => item.id === id,
+                          );
+                          return (
+                            <span key={id} title={provider?.name ?? id}>
+                              <Avatar
+                                name={provider?.name ?? id}
+                                seed={provider ? seedOf(provider) : id}
+                              />
+                              <span className="sr">{provider?.name ?? id}</span>
+                            </span>
+                          );
+                        })}
+                      </span>
+                    ) : (
+                      "All that are on"
+                    )}
+                  </td>
+                  <td data-label="State">
+                    <span className="state">
+                      <span
+                        className={route.enabled ? "dot good" : "dot off"}
+                      />
+                      {route.enabled ? "On" : "Off"}
+                    </span>
+                  </td>
+                  <td className="end">
+                    <Menu
+                      label={`${route.name} actions`}
+                      className="round"
+                      trigger={<Icon name="dots" />}
+                      items={[
+                        {
+                          label: route.enabled ? "Turn off" : "Turn on",
+                          icon: "power",
+                          onSelect: () =>
+                            run(
+                              () =>
+                                api(`/v1/routes/${route.id}`, {
+                                  method: "PATCH",
+                                  body: { ...route, enabled: !route.enabled },
+                                }),
+                              "Route saved",
+                            ),
+                        },
+                        {
+                          label: "Delete",
+                          icon: "trash",
+                          danger: true,
+                          onSelect: () =>
+                            run(
+                              () =>
+                                api(`/v1/routes/${route.id}`, {
+                                  method: "DELETE",
+                                }),
+                              `${route.name} deleted`,
+                            ),
+                        },
+                      ]}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       {overview.routes.length === 0 ? (
         <p className="empty">
           No routes yet. Sendpool tries providers in priority order.
         </p>
       ) : null}
       {adding ? (
-        <Dialog title="New route" onClose={() => setAdding(false)} wide>
+        <Dialog title="New route" onClose={() => setAdding(false)} size="wide">
           <form
             className="fields"
             onSubmit={async (event) => {
@@ -361,16 +487,15 @@ export function RoutesPage({ overview, meta, run }: Shell) {
           </form>
         </Dialog>
       ) : null}
-    </section>
+    </>
   );
 }
 
 export function SuppressionsPage({ run }: Shell) {
   const { rows, failed, load } = useList<Suppression>("/v1/suppressions", run);
   return (
-    <section className="sheet page">
-      <header>
-        <h2>Suppressions</h2>
+    <>
+      <Bar title="Suppressions">
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -397,7 +522,7 @@ export function SuppressionsPage({ run }: Shell) {
             <Icon name="plus" /> Block
           </button>
         </form>
-      </header>
+      </Bar>
       <p className="lede">
         A hard bounce, complaint or unsubscribe at one provider blocks that
         address at all of them.
@@ -456,16 +581,15 @@ export function SuppressionsPage({ run }: Shell) {
           {rows ? "Nobody is blocked." : "Loading addresses"}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
 export function WebhooksPage({ overview, run }: Shell) {
   const [created, setCreated] = useState<WebhookRecord | null>(null);
   return (
-    <section className="sheet page">
-      <header>
-        <h2>Webhooks</h2>
+    <>
+      <Bar title="Webhooks">
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -493,7 +617,7 @@ export function WebhooksPage({ overview, run }: Shell) {
             <Icon name="plus" /> Add
           </button>
         </form>
-      </header>
+      </Bar>
       <p className="lede">
         Sendpool posts deliveries, bounces and complaints from every provider to
         these URLs in one format.
@@ -571,6 +695,6 @@ export function WebhooksPage({ overview, run }: Shell) {
           </button>
         </Dialog>
       ) : null}
-    </section>
+    </>
   );
 }

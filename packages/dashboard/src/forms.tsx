@@ -86,19 +86,36 @@ function Fields({
     ...secrets.filter((field) => field.required),
     ...entry.configFields.filter(
       (field) =>
-        field.required || (field.key === "host" && service && !service.host),
+        field.required ||
+        (field.key === "host" && entry.services && !service?.host),
     ),
   ];
+  // The service is picked from the list before this form, so it isn't asked again.
   const optional = [...secrets, ...entry.configFields].filter(
     (field) =>
-      !required.includes(field) && !(service && field.key === "service"),
+      !required.includes(field) && !(entry.services && field.key === "service"),
   );
+  const mustFill = (field: CatalogField) =>
+    field.required || required.includes(field);
   const control = (field: CatalogField) => (
-    <Field key={field.key} label={field.label} hint={field.hint} full>
+    <Field
+      key={field.key}
+      label={field.label}
+      // The catalog's host hint is about named services. Here the host is asked for.
+      hint={
+        field.key === "host" && required.includes(field)
+          ? undefined
+          : field.hint
+      }
+      full
+    >
       {entry.secretFields.includes(field) ? (
         <Secret field={field} saved={Boolean(provider)} />
       ) : (
-        <Config field={field} value={provider?.config[field.key]} />
+        <Config
+          field={{ ...field, required: mustFill(field) }}
+          value={provider?.config[field.key]}
+        />
       )}
     </Field>
   );
@@ -232,11 +249,12 @@ export function StrategyPicker({ overview, run }: Shell) {
   const current = overview.routes.find((route) => route.isDefault);
   const active = current?.enabled ? current.strategy : "failover";
   return (
-    <div className="strategies">
+    <div className="segments">
       {Object.entries(STRATEGY).map(([id, [name, summary]]) => (
         <button
           type="button"
           key={id}
+          title={summary}
           aria-pressed={active === id}
           onClick={() =>
             run(
@@ -254,11 +272,7 @@ export function StrategyPicker({ overview, run }: Shell) {
             )
           }
         >
-          <i />
-          <span>
-            <strong>{name}</strong>
-            <small>{summary}</small>
-          </span>
+          {name}
         </button>
       ))}
     </div>
@@ -283,7 +297,12 @@ export function NewProvider({
   const [query, setQuery] = useState("");
   const services: Service[] = meta.providers
     .flatMap((entry): Service[] => [
-      { id: entry.id, name: entry.name, summary: entry.summary, entry },
+      {
+        id: entry.id,
+        name: entry.id === "smtp" ? "Any SMTP server" : entry.name,
+        summary: entry.summary,
+        entry,
+      },
       ...(entry.services ?? []).map((service) => ({
         id: service.id,
         name: service.name,
@@ -292,10 +311,10 @@ export function NewProvider({
         service,
       })),
     ])
-    // Direct connections first: they also report deliveries and bounces.
+    // "Any SMTP server" opens its group, then every name in order.
     .sort(
       (a, b) =>
-        Number(Boolean(a.service)) - Number(Boolean(b.service)) ||
+        Number(b.id === "smtp") - Number(a.id === "smtp") ||
         a.name.localeCompare(b.name),
     );
   if (!picked) {
@@ -305,7 +324,12 @@ export function NewProvider({
         .includes(query.trim().toLowerCase()),
     );
     return (
-      <Dialog title="Connect a service" onClose={onClose} wide>
+      <Dialog
+        key="pick"
+        title="Connect a service"
+        onClose={onClose}
+        size="wide"
+      >
         <input
           type="search"
           aria-label="Search services"
@@ -315,25 +339,42 @@ export function NewProvider({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <ul className="services">
-          {found.map((item) => (
-            <li key={item.id}>
-              <button type="button" onClick={() => setPicked(item)}>
-                <Avatar name={item.name} seed={item.id} />
-                <span>
-                  <strong>{item.name}</strong>
-                  <small>
-                    {overview.providers.some(
-                      (provider) => seedOf(provider) === item.id,
-                    )
-                      ? "Already connected"
-                      : item.summary}
-                  </small>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="picker">
+          {(
+            [
+              ["Direct, with delivery and bounce tracking", false],
+              ["Over SMTP", true],
+            ] as const
+          ).map(([title, smtp]) => {
+            const group = found.filter(
+              (item) => (item.entry.id === "smtp") === smtp,
+            );
+            return group.length ? (
+              <section key={title}>
+                <h3>{title}</h3>
+                <ul>
+                  {group.map((item) => (
+                    <li key={item.id}>
+                      <button type="button" onClick={() => setPicked(item)}>
+                        <Avatar name={item.name} seed={item.id} />
+                        <span>
+                          <strong>{item.name}</strong>
+                          <small>
+                            {overview.providers.some(
+                              (provider) => seedOf(provider) === item.id,
+                            )
+                              ? "Already connected"
+                              : item.summary}
+                          </small>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null;
+          })}
+        </div>
         {found.length === 0 ? (
           <div className="empty">
             <p>Not on the list? Any service with an SMTP login works.</p>
@@ -353,7 +394,12 @@ export function NewProvider({
   }
   const { entry, service } = picked;
   return (
-    <Dialog title={`Connect ${picked.name}`} onClose={onClose} wide>
+    <Dialog
+      key="form"
+      title={`Connect ${service || entry.id !== "smtp" ? picked.name : "an SMTP server"}`}
+      onClose={onClose}
+      size="wide"
+    >
       <p>
         {service
           ? "Connects over SMTP. Accepted emails are tracked, later bounces go to your From mailbox."
@@ -444,6 +490,7 @@ export function TestSend({
 }: Shell & { provider: ProviderRecord | null; onClose: () => void }) {
   const [result, setResult] = useState<SendRecord | null>(null);
   const [busy, setBusy] = useState(false);
+  const off = provider?.enabled === false;
   return (
     <Dialog
       title={provider ? `Test ${provider.name}` : "Send a test"}
@@ -459,6 +506,7 @@ export function TestSend({
         className="fields"
         onSubmit={async (event) => {
           event.preventDefault();
+          if (busy || off) return;
           const data = new FormData(event.currentTarget);
           setBusy(true);
           setResult(null);
@@ -489,13 +537,22 @@ export function TestSend({
             placeholder="you@example.com"
           />
         </Field>
+        {off ? (
+          <p className="notice full">
+            {provider.name} is off. Turn it on to send a test.
+          </p>
+        ) : null}
         {result ? (
           <output className="notice good full">
             <Icon name="check" /> Accepted by {result.provider}. Check the inbox
             to confirm it arrived.
           </output>
         ) : null}
-        <button type="submit" className="primary full" disabled={busy}>
+        <button
+          type="submit"
+          className="primary full"
+          aria-disabled={busy || off}
+        >
           {busy ? "Sending" : "Send test"}
         </button>
       </form>

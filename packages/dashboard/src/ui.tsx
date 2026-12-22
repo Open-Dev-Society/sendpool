@@ -6,12 +6,13 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { markFor } from "./marks.ts";
 
 /* Icons share one 24px grid and one stroke, and take their colour from text. */
-const HUES = [28, 55, 150, 170, 205, 245, 275, 305, 345];
-
 const PATHS = {
   arrow: "M6 18 18 6M9 6h9v9",
+  back: "m14 6-6 6 6 6",
+  ban: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM6 6l12 12",
   bell: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
   calendar:
     "M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4M8 14h.01M12 14h.01M16 14h.01",
@@ -22,12 +23,16 @@ const PATHS = {
   download:
     "M12 4v11m-4.5-4L12 15.5 16.5 11M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16",
   expand: "M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5",
+  hook: "M13 3 5.5 13.5H12L11 21l7.5-10.5H12z",
   mail: "M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5",
   plus: "M12 5v14M5 12h14",
   power: "M12 3.5V12M7 6.5a8 8 0 1 0 10 0",
   refresh: "M5.5 8.5A8 8 0 1 0 12 5H8.5M11 2 8 5l3 3",
+  route:
+    "M6 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 8.5V13a5 5 0 0 0 5 5h4.5M8.5 6H20m-3-3 3 3-3 3",
   save: "M4.5 4.5h12l3 3v12h-15zM8 4.5v5h7v-5M7.5 19.5v-6h9v6",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM17 17l3.5 3.5",
+  server: "M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01",
   send: "m4 11.5 16-7-6.5 16-2.5-6.5zM11 14l4-4",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11.5h4M10.5 15h3",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5",
@@ -69,17 +74,20 @@ export function Logo() {
   );
 }
 
-/** A lettered tile. The colour comes from the provider, so it never changes. */
+/** The service's own mark where one is freely licensed, otherwise its initial. */
 export function Avatar({ name, seed }: { name: string; seed: string }) {
-  let hash = 7;
-  for (const char of seed) hash = (hash * 33 + char.charCodeAt(0)) % 3600;
+  const mark = markFor(seed);
   return (
-    <span
-      className="avatar"
-      style={{ "--hue": HUES[hash % HUES.length] } as CSSProperties}
-      aria-hidden="true"
-    >
-      <span>{(name.trim()[0] ?? "?").toUpperCase()}</span>
+    <span className="tile" aria-hidden="true">
+      {mark ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={mark} />
+        </svg>
+      ) : seed === "smtp" ? (
+        <Icon name="mail" />
+      ) : (
+        (name.trim()[0] ?? "?").toUpperCase()
+      )}
     </span>
   );
 }
@@ -212,16 +220,23 @@ export function Menu({
   );
 }
 
+/** When the focused control is gone, the keyboard continues from the page. */
+export const keepFocus = () =>
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
+      document.querySelector("main")?.focus();
+  });
+
 export function Dialog({
   title,
   onClose,
   children,
-  wide,
+  size,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  wide?: boolean;
+  size?: "wide" | "drawer";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -231,13 +246,14 @@ export function Dialog({
     return () => {
       dialog?.close();
       // The dialog leaves the page before it can hand focus back itself.
-      if (opener instanceof HTMLElement) opener.focus();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      keepFocus();
     };
   }, []);
   return (
     <dialog
       ref={ref}
-      className={wide ? "wide" : undefined}
+      className={size}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -279,6 +295,46 @@ export function Toast({
   );
 }
 
+/** The strip at the top of every page. */
+export function Bar({
+  title,
+  back,
+  children,
+}: { title: ReactNode; back?: [string, string]; children?: ReactNode }) {
+  return (
+    <header className="bar">
+      {back ? (
+        <a className="crumb" href={back[1]}>
+          <Icon name="back" />
+          {back[0]}
+        </a>
+      ) : null}
+      <h1>{title}</h1>
+      {children}
+    </header>
+  );
+}
+
+export function Figure({
+  label,
+  value,
+  tone,
+  children,
+}: {
+  label: string;
+  value: string;
+  tone?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="figure">
+      <h3>{label}</h3>
+      <p className={tone ? `value ${tone}` : "value"}>{value}</p>
+      <div className="note">{children}</div>
+    </div>
+  );
+}
+
 export function Field({
   label,
   hint,
@@ -313,6 +369,11 @@ export const ago = (value: string) => {
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
   return `${Math.floor(minutes / 1440)}d ago`;
 };
+export const clock = (value: string | null) =>
+  new Date(value ?? "").toLocaleTimeString("en", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 export const short = (value: number) => compact.format(value);
 export const full = (value: number) => value.toLocaleString("en");
 export const usd = (value: number) =>
