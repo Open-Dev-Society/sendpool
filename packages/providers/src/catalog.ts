@@ -33,7 +33,7 @@ export type CatalogEntry = {
 const webhook: CatalogField = {
   key: "webhookSecret",
   label: "Webhook secret",
-  hint: "Optional. Resend: the whsec signing secret. Mailgun: the HTTP webhook signing key. Mandrill: the webhook key. ZeptoMail: the authentication key. Other providers: a shared secret Sendpool requires on X-Sendpool-Webhook-Secret, Authorization: Bearer, or HTTP basic auth.",
+  hint: "Optional. Resend: the whsec signing secret. Mailgun: the HTTP webhook signing key. Mandrill: the webhook key. ZeptoMail: the authentication key. Other services: a shared secret Sendpool requires on X-Sendpool-Webhook-Secret, Authorization: Bearer, or HTTP basic auth.",
 };
 
 const apiKey = (placeholder: string, hint?: string): CatalogField => ({

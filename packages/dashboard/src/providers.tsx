@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Shell } from "./App.tsx";
 import { type ProviderRecord, type SendRecord, api, seedOf } from "./api.ts";
-import { Meter, Volume, totals } from "./charts.tsx";
+import { Reading } from "./cards.tsx";
+import { Volume, totals } from "./charts.tsx";
 import { ProviderSettings, TestSend } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import { Log, useList, useMore, useSearch } from "./pages.tsx";
@@ -16,6 +17,7 @@ import {
   type MenuItem,
   clock,
   full,
+  short,
 } from "./ui.tsx";
 
 export function ServicesPage({
@@ -164,14 +166,13 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
           {provider.lastError ? (
             <p className="alert">Last try failed: {provider.lastError}</p>
           ) : null}
-          <section className="limits">
+          <section className="readings">
             <Limit name="Sent in 30 days" value={month.sent} />
             {included ? (
               <Limit
                 name="Free emails left"
                 value={Math.max(0, included - provider.monthlyUsed)}
                 of={included}
-                tone="free"
               />
             ) : null}
             {provider.dailyLimit === null ? null : (
@@ -276,16 +277,16 @@ function Limit({
   name,
   value,
   of,
-  tone = "ink",
-}: { name: string; value: number; of?: number; tone?: "ink" | "free" }) {
+}: { name: string; value: number; of?: number }) {
+  const show = (count: number) => (count < 1e6 ? full : short)(count);
   return (
-    <div>
-      <h3>{name}</h3>
-      <span className="num">
-        {full(value)} {of === undefined ? null : <small>of {full(of)}</small>}
-      </span>
-      {of === undefined ? null : <Meter value={value} max={of} tone={tone} />}
-    </div>
+    <Reading
+      title={name}
+      value={show(value)}
+      share={of === undefined ? undefined : of ? Math.min(1, value / of) : 0}
+    >
+      {of === undefined ? null : `of ${show(of)}`}
+    </Reading>
   );
 }
 

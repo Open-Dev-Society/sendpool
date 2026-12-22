@@ -300,20 +300,6 @@ export function Bar({
   );
 }
 
-export function Figure({
-  label,
-  value,
-  children,
-}: { label: string; value: string; children?: ReactNode }) {
-  return (
-    <div className="figure">
-      <h3>{label}</h3>
-      <p className={value === "–" ? "value none" : "value"}>{value}</p>
-      <div className="note">{children}</div>
-    </div>
-  );
-}
-
 /** What a page says when it has nothing to list, over the digit field. */
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;

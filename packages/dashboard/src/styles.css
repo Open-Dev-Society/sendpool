@@ -592,7 +592,6 @@ main:has(> .overview) {
   margin: 0;
 }
 /* One service, one email: its figures or its journey stand in the water. */
-.detail .figures,
 .stage {
   position: relative;
   isolation: isolate;
@@ -614,13 +613,26 @@ main:has(> .overview) {
     linear-gradient(180deg, #0b1119 0%, #0b1c38 45%, #0c356f 100%);
   overflow-x: auto;
 }
-.detail .figure {
-  background: none;
-}
-.detail .figure,
-.detail .figure :is(small, .note, .label),
 .stage small {
   color: rgb(255 255 255 / 86%);
+}
+.detail .readings {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 24px 32px;
+  margin: 12px;
+  padding: 18px 20px;
+  border-radius: 18px;
+}
+.detail .dots {
+  margin: 12px 0 10px;
+  font-size: 16px;
+}
+.detail .dots svg {
+  height: 36px;
+}
+/* Half the ticks where there is half the room, so they stay ticks. */
+.detail .ticks i:nth-child(even):not(.now) {
+  display: none;
 }
 .panel {
   position: relative;
@@ -846,40 +858,6 @@ main:focus {
   width: 9px;
 }
 
-/* Figures: hairlines are the list's own ground showing through its gaps. */
-.figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  flex: none;
-  border-bottom: 1px solid var(--line);
-}
-.figure {
-  min-width: 0;
-  padding: calc(17px - 6 * var(--tight)) var(--gutter);
-  background: rgb(150 190 240 / 5%);
-}
-.value {
-  margin: calc(6px - 2 * var(--tight)) 0;
-  overflow: hidden;
-  font: 500 calc(34px - 6 * var(--tight)) / calc(38px - 6 * var(--tight))
-    var(--sans);
-  letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.value.none {
-  color: color-mix(in srgb, var(--dim) 80%, var(--panel));
-}
-.note {
-  color: var(--faint);
-  font-size: 12px;
-  line-height: 17px;
-}
-.note a {
-  text-decoration-color: rgb(255 255 255 / 30%);
-  text-underline-offset: 4px;
-}
 .meter {
   display: flex;
   height: 4px;
@@ -1512,25 +1490,6 @@ figcaption {
   color: var(--coral-text);
   background: var(--coral-fill);
   overflow-wrap: anywhere;
-}
-.limits {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  border-bottom: 1px solid var(--line);
-}
-.limits > div {
-  padding: 16px var(--gutter) 19px;
-  background: rgb(150 190 240 / 5%);
-}
-.limits .num {
-  display: block;
-  margin: 5px 0 11px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.limits small {
-  font-weight: 400;
 }
 .detail .volume {
   flex: none;
@@ -2450,7 +2409,6 @@ dialog .well:has(> .picker) > input {
   .link:hover,
   .more-link:hover,
   .journey a:hover,
-  .note a:hover,
   .row:hover .price u {
     color: var(--accent-text);
   }
@@ -2469,12 +2427,6 @@ dialog .well:has(> .picker) > input {
 @media (min-width: 640px) {
   .bar h1:has(.subject) {
     flex: 1;
-  }
-  .figures {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .detail .figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .segments {
     display: flex;
@@ -2538,12 +2490,6 @@ dialog .well:has(> .picker) > input {
   }
   .detail {
     grid-template-columns: minmax(0, 1fr) 400px;
-  }
-  .detail .figures {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .detail .figure:not(:first-child) {
-    padding-inline: 18px;
   }
   .settings {
     border-left: 1px solid var(--line);
@@ -2717,7 +2663,7 @@ dialog .well:has(> .picker) > input {
     --fall: translateX(34%) rotate(8deg);
   }
   /* A link inside a sentence is easier to hit without moving its lines. */
-  :is(.well, .note, .preset) a:not([class], .side a) {
+  :is(.well, .preset) a:not([class], .side a) {
     padding-block: 12px;
   }
   .tile {

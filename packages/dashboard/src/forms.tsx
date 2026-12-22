@@ -89,8 +89,7 @@ function Fields({
   provider?: ProviderRecord;
   service?: SmtpService;
 }) {
-  const [first, ...secrets] = entry.secretFields;
-  const main = first && service ? { ...first, hint: service.username } : first;
+  const [main, ...secrets] = entry.secretFields;
   const required = [
     ...secrets.filter((field) => field.required),
     ...entry.configFields.filter(
@@ -147,7 +146,7 @@ function Fields({
         />
       </Field>
       {main ? (
-        <Field label={main.label} full>
+        <Field label={main.label} hint={service?.username} full>
           <span className="affix">
             <Avatar
               name={provider?.name ?? service?.name ?? entry.name}

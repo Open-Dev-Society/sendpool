@@ -56,24 +56,31 @@ export function Reading({
   value,
   share,
   children,
-}: { title: string; value: string; share: number; children: ReactNode }) {
-  const lit = share > 0 ? Math.max(1, Math.round(share * TICKS)) : 0;
+}: {
+  title: string;
+  value: string;
+  share?: number;
+  children?: ReactNode;
+}) {
+  const lit = share ? Math.max(1, Math.round(share * TICKS)) : 0;
   return (
     <div className="reading">
       <h2>{title}</h2>
       <Dots value={value} />
-      <p>{children}</p>
-      <div className="ticks" aria-hidden="true">
-        {Array.from({ length: TICKS }, (_, index) => (
-          <i
-            // biome-ignore lint/suspicious/noArrayIndexKey: a tick is its place
-            key={index}
-            className={
-              index === lit - 1 ? "now" : index < lit ? "lit" : undefined
-            }
-          />
-        ))}
-      </div>
+      {children ? <p>{children}</p> : null}
+      {share === undefined ? null : (
+        <div className="ticks" aria-hidden="true">
+          {Array.from({ length: TICKS }, (_, index) => (
+            <i
+              // biome-ignore lint/suspicious/noArrayIndexKey: a tick is its place
+              key={index}
+              className={
+                index === lit - 1 ? "now" : index < lit ? "lit" : undefined
+              }
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
