@@ -273,6 +273,7 @@ main > * {
   color: #fff;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .now::before {
   content: "";
@@ -460,23 +461,16 @@ nav .tab.on {
   position: relative;
 }
 .popover {
-  position: absolute;
+  position: fixed;
   z-index: 20;
-  top: calc(100% + 0.625rem);
-  right: 0;
   min-width: 16.25rem;
   max-width: min(26.25rem, 86vw);
-  max-height: 60vh;
   overflow: auto;
   padding: 0.625rem;
   border-radius: 1.75rem;
   background: var(--sheet);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 5%), 0 0.75rem 2.5rem rgb(0 0 0 / 14%);
   font-size: 1.1875rem;
-}
-.popover.start {
-  right: auto;
-  left: 0;
 }
 .popover button {
   display: grid;
@@ -519,8 +513,23 @@ nav .tab.on {
   border-radius: 2.75rem;
   background: var(--sheet);
 }
+/* The detail sets the height. A long provider list scrolls inside it. */
 .list {
-  padding: 1.875rem 1.25rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  min-height: 100%;
+  padding: 1.875rem 1.25rem 0;
+}
+.list ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -0.625rem;
+  padding: 0 0.625rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(#000 calc(100% - 3.75rem), transparent);
+  padding-bottom: 2.5rem;
 }
 .list > header {
   display: flex;
@@ -623,7 +632,7 @@ input[type="search"] {
   margin-top: 1.5rem;
   font-size: 2.625rem;
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 .today small {
   display: flex;
@@ -832,7 +841,8 @@ input[type="search"] {
 }
 .bar i {
   flex: none;
-  min-height: 1.625rem;
+  box-sizing: content-box;
+  min-height: 0.8125rem;
   border-radius: 1rem;
 }
 .bar i.none {
@@ -855,6 +865,9 @@ i.failed {
 .blocks i + i {
   position: relative;
   margin-top: -0.75rem;
+}
+.bar i:has(+ i) {
+  padding-bottom: 0.75rem;
 }
 .bar i:has(+ i),
 .blocks i:has(+ i) {
@@ -912,7 +925,7 @@ i.failed {
   font-size: 4.625rem;
   font-weight: 300;
   line-height: 1;
-  letter-spacing: -0.07em;
+  letter-spacing: -0.045em;
   white-space: nowrap;
 }
 .blocks {
@@ -1541,6 +1554,10 @@ dialog::backdrop {
   .console {
     grid-template-columns: minmax(0, 1fr);
   }
+  .list {
+    height: auto;
+    max-height: 47.5rem;
+  }
   .headline {
     flex-wrap: wrap;
   }
@@ -1560,6 +1577,19 @@ dialog::backdrop {
   }
   .day strong {
     margin-right: 1.25rem;
+  }
+  .stack .avatar:nth-child(n + 3),
+  .elapsed .avatar,
+  .elapsed b,
+  .reset {
+    display: none;
+  }
+  .card h3 {
+    margin-left: 0.625rem;
+    font-size: 1.625rem;
+  }
+  .legend {
+    font-size: 1.0625rem;
   }
   .cards {
     grid-template-columns: minmax(0, 1fr);

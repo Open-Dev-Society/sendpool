@@ -35,7 +35,9 @@ const shortDay = new Intl.DateTimeFormat("en", {
 function niceStep(max: number): number {
   const raw = Math.max(1, max / 3);
   const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].find((n) => n * power >= raw) ?? 10;
+  const step =
+    [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10].find((n) => n * power >= raw) ??
+    10;
   return Math.ceil(step * power);
 }
 
@@ -54,7 +56,7 @@ export function VolumeChart({
     const waiting = Math.max(0, sum.sent - confirmed - sum.bounced);
     const start = Date.now() - (to + size - 1) * DAY;
     return {
-      name: back === 0 && !daily ? "This week" : shortDay.format(start),
+      name: shortDay.format(start),
       confirmed,
       waiting,
       failed,
@@ -116,17 +118,27 @@ export function Legend({
 export function Blocks({ values }: { values: [number, number, number] }) {
   const max = Math.max(1, ...values);
   const tones = ["confirmed", "waiting", "failed"];
+  if (values.every((value) => value === 0))
+    return (
+      <div className="blocks">
+        <i className="failed">
+          <b>Nothing sent yet</b>
+        </i>
+      </div>
+    );
   return (
     <div className="blocks">
-      {values.map((value, index) => (
-        <i
-          key={tones[index]}
-          className={tones[index]}
-          style={{ flexGrow: 0.55 + value / max }}
-        >
-          <b>{full(value)}</b>
-        </i>
-      ))}
+      {values.map((value, index) =>
+        value > 0 ? (
+          <i
+            key={tones[index]}
+            className={tones[index]}
+            style={{ flexGrow: 0.55 + value / max }}
+          >
+            <b>{full(value)}</b>
+          </i>
+        ) : null,
+      )}
     </div>
   );
 }

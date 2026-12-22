@@ -216,6 +216,17 @@ describe("sendpool http", () => {
       }),
     });
     expect(created.status).toBe(201);
+    const updated = await authed(app, "/v1/providers/postmark-main", {
+      method: "PATCH",
+      body: JSON.stringify({ priority: 5 }),
+    });
+    for (const response of [created, updated])
+      expect(await response.text()).not.toContain("super-secret-value");
+    const tooBig = await authed(app, "/v1/providers/postmark-main", {
+      method: "PATCH",
+      body: JSON.stringify({ monthlyLimit: 1e20 }),
+    });
+    expect(tooBig.status).toBe(422);
     const listed = await authed(app, "/v1/providers");
     expect(JSON.stringify(await listed.json())).not.toContain(
       "super-secret-value",

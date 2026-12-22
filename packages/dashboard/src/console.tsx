@@ -7,7 +7,12 @@ import {
   api,
 } from "./api.ts";
 import { Blocks, Legend, Trend, VolumeChart, totals } from "./charts.tsx";
-import { ProviderSettings, RoutingSettings, TestSend } from "./forms.tsx";
+import {
+  ProviderSettings,
+  RoutingSettings,
+  STRATEGY,
+  TestSend,
+} from "./forms.tsx";
 import {
   Avatar,
   Dialog,
@@ -369,7 +374,7 @@ function strategy({ overview }: Shell): string {
   const id =
     overview.routes.find((route) => route.isDefault && route.enabled)
       ?.strategy ?? "failover";
-  return id[0]?.toUpperCase() + id.slice(1);
+  return STRATEGY[id]?.[0] ?? id;
 }
 
 function Tags({
@@ -542,10 +547,9 @@ function Money({ savings, overview, expand, open }: Shell & Expand) {
   const base = overview.providers.find(
     (provider) => provider.id === savings?.baselineProvider,
   );
-  const saved = savings?.saved ?? null;
-  const paid = savings
-    ? savings.emails - savings.freeEmails - savings.unpricedEmails
-    : 0;
+  const priced = savings ? savings.emails - savings.unpricedEmails : 0;
+  const saved = priced > 0 ? (savings?.saved ?? null) : null;
+  const paid = priced - (savings?.freeEmails ?? 0);
   return (
     <article className="card money-card">
       <header>
@@ -554,18 +558,18 @@ function Money({ savings, overview, expand, open }: Shell & Expand) {
           label={open ? "Shrink savings" : "Expand savings"}
           onClick={expand}
         />
-        <h3>Money saved</h3>
+        <h3>{saved !== null && saved < 0 ? "Extra cost" : "Money saved"}</h3>
         <a className="view" href="#/routes">
           View routing <Icon name="arrow" />
         </a>
       </header>
       <div className="money">
         <div>
-          <strong>{saved === null ? "–" : usd(saved)}</strong>
+          <strong>{saved === null ? "–" : usd(Math.abs(saved))}</strong>
           <span>
             {saved === null
               ? "Add a price per 1,000 to see savings"
-              : `Against sending all through ${base?.name ?? "one provider"}`}
+              : `${saved < 0 ? "More" : "Less"} than sending all through ${base?.name ?? "one provider"}`}
           </span>
         </div>
         <Blocks

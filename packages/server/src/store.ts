@@ -286,7 +286,7 @@ export class Store {
     );
     const created = await this.getProvider(id, now);
     if (!created) throw new Error("Provider insert did not persist.");
-    return created;
+    return withoutSecrets(created);
   }
 
   async updateProvider(
@@ -337,7 +337,8 @@ export class Store {
         ? current.includedMonthly
         : draft.includedMonthly,
     );
-    return this.getProvider(id, now);
+    const updated = await this.getProvider(id, now);
+    return updated && withoutSecrets(updated);
   }
 
   private async setPricing(
@@ -1023,6 +1024,14 @@ export class Store {
     }
     return id;
   }
+}
+
+/** Create and update answer over HTTP, and keys are write-only there. */
+function withoutSecrets({
+  secrets: _,
+  ...provider
+}: PublicProvider & { secrets: ProviderSecrets }): PublicProvider {
+  return provider;
 }
 
 function toPublicProvider(row: ProviderRow): PublicProvider {

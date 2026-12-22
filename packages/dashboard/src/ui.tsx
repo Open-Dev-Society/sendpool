@@ -7,6 +7,8 @@ import {
 } from "react";
 
 /* Icons share one 24px grid and one stroke, and take their colour from text. */
+const HUES = [28, 55, 150, 170, 205, 245, 275, 305, 345];
+
 const PATHS = {
   arrow: "M6 18 18 6M9 6h9v9",
   bell: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
@@ -27,6 +29,7 @@ const PATHS = {
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM17 17l3.5 3.5",
   send: "m4 11.5 16-7-6.5 16-2.5-6.5zM11 14l4-4",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11.5h4M10.5 15h3",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5",
   x: "M6 6l12 12M18 6 6 18",
 } as const;
 
@@ -72,7 +75,7 @@ export function Avatar({ name, seed }: { name: string; seed: string }) {
   return (
     <span
       className="avatar"
-      style={{ "--hue": hash % 360 } as CSSProperties}
+      style={{ "--hue": HUES[hash % HUES.length] } as CSSProperties}
       aria-hidden="true"
     >
       <span>{(name.trim()[0] ?? "?").toUpperCase()}</span>
@@ -128,10 +131,27 @@ export function Menu({
   align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>({});
   const root = useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    const box = root.current?.getBoundingClientRect();
+    if (box) {
+      // Fixed, so a scrolling list never clips it.
+      const below = innerHeight - box.bottom;
+      setPlace({
+        ...(align === "end"
+          ? { right: Math.max(8, document.body.clientWidth - box.right) }
+          : { left: box.left }),
+        ...(below > 260
+          ? { top: box.bottom + 8, maxHeight: below - 20 }
+          : { bottom: innerHeight - box.top + 8, maxHeight: box.top - 20 }),
+      });
+    }
+    setOpen(!open);
+  };
   useEffect(() => {
     if (!open) return;
-    const away = (event: PointerEvent) => {
+    const close = (event: Event) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -139,10 +159,12 @@ export function Menu({
       setOpen(false);
       root.current?.querySelector("button")?.focus();
     };
-    document.addEventListener("pointerdown", away);
+    document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", onKey);
+    document.addEventListener("scroll", close, true);
     return () => {
-      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("scroll", close, true);
+      document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -153,28 +175,30 @@ export function Menu({
         className={className}
         aria-label={label}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
         {trigger}
       </button>
-      <div className={`popover ${align}`} hidden={!open}>
-        {items?.map((item) => (
-          <button
-            type="button"
-            key={item.label}
-            className={item.danger ? "danger" : undefined}
-            onClick={() => {
-              setOpen(false);
-              item.onSelect();
-            }}
-          >
-            {item.icon ? <Icon name={item.icon} /> : null}
-            <span>{item.label}</span>
-            {item.hint ? <small>{item.hint}</small> : null}
-          </button>
-        ))}
-        {children}
-      </div>
+      {open ? (
+        <div className="popover" style={place}>
+          {items?.map((item) => (
+            <button
+              type="button"
+              key={item.label}
+              className={item.danger ? "danger" : undefined}
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+            >
+              {item.icon ? <Icon name={item.icon} /> : null}
+              <span>{item.label}</span>
+              {item.hint ? <small>{item.hint}</small> : null}
+            </button>
+          ))}
+          {children}
+        </div>
+      ) : null}
     </div>
   );
 }

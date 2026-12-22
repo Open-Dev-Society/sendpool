@@ -303,7 +303,7 @@ function TopBar({ overview, go, onForget }: Shell & { onForget: () => void }) {
               left: `${Math.min(88, Math.max(24, (minutes / 1440) * 100))}%`,
             }}
           >
-            {now.toISOString().slice(11, 16)}
+            {now.toISOString().slice(11, 16)} UTC
           </div>
           <span className="reset">
             <Icon name="clock" />
@@ -338,7 +338,7 @@ function TopBar({ overview, go, onForget }: Shell & { onForget: () => void }) {
         <Menu
           label="Account"
           className="round big person"
-          trigger={<Avatar name="You" seed="you" />}
+          trigger={<Icon name="user" />}
           items={[
             {
               label: "Forget API key",

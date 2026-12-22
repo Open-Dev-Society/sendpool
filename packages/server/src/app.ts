@@ -674,10 +674,15 @@ function optionalLimit(
 ): { ok: true; value?: number | null } | { ok: false; message: string } {
   if (value === undefined) return { ok: true };
   if (value === null) return { ok: true, value: null };
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > 2_147_483_647 // Postgres INTEGER
+  ) {
     return {
       ok: false,
-      message: `${label} must be a whole number, or null for none.`,
+      message: `${label} must be a whole number up to 2147483647, or null for none.`,
     };
   }
   return { ok: true, value };
