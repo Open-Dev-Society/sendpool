@@ -57,15 +57,15 @@ export function Icon({ name }: { name: IconName }) {
   );
 }
 
-/** Many providers in, one route out. */
+/** An S with a pool in its lower curve. */
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 25 20" aria-hidden="true">
-      <path d="M4 3.5C10 3.5 11 10 20 10M4 10H20M4 16.5C10 16.5 11 10 20 10" />
-      <circle cx="3.5" cy="3.5" r="2.8" />
-      <circle cx="3.5" cy="10" r="2.8" />
-      <circle cx="3.5" cy="16.5" r="2.8" />
-      <circle className="out" cx="20.5" cy="10" r="3.7" />
+    <svg className="logo" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        className="pool"
+        d="M5.734 15.478A3.722 4.022 0 0 0 9.272 20.75H14.728A3.722 4.022 0 0 0 18.266 15.478Z"
+      />
+      <path d="M21.575 7.435A6.453 6.453 0 0 0 15.197 0H8.803A6.453 6.453 0 0 0 8.803 12.906H14.728A3.522 3.822 0 0 1 14.728 20.55H9.272A3.522 3.822 0 0 1 5.944 15.478H2.108A7.272 7.272 0 0 0 9.272 24H14.728A7.272 7.272 0 0 0 14.728 9.456H8.803A2.703 3.003 0 0 1 8.803 3.45H15.197A2.703 3.003 0 0 1 17.751 7.435Z" />
     </svg>
   );
 }

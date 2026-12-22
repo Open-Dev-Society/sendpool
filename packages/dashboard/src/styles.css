@@ -162,16 +162,12 @@ output {
 }
 .logo {
   flex: none;
-  width: 25px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  margin-block: -2px;
   fill: #fff;
 }
-.logo path {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.9;
-}
-.logo .out {
+.logo .pool {
   fill: var(--pink);
 }
 :focus-visible {
