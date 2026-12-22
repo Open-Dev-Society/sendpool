@@ -142,3 +142,20 @@ export async function verifyMailgun(
   );
   return timingSafeEqualString(mac, expected);
 }
+
+export async function hmacBase64(
+  hash: "SHA-1" | "SHA-256",
+  secret: string,
+  text: string,
+): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    utf8(secret),
+    { name: "HMAC", hash },
+    false,
+    ["sign"],
+  );
+  return bytesToBase64(
+    new Uint8Array(await crypto.subtle.sign("HMAC", key, utf8(text))),
+  );
+}

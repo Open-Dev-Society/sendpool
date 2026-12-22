@@ -33,7 +33,7 @@ export type CatalogEntry = {
 const webhook: CatalogField = {
   key: "webhookSecret",
   label: "Webhook secret",
-  hint: "Optional. Resend: the whsec signing secret. Mailgun: the HTTP webhook signing key. Other providers: a shared secret Sendpool requires on X-Sendpool-Webhook-Secret, Authorization: Bearer, or HTTP basic auth.",
+  hint: "Optional. Resend: the whsec signing secret. Mailgun: the HTTP webhook signing key. Mandrill: the webhook key. ZeptoMail: the authentication key. Other providers: a shared secret Sendpool requires on X-Sendpool-Webhook-Secret, Authorization: Bearer, or HTTP basic auth.",
 };
 
 const apiKey = (placeholder: string, hint?: string): CatalogField => ({
@@ -299,6 +299,54 @@ export const catalog: CatalogEntry[] = [
       source: "https://docs.useplunk.com/billing",
       note: "Hosted free plan. Sends and inbound share the allowance. No daily cap was found on the official pages.",
     },
+  },
+  {
+    id: "mandrill",
+    name: "Mailchimp Transactional (Mandrill)",
+    summary: "Messages API. Each recipient gets its own message id.",
+    docsUrl: "https://mailchimp.com/developer/transactional/api/messages/send/",
+    secretFields: [apiKey("md-..."), webhook],
+    configFields: [
+      {
+        key: "webhookUrl",
+        label: "Webhook URL",
+        placeholder: "https://sendpool.example.com/hooks/providers/mandrill",
+        hint: "Needed with a webhook secret: Mandrill signs the URL exactly as you typed it there.",
+      },
+    ],
+  },
+  {
+    id: "sparkpost",
+    name: "SparkPost",
+    summary: "Transmissions API. Pick the region the account was opened in.",
+    docsUrl: "https://developers.sparkpost.com/api/transmissions/",
+    secretFields: [apiKey("API key"), webhook],
+    configFields: [
+      {
+        key: "region",
+        label: "Region",
+        options: [
+          { value: "us", label: "United States" },
+          { value: "eu", label: "European Union" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "zeptomail",
+    name: "Zoho ZeptoMail",
+    summary:
+      "Email API, now documented as Zoho CPaaS. Accounts outside the US data centre can use SMTP instead.",
+    docsUrl: "https://www.zoho.com/cpaas/help/api/email-sending.html",
+    secretFields: [apiKey("Zoho-enczapikey ..."), webhook],
+    configFields: [
+      {
+        key: "baseUrl",
+        label: "API base URL",
+        placeholder: "https://cpaas.zoho.com",
+        hint: "Leave blank for the US data centre.",
+      },
+    ],
   },
   {
     id: "smtp",
