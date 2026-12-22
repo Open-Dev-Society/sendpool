@@ -14,9 +14,9 @@ export type CatalogEntry = {
   docsUrl: string;
   secretFields: CatalogField[];
   configFields: CatalogField[];
-  /** Only set when the 16 Nov 2026 provider notes found an explicit extra-account restriction. */
+  /** Only set when an official page, last read 22 December 2026, restricts extra accounts or bypassing limits. */
   tosNote?: string;
-  /** Official free-plan ceilings as of 16 November 2026. A button in the dashboard can copy them in. They are not applied automatically. */
+  /** Official free-plan ceilings as of each entry's `asOf` date. A button in the dashboard can copy them in. They are not applied automatically. */
   preset?: {
     daily?: number;
     monthly?: number;
@@ -40,7 +40,7 @@ const apiKey = (placeholder: string, hint?: string): CatalogField => ({
   required: true,
 });
 
-const AS_OF = "2026-11-16";
+const AS_OF = "2026-12-22";
 
 export const catalog: CatalogEntry[] = [
   {
@@ -58,7 +58,7 @@ export const catalog: CatalogEntry[] = [
       asOf: AS_OF,
       source:
         "https://resend.com/docs/knowledge-base/account-quotas-and-limits",
-      note: "Free transactional plan. The daily window resets at 00:00 UTC.",
+      note: "Free transactional plan. Received emails share both quotas. The daily window resets at 00:00 UTC.",
     },
   },
   {
@@ -116,7 +116,7 @@ export const catalog: CatalogEntry[] = [
       monthly: 100,
       asOf: AS_OF,
       source: "https://postmarkapp.com/pricing",
-      note: "Free Developer plan. No daily cap was stated on the pricing page.",
+      note: "Free Developer plan. The pricing page lists the daily email limit as unlimited.",
     },
   },
   {
@@ -146,10 +146,10 @@ export const catalog: CatalogEntry[] = [
       "Mailgun's acceptable use policy allows one free account per company, per email platform, without written consent.",
     preset: {
       daily: 100,
+      monthly: 3000,
       asOf: AS_OF,
-      source:
-        "https://help.mailgun.com/hc/en-us/articles/203068914-What-does-the-Free-plan-offer",
-      note: "Free plan. No separate monthly cap was stated.",
+      source: "https://www.mailgun.com/pricing/",
+      note: "Free plan.",
     },
   },
   {
@@ -166,7 +166,7 @@ export const catalog: CatalogEntry[] = [
     preset: {
       daily: 100,
       asOf: AS_OF,
-      source: "https://www.twilio.com/en-us/changelog/sendgrid-free-plan",
+      source: "https://www.twilio.com/en-us/products/email-api/pricing",
       note: "60-day trial only. Do not treat this as an ongoing monthly ceiling.",
     },
   },
@@ -180,9 +180,8 @@ export const catalog: CatalogEntry[] = [
     preset: {
       daily: 300,
       asOf: AS_OF,
-      source:
-        "https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan",
-      note: "Free plan. Unused daily sends do not roll over. No separate monthly cap was stated.",
+      source: "https://www.brevo.com/pricing/",
+      note: "Free plan, once Brevo approves the account for sending. No separate monthly cap was stated. Unused daily sends do not roll over, as read on 16 November 2026; that help page could not be re-read.",
     },
   },
   {
@@ -193,13 +192,14 @@ export const catalog: CatalogEntry[] = [
     docsUrl: "https://developers.mailersend.com/api/v1/email",
     secretFields: [apiKey("mlsn...."), webhook],
     configFields: [],
-    tosNote: "MailerSend's terms forbid creating multiple accounts.",
+    tosNote:
+      "MailerSend's terms forbid creating multiple accounts unless MailerSend allows it.",
     preset: {
       daily: 100,
       monthly: 500,
       asOf: AS_OF,
       source: "https://www.mailersend.com/help/plans-features-and-limits",
-      note: "Free plan, per 30-day period for the monthly figure.",
+      note: "Free plan, once MailerSend approves the account. The monthly figure is per 30-day period.",
     },
   },
   {
@@ -215,8 +215,7 @@ export const catalog: CatalogEntry[] = [
       daily: 200,
       monthly: 1000,
       asOf: AS_OF,
-      source:
-        "https://support.smtp2go.com/hc/en-gb/articles/223087947-Free-Plan",
+      source: "https://developers.smtp2go.com/docs/rate-limiting",
       note: "Free plan. Until a sender domain is verified there is also a 25 email per hour cap, which Sendpool does not track separately.",
     },
   },
@@ -237,8 +236,7 @@ export const catalog: CatalogEntry[] = [
       daily: 200,
       monthly: 6000,
       asOf: AS_OF,
-      source:
-        "https://documentation.mailjet.com/hc/en-us/articles/19154256993051-Understanding-Mailjet-Free-Plan-Limits",
+      source: "https://www.mailjet.com/pricing/",
       note: "Free plan.",
     },
   },
@@ -277,10 +275,10 @@ export const catalog: CatalogEntry[] = [
       "Elastic Email allows only one account to receive free email credits.",
     preset: {
       daily: 100,
+      monthly: 3000,
       asOf: AS_OF,
-      source:
-        "https://help.elasticemail.com/en/articles/3331811-elastic-email-pricing-plans",
-      note: "Free plan. Attachments count toward the daily 100 on Elastic Email's side. No separate monthly cap was stated.",
+      source: "https://elasticemail.com/email-api-pricing",
+      note: "Free plan. Each attachment counts as one more email toward the daily 100 on Elastic Email's side.",
     },
   },
   {
@@ -294,7 +292,7 @@ export const catalog: CatalogEntry[] = [
     preset: {
       monthly: 1000,
       asOf: AS_OF,
-      source: "https://docs.useplunk.com/concepts/billing",
+      source: "https://docs.useplunk.com/billing",
       note: "Hosted free plan. Sends and inbound share the allowance. No daily cap was found on the official pages.",
     },
   },

@@ -122,7 +122,7 @@ SMTP ingest is not in v1. Point SMTP apps at a provider directly until that list
 
 Loops, Bird, and Zoho ZeptoMail are not in v1. Their APIs were not confirmed for this release.
 
-### Free-plan ceilings, as of 16 November 2026
+### Free-plan ceilings, as of 22 December 2026
 
 These numbers were read from official pages on that date. They go stale. They are **not** applied for you. The dashboard can show them next to a form so you can paste a ceiling if that account really is on the free plan. A paid account needs the ceiling from your invoice, not from this table.
 
@@ -130,17 +130,17 @@ Do not add the column up. Sending one domain across many shared IPs to stretch a
 
 | Provider | Daily | Monthly | Source |
 |---|---|---|---|
-| Resend | 100 | 3,000 transactional | [Quotas](https://resend.com/docs/knowledge-base/account-quotas-and-limits) |
-| Brevo | 300 | No separate monthly cap stated | [Free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan) |
-| Mailgun | 100 | No separate monthly cap stated | [Free plan](https://help.mailgun.com/hc/en-us/articles/203068914-What-does-the-Free-plan-offer) |
-| SendGrid | 100, 60-day trial only | Trial only | [Retirement note](https://www.twilio.com/en-us/changelog/sendgrid-free-plan) |
-| Postmark | No daily cap stated | 100 | [Pricing](https://postmarkapp.com/pricing) |
+| Resend | 100 | 3,000 transactional, shared with inbound | [Quotas](https://resend.com/docs/knowledge-base/account-quotas-and-limits) |
+| Brevo | 300 | No separate monthly cap stated | [Pricing](https://www.brevo.com/pricing/) |
+| Mailgun | 100 | 3,000 | [Pricing](https://www.mailgun.com/pricing/) |
+| SendGrid | 100, 60-day trial only | Trial only | [Pricing](https://www.twilio.com/en-us/products/email-api/pricing), [retirement note](https://www.twilio.com/en-us/changelog/sendgrid-free-plan) |
+| Postmark | Unlimited | 100 | [Pricing](https://postmarkapp.com/pricing) |
 | Amazon SES | Sandbox: 200 / rolling 24 hours | No reliable SES-specific monthly free quota | [Production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) |
 | MailerSend | 100 | 500 per 30 days | [Limits](https://www.mailersend.com/help/plans-features-and-limits) |
-| Mailjet | 200 | 6,000 | [Free plan](https://documentation.mailjet.com/hc/en-us/articles/19154256993051-Understanding-Mailjet-Free-Plan-Limits) |
-| SMTP2GO | 200 | 1,000 | [Free plan](https://support.smtp2go.com/hc/en-gb/articles/223087947-Free-Plan) |
-| Elastic Email | 100 | No separate monthly cap stated | [Plans](https://help.elasticemail.com/en/articles/3331811-elastic-email-pricing-plans) |
-| Plunk hosted | No daily cap found | 1,000, shared with inbound | [Billing](https://docs.useplunk.com/concepts/billing) |
+| Mailjet | 200 | 6,000 | [Pricing](https://www.mailjet.com/pricing/) |
+| SMTP2GO | 200 | 1,000 | [Rate limiting](https://developers.smtp2go.com/docs/rate-limiting) |
+| Elastic Email | 100 | 3,000 | [Pricing](https://elasticemail.com/email-api-pricing) |
+| Plunk hosted | No daily cap found | 1,000, shared with inbound | [Billing](https://docs.useplunk.com/billing) |
 | Mailtrap Email Sending | 150 | 4,000, shared with inbound | [Plans](https://docs.mailtrap.io/account-and-organization/billing/plans) |
 
 ## Routing
@@ -213,14 +213,14 @@ Free-plan newsletter rules differ. Some plans allow campaigns, some want a separ
 
 Connect accounts you already have. Sendpool does not create provider accounts, and it will not tell you to open a second free account to raise a cap.
 
-These restrictions were on the providers' own pages on 16 November 2026:
+These restrictions were on the providers' own pages on 22 December 2026:
 
-- **Resend** forbids creating or using multiple accounts to circumvent quotas.
-- **Mailgun** and **Mailjet** (Sinch) allow one free account per company, per email platform, without written consent.
-- **MailerSend** forbids creating multiple accounts.
-- **Elastic Email** allows only one account to receive free credits.
-- **SMTP2GO** says a business must not create more than 10 free-plan accounts.
-- **Twilio** forbids bypassing service limits. **SendGrid** no longer has a permanent free plan. The current offer is a 60-day trial.
+- **[Resend](https://resend.com/legal/acceptable-use)** forbids creating or using multiple accounts to circumvent quotas.
+- **[Mailgun](https://www.mailgun.com/legal/aup/)** and **[Mailjet](https://www.mailjet.com/legal/sending-policy/)** (Sinch) allow one free account per company, per email platform, without written consent.
+- **[MailerSend](https://www.mailersend.com/legal/terms-of-use)** forbids creating multiple accounts unless it allows it.
+- **[Elastic Email](https://elasticemail.com/resources/usage-policies/acceptable-use-policy)** allows only one account to receive free credits.
+- **[SMTP2GO](https://www.smtp2go.com/terms/)** says a business must not create more than 10 free-plan accounts.
+- **[Twilio](https://www.twilio.com/en-us/legal/aup)** forbids bypassing service limits. **SendGrid** no longer has a permanent free plan. The current offer is a 60-day trial.
 
 Official API use with the customer's own key is how these APIs are meant to be used. Re-read the current terms before you rely on this paragraph.
 
