@@ -603,8 +603,8 @@ main:focus {
 }
 .tile img {
   display: block;
-  width: 58%;
-  height: 58%;
+  width: 68%;
+  height: 68%;
   object-fit: contain;
 }
 .tile .fill {
@@ -1312,6 +1312,10 @@ figcaption {
   border-color: rgb(255 111 91 / 55%);
   color: var(--coral-text);
   background: var(--coral-fill);
+}
+.missed .tile img {
+  /* The one that failed steps back behind the one that sent it. */
+  opacity: 0.45;
 }
 .missed .tile .fill {
   /* Leaves the coral edge showing. */

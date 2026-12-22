@@ -1,1 +1,932 @@
-{}
+{
+  "acumbamail": {
+    "file": "acumbamail.svg",
+    "kind": "mark",
+    "ids": ["acumbamail"],
+    "source": "https://acumbamail.com/static/favico/Acumbamail/favicon-32.255f01b39be2.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "ahasend": {
+    "file": "ahasend.svg",
+    "kind": "fill",
+    "ids": ["ahasend"],
+    "source": "https://ahasend.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "alibaba": {
+    "file": "alibaba.svg",
+    "kind": "mark",
+    "ids": [
+      "alibaba-directmail-cn",
+      "alibaba-directmail-eu",
+      "alibaba-directmail-sg",
+      "alibaba-directmail-us"
+    ],
+    "source": "https://www.alibabacloud.com/en/?_p_lc=1 (inline header SVG)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "autosend": {
+    "file": "autosend.webp",
+    "kind": "fill",
+    "ids": ["autosend"],
+    "source": "https://autosend.com/favicon_32.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "axigen": {
+    "file": "axigen.webp",
+    "kind": "mark",
+    "ids": ["axigen"],
+    "source": "https://www.axigen.com/img/new/common/favicon/android-chrome-512x512.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "azure-communication-services": {
+    "file": "azure-communication-services.svg",
+    "kind": "mark",
+    "ids": ["azure-communication-services"],
+    "source": "https://learn.microsoft.com/en-us/azure/media/index/communication-services.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "bird": {
+    "file": "bird.svg",
+    "kind": "fill",
+    "ids": ["bird-eu", "bird-us"],
+    "source": "https://bird.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "blastengine": {
+    "file": "blastengine.svg",
+    "kind": "fill",
+    "ids": ["blastengine"],
+    "source": "https://blastengine.jp/wp-content/themes/blastengine_site_wp_theme/assets/images/favicon.svg?v=20261005",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "brevo": {
+    "file": "brevo.svg",
+    "kind": "mark",
+    "ids": ["brevo"],
+    "source": "https://corp-backend.brevo.com/wp-content/uploads/2025/07/Brevo_logo.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "cloudflare": {
+    "file": "cloudflare.svg",
+    "kind": "mark",
+    "ids": ["cloudflare-email"],
+    "source": "https://www.cloudflare.com/ (inline header SVG)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "cpanel": {
+    "file": "cpanel.svg",
+    "kind": "mark",
+    "ids": ["cpanel"],
+    "source": "https://www.cpanel.net/wp-content/themes/cPbase/assets/downloads/logos/cP_Logos.zip (cP_Logos/RGB/SVG/cP_orange.svg)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "dashamail": {
+    "file": "dashamail.webp",
+    "kind": "mark",
+    "ids": ["dashamail"],
+    "source": "https://lk.dashamail.ru/images/touch-icon-192x192.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "daum": {
+    "file": "daum.webp",
+    "kind": "fill",
+    "ids": ["daum"],
+    "source": "https://cs.daum.net/img/service/service_mail.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "disroot": {
+    "file": "disroot.webp",
+    "kind": "mark",
+    "ids": ["disroot"],
+    "source": "https://disroot.org/user/themes/disroot/images/favicon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "docker-mailserver": {
+    "file": "docker-mailserver.svg",
+    "kind": "mark",
+    "ids": ["docker-mailserver"],
+    "source": "https://raw.githubusercontent.com/docker-mailserver/docker-mailserver/master/docs/content/assets/logo/dmo-logo.min.svg",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "dreamhost": {
+    "file": "dreamhost.svg",
+    "kind": "mark",
+    "ids": ["dreamhost"],
+    "source": "https://www.dreamhost.com/icon.svg?icon.003t-algmmvru.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "elasticemail": {
+    "file": "elasticemail.svg",
+    "kind": "mark",
+    "ids": ["elasticemail"],
+    "source": "https://d3vw322zjxmmmo.cloudfront.net/ee_logo.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "emailit": {
+    "file": "emailit.svg",
+    "kind": "mark",
+    "ids": ["emailit"],
+    "source": "https://emailit.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "emaillabs": {
+    "file": "emaillabs.webp",
+    "kind": "mark",
+    "ids": ["emaillabs"],
+    "source": "https://docs.emaillabs.io/~gitbook/image?url=https%3A%2F%2F4205639321-files.gitbook.io%2F%7E%2Ffiles%2Fv0%2Fb%2Fgitbook-x-prod.appspot.com%2Fo%2Forganizations%252FTFEbJSLm6mvKz3MG4GZd%252Fsites%252Fsite_G1nmH%252Ficon%252Fa0sVTzYStSdibAYVbKvb%252Fel-gitbook-logo%25402x.png%3Falt%3Dmedia%26token%3D5a0851b0-1650-4651-8e4c-206d4269101c&width=180&height=180&sign=79557005f529ee061249515a8d96e377&sv=3",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "engagelab": {
+    "file": "engagelab.webp",
+    "kind": "fill",
+    "ids": ["engagelab-sg", "engagelab-tr"],
+    "source": "https://img.engagelab.net/official/common/logo/20260304/logo-site-engagelab-mark-colored.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "envialosimple": {
+    "file": "envialosimple.svg",
+    "kind": "mark",
+    "ids": ["envialosimple"],
+    "source": "https://envialosimple.com/images/logo_tr_only.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "exchange-server": {
+    "file": "exchange-server.svg",
+    "kind": "mark",
+    "ids": ["exchange-server"],
+    "source": "https://learn.microsoft.com/en-us/media/logos/logo_exchange.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "fastmail": {
+    "file": "fastmail.svg",
+    "kind": "mark",
+    "ids": ["fastmail"],
+    "source": "https://www.fastmail.com/favicon.svg?v=5843ac65",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "forward-email": {
+    "file": "forward-email.svg",
+    "kind": "mark",
+    "ids": ["forward-email"],
+    "source": "https://forwardemail.net/img/favicon-e5bb1c620a.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "gandi": {
+    "file": "gandi.svg",
+    "kind": "mark",
+    "ids": ["gandi"],
+    "source": "https://www.gandi.net/static/images/favicon.e848261f33f9.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "gmail": {
+    "file": "gmail.svg",
+    "kind": "mark",
+    "ids": ["gmail"],
+    "source": "https://www.gstatic.com/images/branding/productlogos/gmail_2026/v2/web/192px.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "gmx": {
+    "file": "gmx.svg",
+    "kind": "fill",
+    "ids": ["gmx"],
+    "source": "https://s.uicdn.com/mampkg/@mamdev/core.assets/gmx/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "google-workspace": {
+    "file": "google-workspace.webp",
+    "kind": "mark",
+    "ids": ["google-workspace"],
+    "source": "https://www.gstatic.com/images/branding/productlogos/googleg_gradient/v1/web-96dp/logo_googleg_gradient_color_2x_web_96dp.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "haraka": {
+    "file": "haraka.svg",
+    "kind": "mark",
+    "ids": ["haraka"],
+    "source": "https://haraka.github.io/_ipx/_/logo-light.svg",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "hetzner": {
+    "file": "hetzner.webp",
+    "kind": "fill",
+    "ids": ["hetzner"],
+    "source": "https://www.hetzner.com/_resources/themes/hetzner/images/favicons/android-icon-192x192.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "hostinger": {
+    "file": "hostinger.svg",
+    "kind": "fill",
+    "ids": ["hostinger"],
+    "source": "https://www.hostinger.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "hover": {
+    "file": "hover.webp",
+    "kind": "fill",
+    "ids": ["hover"],
+    "source": "https://www.hover.com/android-chrome-256x256.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "hubspot": {
+    "file": "hubspot.webp",
+    "kind": "fill",
+    "ids": ["hubspot", "hubspot-eu"],
+    "source": "https://www.hubspot.com/hubfs/HubSpot_Logos/HubSpot-Inversed-Favicon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "icloud": {
+    "file": "icloud.webp",
+    "kind": "fill",
+    "ids": ["icloud"],
+    "source": "https://www.icloud.com/og_images/icloud.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "improvmx": {
+    "file": "improvmx.svg",
+    "kind": "mark",
+    "ids": ["improvmx"],
+    "source": "https://improvmx.com/ (inline header SVG)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "inboxroad": {
+    "file": "inboxroad.svg",
+    "kind": "mark",
+    "ids": ["inboxroad"],
+    "source": "https://www.inboxroad.com/assets/media/2025/05/logo-inboxroad-02.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "infobip": {
+    "file": "infobip.webp",
+    "kind": "mark",
+    "ids": [
+      "infobip",
+      "infobip-gb",
+      "infobip-in",
+      "infobip-id",
+      "infobip-mx",
+      "infobip-pk",
+      "infobip-qa",
+      "infobip-sa",
+      "infobip-tr",
+      "infobip-ae",
+      "infobip-us"
+    ],
+    "source": "https://cdn-web.infobip.com/uploads/2025/06/cropped-infobip-logo-favicon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "infomaniak": {
+    "file": "infomaniak.webp",
+    "kind": "fill",
+    "ids": ["infomaniak"],
+    "source": "https://www.infomaniak.com/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "ionos": {
+    "file": "ionos.svg",
+    "kind": "fill",
+    "ids": ["ionos"],
+    "source": "https://www.ionos.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "iredmail": {
+    "file": "iredmail.webp",
+    "kind": "mark",
+    "ids": ["iredmail"],
+    "source": "https://www.iredmail.org/assets/images/logo-iredmail.png",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "jetemail": {
+    "file": "jetemail.svg",
+    "kind": "mark",
+    "ids": ["jetemail", "jetemail-eu"],
+    "source": "https://jetemail.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "kolab-now": {
+    "file": "kolab-now.webp",
+    "kind": "fill",
+    "ids": ["kolab-now"],
+    "source": "https://kolabnow.com/themes/kolabnow/images/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "lettermint": {
+    "file": "lettermint.svg",
+    "kind": "mark",
+    "ids": ["lettermint"],
+    "source": "https://lettermint.co/images/logo-symbol.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "lettr": {
+    "file": "lettr.svg",
+    "kind": "mark",
+    "ids": ["lettr"],
+    "source": "https://lettr.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "loopia": {
+    "file": "loopia.svg",
+    "kind": "mark",
+    "ids": ["loopia"],
+    "source": "https://webmail.loopia.com/skins/loopia_elastic/images/logo-loopia.svg?s=1702904316",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mail-com": {
+    "file": "mail-com.svg",
+    "kind": "fill",
+    "ids": ["mail-com"],
+    "source": "https://s.uicdn.com/mampkg/@mamdev/core.assets/mailcom/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mail-in-a-box": {
+    "file": "mail-in-a-box.webp",
+    "kind": "mark",
+    "ids": ["mail-in-a-box"],
+    "source": "https://mailinabox.email/static/logo.png",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "mail-ru": {
+    "file": "mail-ru.svg",
+    "kind": "fill",
+    "ids": ["mail-ru"],
+    "source": "https://img.imgsmail.ru/hb/home/resplash/961533/i/meta/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailbox-org": {
+    "file": "mailbox-org.svg",
+    "kind": "fill",
+    "ids": ["mailbox-org"],
+    "source": "https://mailbox.org/themes/box/assets/favicon-width-background.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailcow": {
+    "file": "mailcow.svg",
+    "kind": "mark",
+    "ids": ["mailcow"],
+    "source": "https://mailcow.email/images/cow_mailcow.svg",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "mailercloud": {
+    "file": "mailercloud.webp",
+    "kind": "mark",
+    "ids": ["mailercloud"],
+    "source": "https://www.mailercloud.com/favicon/android-chrome-512x512.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "maileroo": {
+    "file": "maileroo.svg",
+    "kind": "fill",
+    "ids": ["maileroo"],
+    "source": "https://maileroo.com/logo-with-text.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailersend": {
+    "file": "mailersend.svg",
+    "kind": "mark",
+    "ids": ["mailersend"],
+    "source": "https://www.mailersend.com/favicon/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailfence": {
+    "file": "mailfence.webp",
+    "kind": "mark",
+    "ids": ["mailfence"],
+    "source": "https://mailfence.com/c/mailfence/images/favicon/android-chrome-512x512.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailgun": {
+    "file": "mailgun.svg",
+    "kind": "fill",
+    "ids": ["mailgun"],
+    "source": "https://www.mailgun.com/wp-content/themes/simpletexting-theme-blank/assets/images/logo-mailgun-sinch.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailjet": {
+    "file": "mailjet.svg",
+    "kind": "fill",
+    "ids": ["mailjet"],
+    "source": "https://www.mailjet.com/wp-content/themes/simpletexting-theme-blank/assets/images/logo-mailjet-sinch.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailketing": {
+    "file": "mailketing.webp",
+    "kind": "mark",
+    "ids": ["mailketing"],
+    "source": "https://web.mailketing.co.id/wp-content/uploads/2019/11/cropped-logomailketingzap-e1617226556881.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailo": {
+    "file": "mailo.svg",
+    "kind": "mark",
+    "ids": ["mailo"],
+    "source": "https://www.mailo.com/favicon/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailpace": {
+    "file": "mailpace.svg",
+    "kind": "mark",
+    "ids": ["mailpace"],
+    "source": "https://mailpace.com/_astro/favicon.-LU6YYV9.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailtrap": {
+    "file": "mailtrap.webp",
+    "kind": "fill",
+    "ids": ["mailtrap"],
+    "source": "https://mailtrap.io/app/themes/mailtrap/images/favicon/apple-touch-icon.png?v=3",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mailu": {
+    "file": "mailu.webp",
+    "kind": "mark",
+    "ids": ["mailu"],
+    "source": "https://raw.githubusercontent.com/Mailu/Mailu/master/core/nginx/static/apple-touch-icon.png",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "mandrill": {
+    "file": "mandrill.webp",
+    "kind": "fill",
+    "ids": ["mandrill"],
+    "source": "https://digitalasset.intuit.com/render/content/dam/intuit/mc-fe/en_us/images/mailchimp-favicons/apple-touch-icon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "microsoft-365": {
+    "file": "microsoft-365.svg",
+    "kind": "mark",
+    "ids": ["microsoft-365"],
+    "source": "https://learn.microsoft.com/en-us/azure/communication-services/ (inline header SVG)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "migadu": {
+    "file": "migadu.webp",
+    "kind": "mark",
+    "ids": ["migadu"],
+    "source": "https://www.migadu.com/img/favicon-196x196.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "mox": {
+    "file": "mox.webp",
+    "kind": "fill",
+    "ids": ["mox"],
+    "source": "https://raw.githubusercontent.com/mjl-/mox/main/http/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "namecheap": {
+    "file": "namecheap.svg",
+    "kind": "fill",
+    "ids": ["namecheap-private-email"],
+    "source": "https://spaceship-cdn.com/static/privateemail/favicon/privateemail-icon.9f5a418edd81214de93c9a7ed92411d3a9abba5e.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "netcore": {
+    "file": "netcore.webp",
+    "kind": "mark",
+    "ids": ["netcore"],
+    "source": "https://netcore.ai/wp-content/uploads/2026/10/Netcore_favicon-300x300.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "nhn-cloud": {
+    "file": "nhn-cloud.svg",
+    "kind": "fill",
+    "ids": ["nhn-cloud-email"],
+    "source": "https://docs.nhncloud.com/en/img/favicons/safari-pinned-tab.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "oracle": {
+    "file": "oracle.svg",
+    "kind": "mark",
+    "ids": ["oracle-email-delivery"],
+    "source": "https://docs.oracle.com/en-us/iaas/Content/home.htm (header SVG)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "ovh": {
+    "file": "ovh.webp",
+    "kind": "fill",
+    "ids": ["ovh-mx-plan", "ovh-mx-plan-ca"],
+    "source": "https://www.ovhcloud.com/android-icon-512x512.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "plunk": {
+    "file": "plunk.webp",
+    "kind": "fill",
+    "ids": ["plunk"],
+    "source": "https://www.useplunk.com/favicon/android-chrome-512x512.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "postal": {
+    "file": "postal.svg",
+    "kind": "mark",
+    "ids": ["postal"],
+    "source": "https://docs.postalserver.io/logo-dark.svg",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "poste-io": {
+    "file": "poste-io.svg",
+    "kind": "fill",
+    "ids": ["poste-io"],
+    "source": "https://poste.io/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "posteo": {
+    "file": "posteo.webp",
+    "kind": "fill",
+    "ids": ["posteo"],
+    "source": "https://posteo.de/apple-touch-icon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "postmark": {
+    "file": "postmark.webp",
+    "kind": "fill",
+    "ids": ["postmark"],
+    "source": "https://postmarkapp.com/images/apple-touch-icon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "proton": {
+    "file": "proton.svg",
+    "kind": "mark",
+    "ids": ["proton"],
+    "source": "https://pmecdn.protonweb.com/image-transformation/?s=c&image=image/upload/v1776940263/static/logos/mail/mail-badge.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "purelymail": {
+    "file": "purelymail.svg",
+    "kind": "mark",
+    "ids": ["purelymail"],
+    "source": "https://purelymail.com/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "qq": {
+    "file": "qq.webp",
+    "kind": "mark",
+    "ids": ["qq"],
+    "source": "https://res.wx.qq.com/t/webmail/webmail/res/images/qqmail_favicon_96h.8d124a7.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "rackspace": {
+    "file": "rackspace.webp",
+    "kind": "fill",
+    "ids": ["rackspace-email"],
+    "source": "https://www.rackspace.com/wp-content/uploads/2026/11/cropped-Icon_512_WhtRed-192x192.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "rediffmail": {
+    "file": "rediffmail.webp",
+    "kind": "mark",
+    "ids": ["rediffmail-pro"],
+    "source": "https://workmail.rediff.com/wp-content/uploads/2025/08/favicontrans-300x300.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "resend": {
+    "file": "resend.svg",
+    "kind": "mark",
+    "ids": ["resend"],
+    "source": "https://cdn.resend.com/brand/resend-icon-white.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "runbox": {
+    "file": "runbox.webp",
+    "kind": "mark",
+    "ids": ["runbox"],
+    "source": "https://runbox.com/wp-content/uploads/2022/07/runbox7_blue-480x84.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "scaleway": {
+    "file": "scaleway.webp",
+    "kind": "mark",
+    "ids": ["scaleway-tem"],
+    "source": "https://www.scaleway.com/favicon/website/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sendcloud": {
+    "file": "sendcloud.webp",
+    "kind": "fill",
+    "ids": ["sendcloud-cn"],
+    "source": "https://www.sendcloud.net/static/workbuddy/sendcloud-logo.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sendgrid": {
+    "file": "sendgrid.webp",
+    "kind": "mark",
+    "ids": ["sendgrid"],
+    "source": "https://login.sendgrid.com/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sendlayer": {
+    "file": "sendlayer.svg",
+    "kind": "mark",
+    "ids": ["sendlayer"],
+    "source": "https://sendlayer.com/wp-content/themes/sendlayer-theme/assets/images/svg/logo-light.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sendpost": {
+    "file": "sendpost.svg",
+    "kind": "mark",
+    "ids": ["sendpost"],
+    "source": "https://www.sendx.io/assets/sendpost/brand/sendpost-icon-purple.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sendpulse": {
+    "file": "sendpulse.svg",
+    "kind": "fill",
+    "ids": ["sendpulse"],
+    "source": "https://sendpulse.com/templates/sendpulsev1/img/favicons/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "ses": {
+    "file": "ses.svg",
+    "kind": "fill",
+    "ids": ["ses"],
+    "source": "https://d1.awsstatic.com/onedam/marketing-channels/website/public/shared/architecture-icon-release/Icon-package_07312026.5846e92413caa21490223536cc97f1269e44fa92.zip (Architecture-Service-Icons_07312026/Arch_Business-Applications/48/Arch_Amazon-Simple-Email-Service_48.svg)",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "seznam": {
+    "file": "seznam.svg",
+    "kind": "mark",
+    "ids": ["seznam"],
+    "source": "https://o-seznam.cz/napoveda/email/wp-content/uploads/sites/9/2024/12/aplikace-email.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sidemail": {
+    "file": "sidemail.svg",
+    "kind": "mark",
+    "ids": ["sidemail"],
+    "source": "https://sidemail.io/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "smtp-com": {
+    "file": "smtp-com.webp",
+    "kind": "mark",
+    "ids": ["smtp-com"],
+    "source": "https://my.smtp.com/android-chrome-512x512.png?v=2",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "smtp2go": {
+    "file": "smtp2go.webp",
+    "kind": "mark",
+    "ids": ["smtp2go"],
+    "source": "https://www.smtp2go.com/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "smtpeter": {
+    "file": "smtpeter.svg",
+    "kind": "mark",
+    "ids": ["smtpeter"],
+    "source": "https://www.smtpeter.com/Resources/images/smtpeter-vertical-96.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "socketlabs": {
+    "file": "socketlabs.svg",
+    "kind": "fill",
+    "ids": ["socketlabs"],
+    "source": "https://www.socketlabs.com/images/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "soverin": {
+    "file": "soverin.webp",
+    "kind": "fill",
+    "ids": ["soverin"],
+    "source": "https://soverin.com/favicons/apple-touch-icon-1024x1024.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "sparkpost": {
+    "file": "sparkpost.webp",
+    "kind": "fill",
+    "ids": ["sparkpost"],
+    "source": "https://developers.sparkpost.com/favicons/apple-touch-icon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "stalwart": {
+    "file": "stalwart.svg",
+    "kind": "mark",
+    "ids": ["stalwart"],
+    "source": "https://stalw.art/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "project licence"
+  },
+  "strato": {
+    "file": "strato.svg",
+    "kind": "mark",
+    "ids": ["strato"],
+    "source": "https://www.strato.de/_assets/img/svg/logo_strato_orange.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "telnyx": {
+    "file": "telnyx.webp",
+    "kind": "mark",
+    "ids": ["telnyx"],
+    "source": "https://telnyx.com/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "tencent-cloud": {
+    "file": "tencent-cloud.webp",
+    "kind": "mark",
+    "ids": ["tencent-ses-gz", "tencent-ses-hk", "tencent-ses-intl"],
+    "source": "https://github.com/TencentCloud.png?size=400",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "tencent-exmail": {
+    "file": "tencent-exmail.webp",
+    "kind": "mark",
+    "ids": ["tencent-exmail"],
+    "source": "https://exmail.qq.com/exmail_logo.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "tipimail": {
+    "file": "tipimail.webp",
+    "kind": "mark",
+    "ids": ["tipimail"],
+    "source": "https://app.tipimail.com/assets/img/logo1.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "turbosmtp": {
+    "file": "turbosmtp.webp",
+    "kind": "mark",
+    "ids": ["turbosmtp", "turbosmtp-eu"],
+    "source": "https://serversmtp.com/wp-content/uploads/2022/02/cropped-favicon-min-192x192.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "web-de": {
+    "file": "web-de.svg",
+    "kind": "fill",
+    "ids": ["web-de"],
+    "source": "https://s.uicdn.com/mampkg/@mamdev/core.assets/webde/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "xfinity": {
+    "file": "xfinity.webp",
+    "kind": "fill",
+    "ids": ["comcast-xfinity"],
+    "source": "https://www.xfinity.com/favicon.ico",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "yahoo": {
+    "file": "yahoo.webp",
+    "kind": "fill",
+    "ids": ["yahoo"],
+    "source": "https://s.yimg.com/cv/apiv2/icons/yahoo.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "yandex": {
+    "file": "yandex.svg",
+    "kind": "mark",
+    "ids": ["yandex"],
+    "source": "https://yastatic.net/s3/doc-binary/src/support/mail-common/ru/files/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "yandex-cloud": {
+    "file": "yandex-cloud.svg",
+    "kind": "mark",
+    "ids": ["yandex-postbox"],
+    "source": "https://storage.yandexcloud.net/cloud-www-assets/main-icons/favicon/favicon.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "zeptomail": {
+    "file": "zeptomail.svg",
+    "kind": "mark",
+    "ids": [
+      "zeptomail-au",
+      "zeptomail-ca",
+      "zeptomail-cn",
+      "zeptomail-eu",
+      "zeptomail-in",
+      "zeptomail-jp",
+      "zeptomail-uk",
+      "zeptomail"
+    ],
+    "source": "https://www.zohowebstatic.com/sites/zweb/images/productlogos/zeptomail.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "zimbra": {
+    "file": "zimbra.webp",
+    "kind": "fill",
+    "ids": ["zimbra"],
+    "source": "https://www.zimbra.com/wp-content/uploads/2023/07/cropped-favicon-192x192.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "zoho": {
+    "file": "zoho.svg",
+    "kind": "mark",
+    "ids": ["zoho-mail", "zoho-mail-paid"],
+    "source": "https://www.zohowebstatic.com/sites/zweb/images/productlogos/mail.svg",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  },
+  "zone": {
+    "file": "zone.webp",
+    "kind": "fill",
+    "ids": ["zone-eu"],
+    "source": "https://www.zone.eu/wp-content/themes/zone-eu-theme/assets/favicon/apple-touch-icon.png",
+    "retrieved": "2026-12-23",
+    "licence": "brand asset"
+  }
+}
