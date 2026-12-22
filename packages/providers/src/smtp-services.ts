@@ -17,6 +17,14 @@ export type SmtpService = {
   note?: string;
   /** The page `note` comes from, when it is not docsUrl. */
   noteUrl?: string;
+  /** The official ongoing free plan, as stated on `source`. Not trials, sandboxes, credits or first-month offers. */
+  preset?: {
+    daily?: number;
+    monthly?: number;
+    asOf: string;
+    source: string;
+    note: string;
+  };
 };
 
 const AS_OF = "2026-12-23";
@@ -37,6 +45,12 @@ export const smtpServices: SmtpService[] = [
     username: "An SMTP credential's username and password, not an API key.",
     docsUrl: "https://ahasend.com/docs/smtp.md",
     asOf: AS_OF,
+    preset: {
+      monthly: 1000,
+      asOf: AS_OF,
+      source: "https://ahasend.com/pricing",
+      note: "Free plan. Campaigns share the allowance. New accounts also start with a low hourly limit.",
+    },
   },
   {
     id: "autosend",
@@ -59,6 +73,13 @@ export const smtpServices: SmtpService[] = [
     username: "The word bird, and a bk_eu1_ API key.",
     docsUrl: "https://bird.com/en-ch/docs/guides/email/smtp",
     asOf: AS_OF,
+    preset: {
+      daily: 50,
+      monthly: 1000,
+      asOf: AS_OF,
+      source: "https://bird.com/en-ch/pricing/email",
+      note: "Free plan. Sending stops at the limit.",
+    },
   },
   {
     id: "bird-us",
@@ -70,6 +91,13 @@ export const smtpServices: SmtpService[] = [
     username: "The word bird, and a bk_us1_ API key.",
     docsUrl: "https://bird.com/en-ch/docs/guides/email/smtp",
     asOf: AS_OF,
+    preset: {
+      daily: 50,
+      monthly: 1000,
+      asOf: AS_OF,
+      source: "https://bird.com/en-ch/pricing/email",
+      note: "Free plan. Sending stops at the limit.",
+    },
   },
   {
     id: "emailit",
@@ -81,6 +109,13 @@ export const smtpServices: SmtpService[] = [
     username: "The word emailit, and an API key.",
     docsUrl: "https://emailit.com/docs/smtp/settings/",
     asOf: AS_OF,
+    preset: {
+      daily: 100,
+      monthly: 3000,
+      asOf: AS_OF,
+      source: "https://emailit.com/pricing/",
+      note: "Free plan, counted in credits. The 100 a day limit lifts after a first credit purchase.",
+    },
   },
   {
     id: "emaillabs",
@@ -127,6 +162,12 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP username and password from the dashboard.",
     docsUrl: "https://www.inboxroad.com/help/sending-via-smtp/",
     asOf: AS_OF,
+    preset: {
+      monthly: 1000,
+      asOf: AS_OF,
+      source: "https://www.inboxroad.com/pricing/",
+      note: "1,000 free emails each month.",
+    },
   },
   {
     id: "infobip",
@@ -270,6 +311,12 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP user and its password.",
     docsUrl: "https://jetemail.com/docs/outbound/getting-started",
     asOf: AS_OF,
+    preset: {
+      monthly: 3000,
+      asOf: AS_OF,
+      source: "https://jetemail.com/pricing",
+      note: "Free plan for outbound email.",
+    },
   },
   {
     id: "jetemail-eu",
@@ -281,6 +328,12 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP user and its password.",
     docsUrl: "https://jetemail.com/docs/outbound/getting-started",
     asOf: AS_OF,
+    preset: {
+      monthly: 3000,
+      asOf: AS_OF,
+      source: "https://jetemail.com/pricing",
+      note: "Free plan for outbound email.",
+    },
   },
   {
     id: "lettermint",
@@ -292,6 +345,12 @@ export const smtpServices: SmtpService[] = [
     username: "The word lettermint, and a project API token.",
     docsUrl: "https://lettermint.co/docs/guides/send-email-with-smtp.md",
     asOf: AS_OF,
+    preset: {
+      monthly: 300,
+      asOf: AS_OF,
+      source: "https://lettermint.co/pricing",
+      note: "Free plan. Transactional, broadcast and inbound emails share the allowance.",
+    },
   },
   {
     id: "lettr",
@@ -303,6 +362,13 @@ export const smtpServices: SmtpService[] = [
     username: "The word lettr, and an API key.",
     docsUrl: "https://docs.lettr.com/quickstart/smtp/introduction",
     asOf: AS_OF,
+    preset: {
+      daily: 100,
+      monthly: 3000,
+      asOf: AS_OF,
+      source: "https://lettr.com/pricing/",
+      note: "Free plan for transactional email.",
+    },
   },
   {
     id: "maileroo",
@@ -314,6 +380,12 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP account's address and password.",
     docsUrl: "https://maileroo.com/docs/smtp-relay/server-configuration",
     asOf: AS_OF,
+    preset: {
+      monthly: 3000,
+      asOf: AS_OF,
+      source: "https://maileroo.com/pricing",
+      note: "Free plan. Inbound has its own separate allowance.",
+    },
   },
   {
     id: "mailpace",
@@ -337,6 +409,12 @@ export const smtpServices: SmtpService[] = [
     docsUrl:
       "https://cpaasdocs.netcore.ai/docs/smtp-integration-with-netcore.md",
     asOf: AS_OF,
+    preset: {
+      daily: 100,
+      asOf: AS_OF,
+      source: "https://cpaasdocs.netcore.ai/docs/what-is-forever-free-plan.md",
+      note: "Forever Free Plan. The first month is higher: 30,000 credits, up to 1,000 a day.",
+    },
   },
   {
     id: "sendlayer",
@@ -371,6 +449,12 @@ export const smtpServices: SmtpService[] = [
     docsUrl:
       "https://sendpulse.com/knowledge-base/smtp/smtp-sendpulse-phpmailer",
     asOf: AS_OF,
+    preset: {
+      monthly: 12000,
+      asOf: AS_OF,
+      source: "https://sendpulse.com/pricing/smtp",
+      note: "Free Basic plan, limited to 50 messages per hour.",
+    },
   },
   {
     id: "sidemail",
@@ -439,6 +523,12 @@ export const smtpServices: SmtpService[] = [
     username: "The Consumer Key, and the Consumer Secret.",
     docsUrl: "https://serversmtp.com/docs/get-started/smtp-configuration",
     asOf: AS_OF,
+    preset: {
+      daily: 200,
+      asOf: AS_OF,
+      source: "https://serversmtp.com/pricing/",
+      note: "Free plan with no time limit.",
+    },
   },
   {
     id: "turbosmtp-eu",
@@ -450,6 +540,12 @@ export const smtpServices: SmtpService[] = [
     username: "The Consumer Key, and the Consumer Secret.",
     docsUrl: "https://serversmtp.com/docs/get-started/smtp-configuration",
     asOf: AS_OF,
+    preset: {
+      daily: 200,
+      asOf: AS_OF,
+      source: "https://serversmtp.com/pricing/",
+      note: "Free plan with no time limit.",
+    },
   },
   {
     id: "zeptomail-au",
@@ -642,6 +738,12 @@ export const smtpServices: SmtpService[] = [
     docsUrl:
       "https://www.scaleway.com/en/docs/transactional-email/reference-content/smtp-configuration/",
     asOf: AS_OF,
+    preset: {
+      monthly: 300,
+      asOf: AS_OF,
+      source: "https://www.scaleway.com/en/docs/transactional-email/faq/",
+      note: "Essential plan, per organization. Emails past 300 are billed.",
+    },
   },
   {
     id: "tencent-ses-gz",
@@ -687,6 +789,12 @@ export const smtpServices: SmtpService[] = [
     docsUrl:
       "https://docs.yandex.cloud/int/en/postbox/operations/send-email.md",
     asOf: AS_OF,
+    preset: {
+      monthly: 2000,
+      asOf: AS_OF,
+      source: "https://docs.yandex.cloud/int/en/postbox/pricing.md",
+      note: "Each recipient counts as one email. Emails past 2,000 are billed.",
+    },
   },
   {
     id: "acumbamail",
