@@ -16,6 +16,7 @@ const PATHS = {
   bell: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
   check: "M4 12.5L9.5 18L20 6.5",
   chevron: "m5 9 7 7 7-7",
+  code: "m8 7-5 5 5 5M16 7l5 5-5 5",
   copy: "M3 3H15V15H3ZM9 15V21H21V9H15",
   download:
     "M12 4v11m-4.5-4L12 15.5 16.5 11M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16",
@@ -205,7 +206,7 @@ export function Dialog({
   title: string;
   onClose: () => void;
   children: ReactNode;
-  size?: "wide" | "drawer";
+  size?: "wide";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -377,7 +378,9 @@ export const usd = (value: number) =>
   value.toLocaleString("en", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: Math.abs(value) < 1 && value !== 0 ? 4 : 2,
+    // One email can cost a hundredth of a cent, or less.
+    maximumFractionDigits:
+      value === 0 || Math.abs(value) >= 1 ? 2 : Math.abs(value) < 0.01 ? 6 : 4,
   });
 
 export function text(value: FormDataEntryValue | null): string {

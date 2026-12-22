@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { parseAddress } from "../../core/src/address.ts";
 import type { Shell } from "./App.tsx";
 import {
@@ -68,12 +68,19 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
     });
   }, [overview]);
 
-  const back: [string, string] = ["Sends", "#/sends"];
-  if (!send) {
-    const known = overview.sends.find((item) => item.id === id);
+  const known = send ?? overview.sends.find((item) => item.id === id);
+  const bar = {
+    back: ["Sends", "#/sends"] as [string, string],
+    title: (
+      <span className="subject" title={known?.subject}>
+        {known?.subject ?? "Email"}
+      </span>
+    ),
+  };
+  if (!send)
     return (
       <>
-        <Bar title={known?.subject ?? "Email"} back={back} />
+        <Bar {...bar} />
         {problem instanceof NotFound ? (
           <Empty>
             <h2>No email with this ID</h2>
@@ -93,7 +100,6 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
         )}
       </>
     );
-  }
 
   const events = send.events ?? [];
   const people = [...send.to, ...send.cc, ...send.bcc];
@@ -112,14 +118,7 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
   const state = furthest(states);
   return (
     <>
-      <Bar
-        back={back}
-        title={
-          <span className="subject" title={send.subject}>
-            {send.subject}
-          </span>
-        }
-      >
+      <Bar {...bar}>
         <span className="state">
           <span className={`dot ${toneOf(state)}`} />
           {stateName(state)}
@@ -131,13 +130,17 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
         states={states}
         providers={overview.providers}
       />
-      <div className="lower">
+      <div className="lower record">
+        <Ground />
         <Story send={send} events={events} providers={overview.providers} />
         <Facts send={send} run={run} />
       </div>
     </>
   );
 }
+
+/** When a stop lights up: the light reaches one after the other. */
+const step = (index: number) => ({ "--step": index }) as CSSProperties;
 
 /** The rail an email runs along. A service that failed has dropped out of its seat. */
 function Journey({
@@ -152,13 +155,13 @@ function Journey({
   providers: ProviderRecord[];
 }) {
   const state = furthest(states);
+  const [mailbox, domain] = parseAddress(people[0] ?? "").email.split("@");
   const counts = Object.keys(STATE)
     .map((key) => [key, states.filter((item) => item === key).length] as const)
     .filter(([, count]) => count > 0);
   return (
     <section className="stage" aria-label="The way it went">
-      <Ground />
-      <ol className="journey">
+      <ol className={`journey ${state} ${toneOf(state)}`}>
         <li>
           <Seat>
             <Icon name="code" />
@@ -177,7 +180,8 @@ function Journey({
           return (
             <li
               key={`${attempt.provider}-${index}`}
-              className={failed ? "out" : "took"}
+              className={failed ? "lost" : "took"}
+              style={step(index)}
             >
               <Seat>
                 <Avatar
@@ -209,7 +213,7 @@ function Journey({
           );
         })}
         {send.attempts.length === 0 ? (
-          <li className={send.status === "failed" ? "out" : "next"}>
+          <li className={send.status === "failed" ? "lost" : "next"}>
             <Seat />
             <div>
               {send.status === "failed" ? (
@@ -223,27 +227,35 @@ function Journey({
             </div>
           </li>
         ) : null}
-        <li className={`to ${state} ${toneOf(state)}`}>
+        <li className="to" style={step(send.attempts.length)}>
           <Seat>
             {people.length > 1 ? <b>{people.length}</b> : <Icon name="mail" />}
           </Seat>
           <div>
             <strong title={people.join(", ")}>
-              {people.length > 1
-                ? `${people.length} recipients`
-                : parseAddress(people[0] ?? "").email}
+              {people.length > 1 ? (
+                `${people.length} recipients`
+              ) : (
+                // Breaks before the @ when it has to break.
+                <>
+                  {mailbox}
+                  <wbr />@{domain}
+                </>
+              )}
             </strong>
             {counts.map(([key, count]) => (
               <small key={key} className="state">
                 <span className={`dot ${toneOf(key)}`} />
-                {people.length > 1 ? `${count} ` : ""}
-                {stateName(key)}
+                {people.length > 1
+                  ? `${count} ${stateName(key).toLowerCase()}`
+                  : stateName(key)}
               </small>
             ))}
             {state === "sent" ? <small>No delivery report</small> : null}
           </div>
         </li>
       </ol>
+      <Ground />
     </section>
   );
 }
@@ -277,6 +289,7 @@ function Story({
 }: { send: SendRecord; events: SendEvent[]; providers: ProviderRecord[] }) {
   const nameOf = (id: string) =>
     providers.find((item) => item.id === id)?.name ?? id;
+  const many = send.to.length + send.cc.length + send.bcc.length > 1;
   const entries: Entry[] = [
     {
       key: "received",
@@ -315,7 +328,10 @@ function Story({
         at: event.createdAt,
         tone: toneOf(event.type),
         title: stateName(event.type),
-        detail: [event.email, event.reason].filter(Boolean).join(": "),
+        // With one recipient, the address says nothing next to a reason.
+        detail: [(many || !event.reason) && event.email, event.reason]
+          .filter(Boolean)
+          .join(": "),
       })),
   ];
   return (
@@ -338,7 +354,6 @@ function Story({
           </li>
         ))}
       </ol>
-      <Ground />
     </section>
   );
 }
@@ -370,9 +385,9 @@ function Facts({ send, run }: { send: SendRecord; run: Shell["run"] }) {
         {send.tags.length ? (
           <Fact name="Tags">
             {send.tags.map((tag) => (
-              <span key={tag.name} className="tag">
+              <p key={`${tag.name}:${tag.value}`}>
                 {tag.name}: {tag.value}
-              </span>
+              </p>
             ))}
           </Fact>
         ) : null}

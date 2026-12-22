@@ -28,6 +28,7 @@ import {
   WebhooksPage,
 } from "./pages.tsx";
 import { ServicePage, ServicesPage } from "./providers.tsx";
+import { SendPage } from "./send.tsx";
 import { stateOf } from "./table.tsx";
 import {
   Field,
@@ -217,7 +218,7 @@ export function App() {
       <TopBar stale={stale} />
       <Side
         {...shell}
-        page={page}
+        page={page === "send" ? "sends" : page}
         stale={stale}
         current={page === "p" ? argument : ""}
         onForget={() => signOut("")}
@@ -226,6 +227,8 @@ export function App() {
       <main tabIndex={-1}>
         {page === "sends" ? (
           <SendsPage {...shell} provider={argument} />
+        ) : page === "send" ? (
+          <SendPage key={argument} {...shell} id={argument} />
         ) : page === "routes" ? (
           <RoutesPage {...shell} />
         ) : page === "suppressions" ? (

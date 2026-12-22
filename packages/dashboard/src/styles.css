@@ -286,6 +286,7 @@ button[aria-disabled="true"] {
   height: auto;
   padding: 0;
   border-radius: 3px;
+  text-decoration: none;
 }
 input:not([type="checkbox"]),
 select {
@@ -1279,31 +1280,25 @@ figcaption {
   overflow-y: auto;
   scrollbar-width: none;
 }
-.log button {
+.log a {
+  display: flex;
   flex-wrap: wrap;
-  justify-content: flex-start;
+  align-items: center;
   gap: 8px 18px;
-  width: 100%;
-  height: auto;
   padding: 12px var(--gutter);
-  border: 0;
   border-bottom: 1px solid var(--line);
-  border-radius: 0;
   background: var(--panel);
-  font-weight: 400;
-  text-align: left;
+  text-decoration: none;
+  transition: background-color 150ms ease-out;
 }
-.log button:active {
-  transform: none;
-}
-.log button:focus-visible {
+.log a:focus-visible {
   outline-offset: -2px;
 }
 .log time {
   color: var(--dim);
   font-size: 12px;
 }
-.log button > span:nth-child(2) {
+.log a > span:nth-child(2) {
   flex: 1 1 150px;
   min-width: 0;
 }
@@ -1452,6 +1447,265 @@ figcaption {
   color: var(--dim);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* One send. A rail runs through a row of seats, and each service sits in one. */
+.subject {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.bar:has(.subject) {
+  /* As tall as the bars that hold a button. */
+  min-height: 67px;
+}
+.stage {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.journey {
+  --seat: clamp(68px, min(17dvh - 38px, 9vw), 136px);
+  --end: linear-gradient(var(--mint), var(--mint));
+  --dash: 90deg;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(104px, 1fr);
+  padding: calc(var(--seat) * 0.5) 0 calc(var(--seat) * 0.26);
+}
+.journey.bad {
+  --end: linear-gradient(var(--coral), var(--coral));
+}
+.journey.warn {
+  --end: linear-gradient(var(--amber), var(--amber));
+}
+/* Handed over, but nobody has said it arrived. */
+.journey.sent {
+  --end: repeating-linear-gradient(
+    var(--dash),
+    #7b7b83 0 8px,
+    transparent 8px 16px
+  );
+}
+.journey:is(.failed, .pending) {
+  --end: none;
+}
+.journey li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  text-align: center;
+}
+/* The channel, and the light in it: how far the email got. */
+.journey li + li::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--seat) / 2 - 6px);
+  right: 50%;
+  z-index: -1;
+  width: 100%;
+  height: 12px;
+  border-block: 1px solid var(--edge);
+  background: linear-gradient(var(--pink), var(--pink)) left / 100% 3px
+    no-repeat #08070a;
+  animation: light 260ms calc(var(--step) * 200ms) ease-out backwards;
+}
+.journey li.to::before {
+  background-image: var(--end);
+}
+.journey li > div {
+  display: grid;
+  justify-items: center;
+  max-width: 250px;
+  padding: 0 3px;
+}
+.journey strong {
+  font-size: 13.5px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.journey strong a {
+  border-radius: 3px;
+  text-decoration-color: rgb(255 255 255 / 30%);
+  text-underline-offset: 4px;
+  transition: color 150ms ease-out;
+}
+.journey small {
+  overflow-wrap: anywhere;
+}
+.journey .why {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--coral-text);
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.seat {
+  display: block;
+  width: var(--seat);
+  height: var(--seat);
+  border-radius: 24%;
+  background: #08070a;
+}
+.seat .glass {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.seat .well {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border-radius: 20%;
+  color: var(--soft);
+  font: 500 calc(var(--seat) * 0.3) / 1 var(--sans);
+}
+.seat .icon {
+  width: 38%;
+  height: 38%;
+  stroke-width: 1.5;
+}
+.seat .tile {
+  --size: calc(var(--seat) * 0.5);
+}
+.seat .tile .icon {
+  width: 56%;
+  height: 56%;
+}
+.took .glass,
+.good:not(.sent) > .to .glass {
+  border-color: rgb(95 217 164 / 75%);
+  box-shadow: 0 0 56px -4px rgb(95 217 164 / 42%);
+}
+.good:not(.sent) > .to .well {
+  color: var(--mint);
+}
+.bad:not(.failed) > .to .glass {
+  border-color: rgb(255 111 91 / 75%);
+  box-shadow: 0 0 56px -4px rgb(255 111 91 / 42%);
+}
+.bad:not(.failed) > .to .well {
+  color: var(--coral);
+}
+:is(.failed, .pending) > .to .glass {
+  opacity: 0.5;
+}
+/* It let go, so it hangs below its empty seat. */
+.lost {
+  --fall: translateY(74%) rotate(-8deg);
+}
+.lost .seat {
+  box-shadow: inset 0 0 0 1.5px rgb(255 111 91 / 38%), inset 0 6px 16px #000;
+}
+.lost .glass {
+  border-color: rgb(255 111 91 / 70%);
+  transform: var(--fall);
+  animation: fall 420ms calc(var(--step) * 200ms + 160ms)
+    cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+.lost .tile {
+  opacity: 0.6;
+}
+.lost:has(.glass) > div {
+  margin-top: calc(var(--seat) * 0.76);
+}
+.next .seat {
+  border: 2px dashed var(--pink);
+  animation: wait 900ms ease-in-out infinite alternate;
+}
+@keyframes wait {
+  to {
+    border-color: rgb(255 90 168 / 25%);
+  }
+}
+@keyframes light {
+  from {
+    background-size: 0 3px;
+  }
+}
+@keyframes fall {
+  from {
+    transform: none;
+  }
+}
+
+/* What happened to it, and its facts */
+.lower.record {
+  flex: 1 0 auto;
+  position: relative;
+  isolation: isolate;
+}
+.record > .ground {
+  position: absolute;
+  inset: 112px 0 0;
+  z-index: -1;
+}
+.record > section {
+  min-width: 0;
+}
+.record h2,
+.record li,
+.record dl > div {
+  padding: clamp(6px, 1.7dvh - 5px, 11px) var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.record h2 {
+  padding-block: clamp(10px, 1.6dvh, 16px) clamp(8px, 1.3dvh, 12px);
+}
+.story li {
+  display: grid;
+  grid-template-columns: 116px auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 16px;
+}
+.story time,
+.story li > span:last-child {
+  color: var(--dim);
+  font-size: 12px;
+}
+.story strong,
+.story small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.story strong {
+  font-weight: 500;
+}
+.record dl {
+  margin: 0;
+}
+.record dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 16px;
+}
+.record dt {
+  color: var(--dim);
+  font-size: 12px;
+}
+.record dd {
+  position: relative;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.record dd:has(.bare) {
+  padding-right: 34px;
+}
+.record .bare {
+  position: absolute;
+  top: -7px;
+  right: -9px;
 }
 
 /* Forms */
@@ -1823,11 +2077,6 @@ dialog::backdrop {
 dialog.wide {
   width: min(740px, calc(100vw - 24px));
 }
-dialog.drawer {
-  height: calc(100dvh - 24px);
-  max-height: none;
-  margin: 12px 12px 12px auto;
-}
 dialog > .glass {
   flex: 1;
   display: flex;
@@ -1881,28 +2130,6 @@ dialog .well > code {
 }
 dialog .well > .hint {
   color: var(--faint);
-}
-.steps {
-  margin-top: -8px;
-}
-.steps li {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  gap: 12px;
-  padding: 11px 0;
-  border-top: 1px solid var(--line);
-}
-.steps li:not(:has(.status)) {
-  display: block;
-  color: var(--coral-text);
-}
-.steps .status {
-  align-self: start;
-}
-.steps strong,
-.steps small {
-  display: block;
-  overflow-wrap: anywhere;
 }
 dialog .well:has(> .picker) {
   grid-template-rows: auto minmax(0, 1fr);
@@ -2107,7 +2334,7 @@ dialog .well:has(> .picker) > input {
     border-color: var(--pink);
     color: var(--pink);
   }
-  .log button:hover {
+  .log a:hover {
     background: #141416;
   }
   .day:hover {
@@ -2123,6 +2350,7 @@ dialog .well:has(> .picker) > input {
   }
   .link:hover,
   .more-link:hover,
+  .journey a:hover,
   .note a:hover,
   .row:hover .price u {
     color: var(--pink-text);
@@ -2140,6 +2368,9 @@ dialog .well:has(> .picker) > input {
 }
 
 @media (min-width: 640px) {
+  .bar h1:has(.subject) {
+    flex: 1;
+  }
   .figures {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -2219,6 +2450,9 @@ dialog .well:has(> .picker) > input {
   .lower .volume {
     border-right: 1px solid var(--line);
     border-bottom: 0;
+  }
+  .story {
+    border-right: 1px solid var(--line);
   }
   .detail {
     grid-template-columns: minmax(0, 1fr) 400px;
@@ -2357,6 +2591,54 @@ dialog .well:has(> .picker) > input {
   .latest > header {
     padding-block: 6px;
   }
+  .record .bare {
+    top: -10px;
+  }
+  /* The rail turns down the page, and a service that failed falls sideways. */
+  .journey {
+    --seat: 64px;
+    --dash: 180deg;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    padding: 24px var(--gutter) 0;
+  }
+  .journey li {
+    grid-template-columns: calc(var(--seat) * 1.6) minmax(0, 1fr);
+    justify-items: start;
+    gap: 0;
+    padding-bottom: 28px;
+    text-align: left;
+  }
+  .journey li + li::before {
+    display: none;
+  }
+  .journey li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--seat) / 2);
+    left: calc(var(--seat) / 2 - 6px);
+    z-index: -1;
+    width: 12px;
+    height: 100%;
+    border-inline: 1px solid var(--edge);
+    background: linear-gradient(var(--pink), var(--pink)) center / 3px 100%
+      no-repeat #08070a;
+  }
+  .journey li:nth-last-child(2)::after {
+    background-image: var(--end);
+  }
+  .journey li > div,
+  .lost:has(.glass) > div {
+    align-content: center;
+    justify-items: start;
+    max-width: none;
+    min-height: var(--seat);
+    margin: 0;
+    padding: 0;
+  }
+  .lost {
+    --fall: translateX(34%) rotate(8deg);
+  }
   /* A link inside a sentence is easier to hit without moving its lines. */
   :is(.well, .note, .preset) a:not([class], .side a) {
     padding-block: 12px;
@@ -2404,6 +2686,9 @@ dialog .well:has(> .picker) > input {
   /* The title keeps its row, so the state sits with the buttons below. */
   .crumb + h1 {
     flex: 1 1 calc(100% - 110px);
+  }
+  .subject {
+    -webkit-line-clamp: 4;
   }
   .bar .state {
     flex: 1;
@@ -2515,7 +2800,7 @@ dialog .well:has(> .picker) > input {
     height: auto;
   }
   /* Every send: subject and time, address, then the services it went through. */
-  .log button {
+  .log a {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 16px;
@@ -2525,12 +2810,26 @@ dialog .well:has(> .picker) > input {
     align-self: start;
     line-height: 19px;
   }
-  .log button > span:nth-child(2) {
+  .log a > span:nth-child(2) {
     grid-area: 1 / 1;
   }
   .log .path {
     grid-column: 1 / -1;
     max-width: 100%;
+  }
+  .story li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 12px;
+  }
+  .story time,
+  .story li > span:first-child {
+    grid-column: 2 / -1;
+  }
+  .story li > .dot {
+    grid-column: 1;
+  }
+  .story li > span:first-child {
+    display: none;
   }
   .preset {
     flex-wrap: wrap;
