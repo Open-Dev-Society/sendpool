@@ -34,7 +34,7 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
         </button>
       </Bar>
       <Figures {...props} />
-      <section className="routing">
+      <section className="routing panel">
         <header>
           <h2>Routing order</h2>
           <StrategyPicker {...props} />
@@ -73,7 +73,7 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
         </ServiceTable>
       </section>
       <div className="lower">
-        <Volume stats={stats} />
+        <Volume stats={stats} className="panel" />
         <Latest {...props} />
       </div>
     </div>
@@ -152,7 +152,7 @@ function Latest({ overview, meta, run }: Shell) {
   -d '{"from":"you@your-domain.com","to":"you@example.com",
        "subject":"Hello","text":"It works"}'`;
   return (
-    <section className="latest">
+    <section className="latest panel">
       <header>
         <h2>Latest sends</h2>
         <a className="more-link" href="#/sends">

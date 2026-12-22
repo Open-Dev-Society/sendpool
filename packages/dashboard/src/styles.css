@@ -48,7 +48,38 @@
   --coral: #f4605f;
   --coral-text: #fb9490;
   --coral-fill: #2a1414;
-  --glass: #292a2d;
+  /* One light, from below. Bright water for the figures, dusk for panels, and a
+     short lit surface for whatever is chosen. */
+  --water: radial-gradient(
+      64% 34% at 50% 108%,
+      rgb(214 236 255 / 90%),
+      rgb(120 186 255 / 55%) 45%,
+      transparent
+    ), radial-gradient(36% 80% at 0% 45%, rgb(150 180 215 / 18%), transparent),
+    radial-gradient(36% 80% at 100% 45%, rgb(150 180 215 / 18%), transparent),
+    linear-gradient(180deg, #0b1119 0%, #0b2142 36%, #0c3d86 70%, #1c66cc 100%);
+  --dusk: radial-gradient(
+      70% 190px at 50% calc(100% + 60px),
+      rgb(74 146 240 / 34%),
+      transparent
+    ), radial-gradient(26% 70% at 0% 40%, rgb(150 180 215 / 6%), transparent),
+    radial-gradient(26% 70% at 100% 40%, rgb(150 180 215 / 6%), transparent),
+    linear-gradient(180deg, #14181e 0%, #0d1219 38%, #0b1526 100%);
+  --lit: radial-gradient(
+      70% 70% at 50% 118%,
+      rgb(150 205 255 / 75%),
+      transparent
+    ), linear-gradient(180deg, #12305c, #1a57ad);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 14%), inset 0 0 0 1px
+    rgb(255 255 255 / 5%);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --glass: linear-gradient(
+    180deg,
+    #333941 0%,
+    #222831 26%,
+    #1f2733 80%,
+    #35507a 100%
+  );
   --sans: "Instrument Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
   --gutter: 24px;
@@ -189,7 +220,7 @@ output {
 }
 .well {
   border-radius: 14px;
-  background: var(--well);
+  background: linear-gradient(180deg, #07090c, #080c13);
 }
 .brand {
   display: flex;
@@ -237,8 +268,9 @@ button[aria-disabled="true"] {
 }
 .primary {
   border: 0;
-  color: #141416;
-  background: #f4f4f5;
+  color: #0c1420;
+  background: linear-gradient(180deg, #fff 30%, #cfe2f8);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 24px -12px rgb(90 167 255 / 80%);
 }
 .destroy {
   border-color: rgb(from var(--coral) r g b / 55%);
@@ -384,6 +416,11 @@ input[type="checkbox"]:checked {
   min-height: 0;
 }
 .lists > .well {
+  background: radial-gradient(
+      90% 150px at 50% calc(100% + 50px),
+      rgb(74 146 240 / 30%),
+      transparent
+    ), linear-gradient(180deg, #07090c, #08101d);
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -414,12 +451,14 @@ input[type="checkbox"]:checked {
   transform: scale(0.98);
 }
 .side nav a[aria-current] {
-  border-color: var(--accent-edge);
+  border-color: transparent;
   color: #fff;
-  background: var(--accent-fill);
+  background: var(--lit);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 6px 16px -8px
+    rgb(28 102 204 / 90%);
 }
 .side nav a[aria-current] > .icon {
-  color: var(--accent);
+  color: #fff;
 }
 .side .connected {
   flex: 0 1 auto;
@@ -526,9 +565,69 @@ main {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid rgb(255 255 255 / 6%);
   border-radius: 26px;
-  background: var(--panel);
+  background: var(--dusk);
+  box-shadow: var(--rim);
+  overflow: hidden;
+}
+/* The Overview is panels side by side, each lit on its own. */
+main:has(> .overview) {
+  gap: 12px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.overview .bar {
+  padding-inline: 6px;
+  border: 0;
+  background: var(--bg);
+}
+.overview .lower {
+  gap: 12px;
+}
+.overview .routing {
+  flex: none;
+}
+.overview .readings {
+  margin: 0;
+}
+/* One service, one email: its figures or its journey stand in the water. */
+.detail .figures,
+.stage {
+  position: relative;
+  isolation: isolate;
+  margin: 12px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--water);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
+  overflow: hidden;
+}
+.stage {
+  background: radial-gradient(
+      60% 26% at 50% 106%,
+      rgb(150 205 255 / 80%),
+      rgb(74 146 240 / 45%) 48%,
+      transparent
+    ), radial-gradient(36% 80% at 0% 45%, rgb(150 180 215 / 14%), transparent),
+    radial-gradient(36% 80% at 100% 45%, rgb(150 180 215 / 14%), transparent),
+    linear-gradient(180deg, #0b1119 0%, #0b1c38 45%, #0c356f 100%);
+  overflow-x: auto;
+}
+.detail .figure {
+  background: none;
+}
+.detail .figure,
+.detail .figure :is(small, .note, .label),
+.stage small {
+  color: rgb(255 255 255 / 86%);
+}
+.panel {
+  position: relative;
+  isolation: isolate;
+  border-radius: 20px;
+  background: var(--dusk);
+  box-shadow: var(--rim);
   overflow: hidden;
 }
 main:focus {
@@ -545,7 +644,7 @@ main:focus {
   flex: none;
   padding: calc(13px - 4 * var(--tight)) var(--gutter);
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  background: #14181e;
 }
 .bar h1 {
   display: flex;
@@ -680,24 +779,18 @@ main:focus {
   margin: calc(16px - 6 * var(--tight));
   padding: calc(24px - 10 * var(--tight)) 28px;
   border-radius: 20px;
-  background: radial-gradient(
-      64% 34% at 50% 108%,
-      rgb(214 236 255 / 90%),
-      rgb(120 186 255 / 55%) 45%,
-      transparent
-    ), radial-gradient(36% 80% at 0% 45%, rgb(150 180 215 / 18%), transparent),
-    radial-gradient(36% 80% at 100% 45%, rgb(150 180 215 / 18%), transparent),
-    linear-gradient(180deg, #0b1119 0%, #0b2142 36%, #0c3d86 70%, #1c66cc 100%);
+  background: var(--water);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
   overflow: hidden;
 }
 /* Grain, so the light never bands. */
-.readings::after {
+.readings::after,
+.panel::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background: var(--grain);
   mix-blend-mode: overlay;
   opacity: 0.35;
 }
@@ -760,12 +853,11 @@ main:focus {
   gap: 1px;
   flex: none;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, #fff 7%, var(--panel));
 }
 .figure {
   min-width: 0;
   padding: calc(17px - 6 * var(--tight)) var(--gutter);
-  background: var(--panel);
+  background: rgb(150 190 240 / 5%);
 }
 .value {
   margin: calc(6px - 2 * var(--tight)) 0;
@@ -796,7 +888,7 @@ main:focus {
   overflow: hidden;
 }
 .free {
-  background: var(--mint);
+  background: #e2efff;
 }
 .meter .ink {
   background: #96969d;
@@ -820,9 +912,10 @@ main:focus {
   grid-template-columns: 1fr 1fr;
   gap: 3px;
   padding: 3px;
-  border: 1px solid var(--line);
   border-radius: 13px;
-  background: var(--field);
+  background: rgb(3 6 12 / 55%);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 60%), inset 0 0 0 1px
+    rgb(255 255 255 / 5%);
 }
 .segments button {
   height: 32px;
@@ -835,9 +928,9 @@ main:focus {
   font-weight: 500;
 }
 .segments [aria-pressed="true"] {
-  border-color: var(--accent-edge);
   color: #fff;
-  background: var(--accent-fill);
+  background: var(--lit);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
 }
 .scroller {
   position: relative;
@@ -880,7 +973,12 @@ main:focus {
   font-weight: 500;
 }
 .row.first {
-  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  background: linear-gradient(
+    90deg,
+    rgb(28 102 204 / 62%),
+    rgb(16 70 150 / 30%) 42%,
+    transparent 88%
+  );
 }
 .end {
   text-align: right;
@@ -938,7 +1036,7 @@ main:focus {
   border: 2px solid color-mix(in srgb, var(--dim) 45%, var(--panel));
   border-radius: 50%;
   color: #d0d0d5;
-  background: var(--panel);
+  background: #10161f;
   font-size: 12px;
   font-weight: 700;
 }
@@ -949,9 +1047,9 @@ main:focus {
   background: var(--accent);
 }
 .first .stop i {
-  border-color: var(--accent);
-  color: #06182c;
-  background: var(--accent);
+  border-color: #fff;
+  color: #0b2142;
+  background: #fff;
 }
 .out > :not(.stop, .service) {
   opacity: 0.75;
@@ -1011,7 +1109,7 @@ main:focus {
   background: color-mix(in srgb, #fff 12%, var(--panel));
 }
 .health .good {
-  background: var(--mint);
+  background: rgb(226 239 255 / 88%);
 }
 .health .warn {
   background: var(--amber);
@@ -1046,7 +1144,7 @@ main:focus {
   white-space: nowrap;
 }
 .price b {
-  color: var(--mint);
+  color: var(--accent-text);
 }
 .price u {
   color: var(--soft);
@@ -1141,10 +1239,10 @@ main:focus {
   background: none;
 }
 .delivered {
-  --tone: var(--mint);
+  --tone: #eaf3ff;
 }
 .accepted {
-  --tone: var(--mint-soft);
+  --tone: #5b9bea;
 }
 .failed {
   --tone: var(--coral);
@@ -1300,7 +1398,6 @@ figcaption {
   gap: 8px 18px;
   padding: 12px var(--gutter);
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
   text-decoration: none;
   transition: background-color 150ms ease-out;
 }
@@ -1421,11 +1518,10 @@ figcaption {
   grid-template-columns: 1fr 1fr;
   gap: 1px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, #fff 7%, var(--panel));
 }
 .limits > div {
   padding: 16px var(--gutter) 19px;
-  background: var(--panel);
+  background: rgb(150 190 240 / 5%);
 }
 .limits .num {
   display: block;
@@ -1669,7 +1765,6 @@ figcaption {
 .record dl > div {
   padding: clamp(6px, 1.7dvh - 5px, 11px) var(--gutter);
   border-bottom: 1px solid var(--line);
-  background: var(--panel);
 }
 .record h2 {
   padding-block: clamp(10px, 1.6dvh, 16px) clamp(8px, 1.3dvh, 12px);
@@ -1895,7 +1990,7 @@ th {
   padding: 0 16px 0 0;
   border-bottom: 1px solid var(--line);
   color: var(--dim);
-  background: var(--panel);
+  background: #13181f;
   font-size: 12px;
   font-weight: 400;
   text-align: left;
@@ -2002,7 +2097,7 @@ td .round {
 .popover,
 .toast {
   border: 5px solid transparent;
-  background: linear-gradient(var(--well), var(--well)) padding-box,
+  background: linear-gradient(180deg, #0b0e13, #0b1524) padding-box,
     var(--glass) border-box;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 25%), 0 24px 48px -12px
     rgb(0 0 0 / 85%), 0 8px 20px rgb(0 0 0 / 50%);
@@ -2324,7 +2419,12 @@ dialog .well:has(> .picker) > input {
     background: rgb(255 255 255 / 3%);
   }
   .row.first:hover {
-    background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+    background: linear-gradient(
+      90deg,
+      rgb(28 102 204 / 75%),
+      rgb(16 70 150 / 42%) 42%,
+      transparent 92%
+    );
   }
   .row.more:hover {
     color: #fff;
@@ -2417,7 +2517,7 @@ dialog .well:has(> .picker) > input {
 
 @media (min-width: 1280px) {
   .overview {
-    --tall: 762px;
+    --tall: 768px;
     --tight: clamp(
       0px,
       (var(--tall) + 62px * var(--rows) - 100dvh) /
@@ -2432,10 +2532,6 @@ dialog .well:has(> .picker) > input {
   }
   .lower > section {
     min-height: 0;
-  }
-  .lower .volume {
-    border-right: 1px solid var(--line);
-    border-bottom: 0;
   }
   .story {
     border-right: 1px solid var(--line);

@@ -56,7 +56,8 @@ type Series = (typeof SERIES)[number][0];
 export function Volume({
   stats,
   days = 30,
-}: { stats: DailyStat[]; days?: number }) {
+  className = "",
+}: { stats: DailyStat[]; days?: number; className?: string }) {
   const [hidden, setHidden] = useState<Series[]>([]);
   const bars = Array.from({ length: days }, (_, index) => {
     const back = days - 1 - index;
@@ -83,7 +84,7 @@ export function Volume({
   const labels = [0, 1, 2, 3].map((tick) => short(tick * step));
   const widest = Math.max(...labels.map((label) => label.length));
   return (
-    <section className="volume">
+    <section className={`volume ${className}`}>
       <header>
         <h2>Volume</h2>
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset can't be laid out in the header */}
