@@ -1542,6 +1542,9 @@ figcaption {
 .journey small {
   overflow-wrap: anywhere;
 }
+.journey .counts {
+  display: grid;
+}
 .journey .why {
   display: -webkit-box;
   overflow: hidden;

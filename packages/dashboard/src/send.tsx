@@ -243,14 +243,16 @@ function Journey({
                 </>
               )}
             </strong>
-            {counts.map(([key, count]) => (
-              <small key={key} className="state">
-                <span className={`dot ${toneOf(key)}`} />
-                {people.length > 1
-                  ? `${count} ${stateName(key).toLowerCase()}`
-                  : stateName(key)}
-              </small>
-            ))}
+            <div className="counts">
+              {counts.map(([key, count]) => (
+                <small key={key} className="state">
+                  <span className={`dot ${toneOf(key)}`} />
+                  {people.length > 1
+                    ? `${count} ${stateName(key).toLowerCase()}`
+                    : stateName(key)}
+                </small>
+              ))}
+            </div>
             {state === "sent" ? <small>No delivery report</small> : null}
           </div>
         </li>
