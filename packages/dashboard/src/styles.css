@@ -1,9 +1,9 @@
-/* Near-black panels beside a glowing digit field. Hot pink marks what is chosen
-   or next. Mint, amber and coral only ever say how a service or send is doing. */
+/* Graphite panels, one sidebar in a glass frame. Rose marks what is next or in
+   use; mint, amber and coral only ever say how a service or send is doing. */
 @font-face {
-  font-family: "Inter";
-  src: url("./fonts/inter-latin.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Instrument Sans";
+  src: url("./fonts/instrument-sans-latin.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
 @font-face {
@@ -24,38 +24,38 @@
 }
 
 :root {
-  --bg: #070608;
-  --panel: #0d0d0f;
-  --well: #0b0a0c;
-  --field: #141417;
-  --raised: #1b1b1f;
-  --ink: #f4f4f5;
-  --soft: #b4b4ba;
-  --cell: #a9a9b0;
-  --dim: #96969d;
-  --faint: #8f8f96;
+  --bg: #08090a;
+  --panel: #101113;
+  --well: #0b0c0e;
+  --field: #17181b;
+  --raised: #1f2125;
+  --ink: #f3f4f6;
+  --soft: #b6bac2;
+  --cell: #abafb8;
+  --dim: #8f949e;
+  --faint: #8b909a;
   --line: rgb(255 255 255 / 7%);
   --edge: rgb(255 255 255 / 12%);
   --hover: rgb(255 255 255 / 6%);
-  --wire: #3a3a40;
-  --pink: #ff5aa8;
-  --pink-edge: #d0457f;
-  --pink-text: #ff8fc3;
-  --pink-fill: #26101b;
-  --mint: #5fd9a4;
-  --mint-soft: #a9d9c3;
-  --amber: #f3b04c;
-  --coral: #ff6f5b;
-  --coral-text: #ff9585;
-  --coral-fill: #2b1312;
+  --wire: #383b41;
+  --accent: #f36ba6;
+  --accent-edge: #5b5f68;
+  --accent-text: #f9a3c8;
+  --accent-fill: #24262b;
+  --mint: #58d3a0;
+  --mint-soft: #a5cfc0;
+  --amber: #eab45a;
+  --coral: #f0705c;
+  --coral-text: #f79a8b;
+  --coral-fill: #2a1615;
   --glass: linear-gradient(
     180deg,
-    #3b3336 0%,
-    #2c2729 24%,
-    #2a2628 88%,
-    #3f383b 100%
+    #2f3237 0%,
+    #24262a 24%,
+    #222428 88%,
+    #33363b 100%
   );
-  --sans: "Inter", system-ui, sans-serif;
+  --sans: "Instrument Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
   --gutter: 24px;
   /* From 0px to 1px: how far the Overview has to tighten to fit the window. */
@@ -63,7 +63,8 @@
   color: #fff;
   background: var(--bg);
   color-scheme: dark;
-  font: 13px / 1.5 var(--mono);
+  font: 14px / 1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
   /* Addresses and ids are read letter by letter. */
   font-variant-ligatures: none;
   scrollbar-color: #3a3a40 transparent;
@@ -122,7 +123,9 @@ a {
   color: inherit;
 }
 code,
-pre {
+pre,
+.endpoint p,
+.row.head b {
   font: 12px / 1.6 var(--mono);
   font-variant-ligatures: none;
 }
@@ -166,7 +169,7 @@ output {
   margin: -7px 0 -6px -2px;
 }
 :focus-visible {
-  outline: 2px solid var(--pink);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -247,7 +250,7 @@ button[aria-disabled="true"] {
     18px rgb(0 0 0 / 50%);
 }
 .destroy {
-  border-color: rgb(255 111 91 / 55%);
+  border-color: rgb(from var(--coral) r g b / 55%);
   color: var(--coral-text);
   background: var(--coral-fill);
 }
@@ -294,7 +297,7 @@ select {
 }
 input:not([type="checkbox"]):focus,
 select:focus {
-  outline: 2px solid var(--pink);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 input:not([type="checkbox"]):focus:not(:focus-visible),
@@ -330,14 +333,14 @@ input[type="checkbox"] {
   width: 16px;
   height: 16px;
   margin: 0;
-  border: 1px solid #66666d;
+  border: 1px solid color-mix(in srgb, var(--dim) 65%, var(--panel));
   border-radius: 5px;
   appearance: none;
   background: var(--field);
 }
 input[type="checkbox"]:checked {
-  border-color: var(--pink);
-  background: var(--pink)
+  border-color: var(--accent);
+  background: var(--accent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a0617' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5L9.5 18L20 6.5'/%3E%3C/svg%3E")
     center / 11px no-repeat;
 }
@@ -349,16 +352,6 @@ input[type="checkbox"]:checked {
   min-height: 100dvh;
   padding: 12px;
 }
-.side,
-.topbar > div {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 6%);
-  border-radius: 26px;
-  background: var(--panel);
-}
 .gate > div {
   position: relative;
   isolation: isolate;
@@ -366,7 +359,7 @@ input[type="checkbox"]:checked {
   min-width: 0;
   overflow: hidden;
   border-radius: 26px;
-  background: #0b0208;
+  background: #0a0608;
 }
 .side {
   /* Its menus open over the panel beside it. */
@@ -375,13 +368,19 @@ input[type="checkbox"]:checked {
   inset: auto;
   width: auto;
   height: auto;
-  margin: 0;
-  color: inherit;
+  position: relative;
+  display: flex;
   flex-direction: column;
-  padding: 10px 12px 12px;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  overflow: visible;
 }
 .side header {
-  margin-bottom: 6px;
   flex: none;
   display: flex;
   align-items: center;
@@ -393,11 +392,12 @@ input[type="checkbox"]:checked {
   flex-direction: column;
   min-height: 0;
 }
-.lists > div {
+.lists > .well {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  padding: 8px;
 }
 .side nav {
   flex: none;
@@ -423,12 +423,12 @@ input[type="checkbox"]:checked {
   transform: scale(0.98);
 }
 .side nav a[aria-current] {
-  border-color: var(--pink-edge);
+  border-color: var(--accent-edge);
   color: #fff;
-  background: var(--pink-fill);
+  background: var(--accent-fill);
 }
 .side nav a[aria-current] > .icon {
-  color: var(--pink);
+  color: var(--accent);
 }
 .side .connected {
   flex: 0 1 auto;
@@ -469,10 +469,7 @@ input[type="checkbox"]:checked {
 .side footer {
   flex: none;
   display: flex;
-  align-items: center;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  gap: 6px;
 }
 .endpoint {
   flex: 1;
@@ -480,7 +477,7 @@ input[type="checkbox"]:checked {
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  padding-left: 11px;
+  padding: 8px 3px 8px 11px;
 }
 .endpoint > div {
   min-width: 0;
@@ -491,7 +488,7 @@ input[type="checkbox"]:checked {
   line-height: 16px;
 }
 .endpoint .copied {
-  color: var(--pink-text);
+  color: var(--accent-text);
 }
 .endpoint p {
   color: #f1f1f3;
@@ -502,11 +499,27 @@ input[type="checkbox"]:checked {
   width: 15px;
   height: 15px;
 }
+.side .menu {
+  display: flex;
+}
+.account {
+  width: 42px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  color: var(--soft);
+  background: var(--well);
+}
+.account .icon {
+  width: 16px;
+  height: 16px;
+}
 .stale {
   flex: none;
   margin-top: 8px;
   padding: 9px 11px;
-  border: 1px solid rgb(243 176 76 / 45%);
+  border: 1px solid rgb(from var(--amber) r g b / 45%);
   border-radius: 10px;
   color: var(--amber);
   background: #22180b;
@@ -634,21 +647,21 @@ main:focus {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #77777e;
+  background: color-mix(in srgb, var(--dim) 80%, var(--panel));
 }
 .dot.good,
 .status.good::before {
   background: var(--mint);
-  box-shadow: 0 0 8px rgb(95 217 164 / 50%);
+  box-shadow: 0 0 8px rgb(from var(--mint) r g b / 50%);
 }
 .dot.warn {
   background: var(--amber);
-  box-shadow: 0 0 8px rgb(243 176 76 / 50%);
+  box-shadow: 0 0 8px rgb(from var(--amber) r g b / 50%);
 }
 .dot.bad,
 .status.bad::before {
   background: var(--coral);
-  box-shadow: 0 0 8px rgb(255 111 91 / 50%);
+  box-shadow: 0 0 8px rgb(from var(--coral) r g b / 50%);
 }
 .state,
 .status {
@@ -682,7 +695,7 @@ main:focus {
   gap: 1px;
   flex: none;
   border-bottom: 1px solid var(--line);
-  background: #1d1d1f;
+  background: color-mix(in srgb, #fff 7%, var(--panel));
 }
 .figure {
   min-width: 0;
@@ -694,12 +707,12 @@ main:focus {
   overflow: hidden;
   font: 500 calc(34px - 6 * var(--tight)) / calc(38px - 6 * var(--tight))
     var(--sans);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .value.none {
-  color: #77777e;
+  color: color-mix(in srgb, var(--dim) 80%, var(--panel));
 }
 .note {
   color: var(--faint);
@@ -715,7 +728,7 @@ main:focus {
   display: flex;
   height: 4px;
   border-radius: 2px;
-  background: #29292e;
+  background: color-mix(in srgb, #fff 12%, var(--panel));
   overflow: hidden;
 }
 .split {
@@ -734,7 +747,7 @@ main:focus {
   background: #e4e4e7;
 }
 .unknown {
-  background: #4a4a51;
+  background: color-mix(in srgb, var(--dim) 45%, var(--panel));
 }
 .meter .ink {
   background: #96969d;
@@ -778,9 +791,9 @@ main:focus {
   font-weight: 500;
 }
 .segments [aria-pressed="true"] {
-  border-color: var(--pink-edge);
+  border-color: var(--accent-edge);
   color: #fff;
-  background: var(--pink-fill);
+  background: var(--accent-fill);
 }
 .scroller {
   position: relative;
@@ -823,7 +836,7 @@ main:focus {
   font-weight: 500;
 }
 .row.first {
-  background: #1a0d14;
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
 }
 .end {
   text-align: right;
@@ -868,7 +881,7 @@ main:focus {
 }
 .head .stop::after,
 .first .stop::before {
-  background: var(--pink);
+  background: var(--accent);
 }
 .out .stop::before,
 .out .stop::after {
@@ -881,7 +894,7 @@ main:focus {
   place-items: center;
   width: 26px;
   height: 26px;
-  border: 2px solid #4a4a51;
+  border: 2px solid color-mix(in srgb, var(--dim) 45%, var(--panel));
   border-radius: 50%;
   color: #d0d0d5;
   background: var(--panel);
@@ -892,12 +905,12 @@ main:focus {
   width: 10px;
   height: 10px;
   border: 0;
-  background: var(--pink);
+  background: var(--accent);
 }
 .first .stop i {
-  border-color: var(--pink);
+  border-color: var(--accent);
   color: #2a0617;
-  background: var(--pink);
+  background: var(--accent);
 }
 .out > :not(.stop, .service) {
   opacity: 0.75;
@@ -940,10 +953,10 @@ main:focus {
 .service em {
   flex: none;
   padding: 2px 7px;
-  border: 1px solid var(--pink-edge);
+  border: 1px solid var(--accent-edge);
   border-radius: 7px;
-  color: var(--pink-text);
-  background: var(--pink-fill);
+  color: var(--accent-text);
+  background: var(--accent-fill);
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
@@ -961,19 +974,19 @@ main:focus {
 .health i {
   width: 4px;
   border-radius: 1px;
-  background: #29292e;
+  background: color-mix(in srgb, #fff 12%, var(--panel));
 }
 .health .good {
   background: var(--mint);
-  box-shadow: 0 0 10px rgb(95 217 164 / 60%);
+  box-shadow: 0 0 10px rgb(from var(--mint) r g b / 60%);
 }
 .health .warn {
   background: var(--amber);
-  box-shadow: 0 0 10px rgb(243 176 76 / 60%);
+  box-shadow: 0 0 10px rgb(from var(--amber) r g b / 60%);
 }
 .health .bad {
   background: var(--coral);
-  box-shadow: 0 0 10px rgb(255 111 91 / 60%);
+  box-shadow: 0 0 10px rgb(from var(--coral) r g b / 60%);
 }
 .health small {
   color: inherit;
@@ -1034,7 +1047,7 @@ main:focus {
   display: none;
 }
 .more .stop i {
-  border: 1.5px dashed #66666d;
+  border: 1.5px dashed color-mix(in srgb, var(--dim) 65%, var(--panel));
   color: inherit;
   background: none;
   transition: border-color 150ms ease-out, color 150ms ease-out;
@@ -1165,7 +1178,7 @@ main:focus {
   height: max(5px, round(var(--size), 5px));
   background: linear-gradient(
     var(--tone),
-    color-mix(in srgb, var(--tone) 52%, #0d0d0f)
+    color-mix(in srgb, var(--tone) 52%, var(--panel))
   );
 }
 .bar-part.failed {
@@ -1315,7 +1328,7 @@ figcaption {
   flex: none;
 }
 .missed .tile {
-  border-color: rgb(255 111 91 / 55%);
+  border-color: rgb(from var(--coral) r g b / 55%);
   color: var(--coral-text);
   background: var(--coral-fill);
 }
@@ -1373,7 +1386,7 @@ figcaption {
 }
 .alert {
   padding: 12px var(--gutter);
-  border-bottom: 1px solid rgb(255 111 91 / 30%);
+  border-bottom: 1px solid rgb(from var(--coral) r g b / 30%);
   color: var(--coral-text);
   background: var(--coral-fill);
   overflow-wrap: anywhere;
@@ -1383,7 +1396,7 @@ figcaption {
   grid-template-columns: 1fr 1fr;
   gap: 1px;
   border-bottom: 1px solid var(--line);
-  background: #1d1d1f;
+  background: color-mix(in srgb, #fff 7%, var(--panel));
 }
 .limits > div {
   padding: 16px var(--gutter) 19px;
@@ -1491,7 +1504,7 @@ figcaption {
   width: 100%;
   height: 12px;
   border-block: 1px solid var(--edge);
-  background: linear-gradient(var(--pink), var(--pink)) left / 100% 3px
+  background: linear-gradient(var(--accent), var(--accent)) left / 100% 3px
     no-repeat #08070a;
   animation: light 260ms calc(var(--step) * 200ms) ease-out backwards;
 }
@@ -1563,15 +1576,15 @@ figcaption {
 }
 .took .glass,
 .good:not(.sent) > .to .glass {
-  border-color: rgb(95 217 164 / 75%);
-  box-shadow: 0 0 56px -4px rgb(95 217 164 / 42%);
+  border-color: rgb(from var(--mint) r g b / 75%);
+  box-shadow: 0 0 56px -4px rgb(from var(--mint) r g b / 42%);
 }
 .good:not(.sent) > .to .well {
   color: var(--mint);
 }
 .bad:not(.failed) > .to .glass {
-  border-color: rgb(255 111 91 / 75%);
-  box-shadow: 0 0 56px -4px rgb(255 111 91 / 42%);
+  border-color: rgb(from var(--coral) r g b / 75%);
+  box-shadow: 0 0 56px -4px rgb(from var(--coral) r g b / 42%);
 }
 .bad:not(.failed) > .to .well {
   color: var(--coral);
@@ -1584,10 +1597,11 @@ figcaption {
   --fall: translateY(74%) rotate(-8deg);
 }
 .lost .seat {
-  box-shadow: inset 0 0 0 1.5px rgb(255 111 91 / 38%), inset 0 6px 16px #000;
+  box-shadow: inset 0 0 0 1.5px rgb(from var(--coral) r g b / 38%), inset 0 6px
+    16px #000;
 }
 .lost .glass {
-  border-color: rgb(255 111 91 / 70%);
+  border-color: rgb(from var(--coral) r g b / 70%);
   transform: var(--fall);
   animation: fall 420ms calc(var(--step) * 200ms + 160ms)
     cubic-bezier(0.3, 0, 0.2, 1) backwards;
@@ -1599,12 +1613,12 @@ figcaption {
   margin-top: calc(var(--seat) * 0.76);
 }
 .next .seat {
-  border: 2px dashed var(--pink);
+  border: 2px dashed var(--accent);
   animation: wait 900ms ease-in-out infinite alternate;
 }
 @keyframes wait {
   to {
-    border-color: rgb(255 90 168 / 25%);
+    border-color: rgb(from var(--accent) r g b / 25%);
   }
 }
 @keyframes light {
@@ -1796,9 +1810,9 @@ legend {
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 .checks label:has(:checked) {
-  border-color: var(--pink-edge);
+  border-color: var(--accent-edge);
   color: #fff;
-  background: var(--pink-fill);
+  background: var(--accent-fill);
 }
 .actions {
   display: flex;
@@ -1818,7 +1832,7 @@ legend {
 .notice.good {
   display: flex;
   gap: 9px;
-  border-color: rgb(95 217 164 / 40%);
+  border-color: rgb(from var(--mint) r g b / 40%);
   color: var(--mint-soft);
   background: #0e1f18;
 }
@@ -2280,21 +2294,21 @@ dialog .well:has(> .picker) > input {
     background: var(--coral-fill);
   }
   .segments [aria-pressed="true"]:hover {
-    background: var(--pink-fill);
+    background: var(--accent-fill);
   }
   .row:not(.head, .first):hover,
   tbody tr:hover {
     background: rgb(255 255 255 / 3%);
   }
   .row.first:hover {
-    background: #21101a;
+    background: color-mix(in srgb, var(--accent) 10%, var(--panel));
   }
   .row.more:hover {
     color: #fff;
   }
   .more:hover .stop i {
-    border-color: var(--pink);
-    color: var(--pink);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .log a:hover {
     background: #141416;
@@ -2315,7 +2329,7 @@ dialog .well:has(> .picker) > input {
   .journey a:hover,
   .note a:hover,
   .row:hover .price u {
-    color: var(--pink-text);
+    color: var(--accent-text);
   }
   .crumb:hover {
     color: #fff;
@@ -2453,10 +2467,9 @@ dialog .well:has(> .picker) > input {
     background: linear-gradient(var(--bg) 80%, transparent);
   }
   .topbar > div {
+    display: flex;
     align-items: center;
     gap: 12px;
-    padding: 5px 8px;
-    border-radius: 20px;
   }
   .topbar .brand {
     flex: 1;
@@ -2474,7 +2487,6 @@ dialog .well:has(> .picker) > input {
     position: fixed;
     inset: 12px auto 12px 12px;
     width: min(300px, 100vw - 76px);
-    box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
     translate: calc(-100% - 24px);
     transition: translate 260ms cubic-bezier(0.2, 0, 0, 1), overlay 260ms
       allow-discrete, display 260ms allow-discrete;
@@ -2512,7 +2524,7 @@ dialog .well:has(> .picker) > input {
 
 /* A phone on its side: pages and services scroll as one list. */
 @media (max-width: 1023px) and (max-height: 760px) {
-  .lists > div {
+  .lists > .well {
     overflow-y: auto;
   }
   .side .connected,
@@ -2580,7 +2592,7 @@ dialog .well:has(> .picker) > input {
     width: 12px;
     height: 100%;
     border-inline: 1px solid var(--edge);
-    background: linear-gradient(var(--pink), var(--pink)) center / 3px 100%
+    background: linear-gradient(var(--accent), var(--accent)) center / 3px 100%
       no-repeat #08070a;
   }
   .journey li:nth-last-child(2)::after {

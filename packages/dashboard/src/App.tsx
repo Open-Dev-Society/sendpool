@@ -303,7 +303,7 @@ function Side({
         if ((event.target as Element).closest("a")) close();
       }}
     >
-      <div className="lists">
+      <div className="glass lists">
         <header>
           <Brand />
           <button
@@ -316,7 +316,7 @@ function Side({
             <Icon name="x" />
           </button>
         </header>
-        <div>
+        <div className="well">
           <nav aria-label="Pages">
             {PAGES.map(([id, name, icon]) => (
               <a
@@ -361,8 +361,8 @@ function Side({
           ) : null}
         </div>
       </div>
-      <footer>
-        <div className="endpoint">
+      <footer className="glass">
+        <div className="well endpoint">
           <div>
             <output className={copied ? "copied" : undefined}>
               {copied ? "Copied" : "API address"}
@@ -385,7 +385,7 @@ function Side({
         </div>
         <Menu
           label="Account"
-          className="bare"
+          className="well account"
           trigger={<Icon name="user" />}
           items={[
             {
@@ -413,7 +413,7 @@ function setInert(inert: boolean) {
 function TopBar({ stale }: { stale: string }) {
   return (
     <div className="topbar">
-      <div>
+      <div className="glass">
         <Brand />
         {stale ? <span className="late">Not updating</span> : null}
         <button
