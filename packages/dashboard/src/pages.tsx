@@ -121,7 +121,7 @@ export function SendsPage({
                 <th>To</th>
                 <th>Service</th>
                 <th>Status</th>
-                <th>Sent</th>
+                <th className="date">Sent</th>
               </tr>
             </thead>
             <tbody>
@@ -131,6 +131,7 @@ export function SendsPage({
                     <button
                       type="button"
                       className="link"
+                      title={send.subject}
                       onClick={() =>
                         run(async () =>
                           setOpen(await api<SendRecord>(`/emails/${send.id}`)),
@@ -143,7 +144,9 @@ export function SendsPage({
                   <td data-label="To" title={send.to.join(", ")}>
                     {send.to.join(", ")}
                   </td>
-                  <td data-label="Service">{nameOf(send.provider)}</td>
+                  <td data-label="Service" title={nameOf(send.provider)}>
+                    {nameOf(send.provider)}
+                  </td>
                   <td data-label="Status">
                     <Status value={send.status} />
                   </td>
@@ -331,7 +334,7 @@ export function RoutesPage({ overview, meta, run }: Shell) {
               {overview.routes.map((route) => (
                 <tr key={route.id}>
                   <td>
-                    <strong>{route.name}</strong>
+                    <strong title={route.name}>{route.name}</strong>
                   </td>
                   <td data-label="Used when" className="wrap">
                     {[
@@ -535,7 +538,7 @@ export function SuppressionsPage({ run }: Shell) {
                 <th>Address</th>
                 <th>Why</th>
                 <th>Reported by</th>
-                <th>Since</th>
+                <th className="date">Since</th>
                 <th>
                   <span className="sr">Actions</span>
                 </th>
@@ -644,7 +647,7 @@ export function WebhooksPage({ overview, run }: Shell) {
                     {hook.lastStatus === null ? (
                       "Not used yet"
                     ) : hook.lastError ? (
-                      <span className="status bad">{hook.lastError}</span>
+                      <span className="status bad raw">{hook.lastError}</span>
                     ) : (
                       <span className="status good">{hook.lastStatus}</span>
                     )}

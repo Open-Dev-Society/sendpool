@@ -1612,9 +1612,13 @@ dialog.drawer {
 .toast.bad {
   background: #a8242a;
 }
-td.wrap .status {
+.status.raw {
   flex-shrink: 1;
+  text-transform: none;
   white-space: normal;
+}
+th.date {
+  width: 156px;
 }
 .toast button {
   width: 30px;
@@ -1866,6 +1870,12 @@ td.wrap .status {
   }
   th:has(.sr) {
     width: 88px;
+  }
+  th:first-child {
+    width: 25%;
+  }
+  th.date {
+    width: 138px;
   }
   .services {
     --cols: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 88px;

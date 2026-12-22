@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type DailyStat,
   KeyRejected,
@@ -65,6 +65,9 @@ export function App() {
     null,
   );
 
+  const latest = useRef(toast);
+  latest.current = toast;
+
   const signOut = useCallback((reason: string) => {
     clearKey();
     setData(null);
@@ -87,12 +90,17 @@ export function App() {
 
   const run = useCallback<Shell["run"]>(
     async (task, done) => {
+      const before = latest.current;
       try {
         await task();
         await refresh();
-        // Loading a list says nothing itself, so it only clears an old error.
+        // Without a message, success only clears an error that was there before it.
         setToast((shown) =>
-          done ? { text: done, bad: false } : shown?.bad ? null : shown,
+          done
+            ? { text: done, bad: false }
+            : shown?.bad && shown === before
+              ? null
+              : shown,
         );
         keepFocus();
         return true;
