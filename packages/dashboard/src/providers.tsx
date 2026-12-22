@@ -71,7 +71,7 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
   const { meta, stats, run, go, provider } = props;
   const [testing, setTesting] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const { rows, failed } = useList<SendRecord>("/emails?limit=200", run);
+  const { rows, failed, load } = useList<SendRecord>("/emails?limit=200", run);
   const recent = (rows ?? [])
     .filter((send) => send.provider === provider.id)
     .slice(0, 12);
@@ -236,7 +236,13 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
       </div>
 
       {testing ? (
-        <TestSend {...props} onClose={() => setTesting(false)} />
+        <TestSend
+          {...props}
+          onClose={() => {
+            setTesting(false);
+            load().catch(() => undefined);
+          }}
+        />
       ) : null}
       {removing ? (
         <Dialog

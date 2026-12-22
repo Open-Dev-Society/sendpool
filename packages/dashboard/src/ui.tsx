@@ -130,14 +130,12 @@ export function Menu({
   trigger,
   items,
   children,
-  align = "end",
 }: {
   label: string;
   className: string;
   trigger: ReactNode;
   items?: MenuItem[];
   children?: ReactNode;
-  align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties>({});
@@ -148,9 +146,10 @@ export function Menu({
       // Fixed, so a scrolling list never clips it.
       const below = innerHeight - box.bottom;
       setPlace({
-        ...(align === "end"
+        // A menu is up to 320px wide, so near the left edge it opens rightwards.
+        ...(box.right > 336
           ? { right: Math.max(8, document.body.clientWidth - box.right) }
-          : { left: box.left }),
+          : { left: Math.max(8, Math.min(box.left, innerWidth - 328)) }),
         ...(below > 260
           ? { top: box.bottom + 8, maxHeight: below - 20 }
           : { bottom: innerHeight - box.top + 8, maxHeight: box.top - 20 }),
@@ -243,6 +242,7 @@ export function Dialog({
     const dialog = ref.current;
     const opener = document.activeElement;
     dialog?.showModal();
+    dialog?.querySelector<HTMLElement>("input[type=search]")?.focus();
     return () => {
       dialog?.close();
       // The dialog leaves the page before it can hand focus back itself.
@@ -274,14 +274,27 @@ export function Dialog({
   );
 }
 
-/** Shown inside the open dialog when there is one, or it could not be reached. */
+/**
+ * Good news floats above everything, so it outlives the dialog that caused it.
+ * An error goes inside the open dialog, where it can be dismissed.
+ */
 export function Toast({
   text,
   bad,
   onClose,
 }: { text: string; bad: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new message must rise above a newer dialog
+  useEffect(() => {
+    const toast = ref.current;
+    if (!toast || bad) return;
+    toast.showPopover();
+    return () => toast.hidePopover();
+  }, [text, bad]);
   return createPortal(
     <div
+      ref={ref}
+      popover={bad ? undefined : "manual"}
       className={bad ? "toast bad" : "toast"}
       role={bad ? "alert" : "status"}
     >
@@ -291,7 +304,7 @@ export function Toast({
         <Icon name="x" />
       </button>
     </div>,
-    document.querySelector("dialog[open]") ?? document.body,
+    (bad && document.querySelector("dialog[open]")) || document.body,
   );
 }
 

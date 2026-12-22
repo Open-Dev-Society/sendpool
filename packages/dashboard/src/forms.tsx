@@ -334,47 +334,47 @@ export function NewProvider({
           type="search"
           aria-label="Search services"
           placeholder={`Search ${services.length} services`}
-          // biome-ignore lint/a11y/noAutofocus: first control of a dialog the user opened
-          autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <div className="picker">
-          {(
-            [
-              ["Direct, with delivery and bounce tracking", false],
-              ["Over SMTP", true],
-            ] as const
-          ).map(([title, smtp]) => {
-            const group = found.filter(
-              (item) => (item.entry.id === "smtp") === smtp,
-            );
-            return group.length ? (
-              <section key={title}>
-                <h3>{title}</h3>
-                <ul>
-                  {group.map((item) => (
-                    <li key={item.id}>
-                      <button type="button" onClick={() => setPicked(item)}>
-                        <Avatar name={item.name} seed={item.id} />
-                        <span>
-                          <strong>{item.name}</strong>
-                          <small>
-                            {overview.providers.some(
-                              (provider) => seedOf(provider) === item.id,
-                            )
-                              ? "Already connected"
-                              : item.summary}
-                          </small>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null;
-          })}
-        </div>
+        {found.length > 0 ? (
+          <div className="picker">
+            {(
+              [
+                ["Direct, with delivery and bounce tracking", false],
+                ["Over SMTP", true],
+              ] as const
+            ).map(([title, smtp]) => {
+              const group = found.filter(
+                (item) => (item.entry.id === "smtp") === smtp,
+              );
+              return group.length ? (
+                <section key={title}>
+                  <h3>{title}</h3>
+                  <ul>
+                    {group.map((item) => (
+                      <li key={item.id}>
+                        <button type="button" onClick={() => setPicked(item)}>
+                          <Avatar name={item.name} seed={item.id} />
+                          <span>
+                            <strong>{item.name}</strong>
+                            <small>
+                              {overview.providers.some(
+                                (provider) => seedOf(provider) === item.id,
+                              )
+                                ? "Already connected"
+                                : item.summary}
+                            </small>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null;
+            })}
+          </div>
+        ) : null}
         {found.length === 0 ? (
           <div className="empty">
             <p>Not on the list? Any service with an SMTP login works.</p>

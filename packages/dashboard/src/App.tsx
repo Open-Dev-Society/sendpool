@@ -79,6 +79,8 @@ export function App() {
       api<{ data: DailyStat[] }>("/v1/stats?days=60"),
       api<Savings>("/v1/savings?days=30"),
     ]);
+    if (!Array.isArray(overview.providers) || !Array.isArray(stats.data))
+      throw new Error("That answer didn't come from Sendpool.");
     setData({ overview, meta, stats: stats.data, savings });
     setStale("");
   }, []);
@@ -88,7 +90,10 @@ export function App() {
       try {
         await task();
         await refresh();
-        setToast(done ? { text: done, bad: false } : null);
+        // Loading a list says nothing itself, so it only clears an old error.
+        setToast((shown) =>
+          done ? { text: done, bad: false } : shown?.bad ? null : shown,
+        );
         keepFocus();
         return true;
       } catch (err) {
