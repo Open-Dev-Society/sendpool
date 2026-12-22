@@ -42,7 +42,10 @@ function Secret({ field, saved }: { field: CatalogField; saved: boolean }) {
       type="password"
       autoComplete="off"
       required={field.required && !saved}
-      placeholder={saved ? "Saved. Type to replace it" : field.placeholder}
+      title={[saved && "Saved. Type to replace it.", field.hint]
+        .filter(Boolean)
+        .join(" ")}
+      placeholder={saved ? "••••••••••••" : field.placeholder}
     />
   );
 }
@@ -59,10 +62,15 @@ function Config({
         defaultValue={value ?? ""}
         placeholder={field.placeholder}
         required={field.required}
+        title={field.hint}
       />
     );
   return (
-    <select name={name} defaultValue={value ?? field.options[0]?.value}>
+    <select
+      name={name}
+      title={field.hint}
+      defaultValue={value ?? field.options[0]?.value}
+    >
       {field.options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -99,22 +107,20 @@ function Fields({
   const mustFill = (field: CatalogField) =>
     field.required || required.includes(field);
   const control = (field: CatalogField) => (
-    <Field
-      key={field.key}
-      label={field.label}
-      // The catalog's host hint is about named services. Here the host is asked for.
-      hint={
-        field.key === "host" && required.includes(field)
-          ? undefined
-          : field.hint
-      }
-      full
-    >
+    <Field key={field.key} label={field.label} full>
       {entry.secretFields.includes(field) ? (
         <Secret field={field} saved={Boolean(provider)} />
       ) : (
         <Config
-          field={{ ...field, required: mustFill(field) }}
+          field={{
+            ...field,
+            required: mustFill(field),
+            // The catalog's host hint is about named services. Here the host is asked for.
+            hint:
+              field.key === "host" && required.includes(field)
+                ? undefined
+                : field.hint,
+          }}
           value={provider?.config[field.key]}
         />
       )}
@@ -132,16 +138,16 @@ function Fields({
           defaultValue={provider?.name ?? service?.name ?? entry.name}
         />
       </Field>
-      <Field label="Priority">
+      <Field label="Order">
         <input
           name="priority"
           type="number"
-          title="Lower numbers are tried first"
+          title="Lower is tried first"
           defaultValue={provider?.priority ?? 100}
         />
       </Field>
       {main ? (
-        <Field label={main.label} hint={main.hint} full>
+        <Field label={main.label} full>
           <span className="affix">
             <Avatar
               name={provider?.name ?? service?.name ?? entry.name}
@@ -152,7 +158,7 @@ function Fields({
         </Field>
       ) : null}
       {required.map(control)}
-      <Field label="Price per 1,000">
+      <Field label="Price per 1,000 emails">
         <span className="affix">
           <b>$</b>
           <input
@@ -160,18 +166,16 @@ function Fields({
             type="number"
             min="0"
             step="any"
-            placeholder="Not set"
             defaultValue={provider?.costPerThousand ?? ""}
           />
         </span>
       </Field>
-      <Field label="Free per month">
+      <Field label="Free emails a month">
         <input
           name="included"
           type="number"
           min="0"
-          placeholder="None"
-          title="Emails your plan already covers. Cost routing uses these first."
+          title="Emails your plan already covers. Lowest cost uses these first."
           defaultValue={provider?.includedMonthly ?? ""}
         />
       </Field>
@@ -180,7 +184,7 @@ function Fields({
           name="daily"
           type="number"
           min="0"
-          placeholder="No limit"
+          title="Empty means no limit"
           defaultValue={provider?.dailyLimit ?? ""}
         />
       </Field>
@@ -189,10 +193,11 @@ function Fields({
           name="monthly"
           type="number"
           min="0"
-          placeholder="No limit"
+          title="Empty means no limit"
           defaultValue={provider?.monthlyLimit ?? ""}
         />
       </Field>
+      {entry.preset && !provider ? <Preset preset={entry.preset} /> : null}
       {optional.length > 0 ? (
         <details className="full">
           <summary>
@@ -211,7 +216,8 @@ export function ProviderSettings({
   provider,
 }: Shell & { provider: ProviderRecord }) {
   const entry = meta.providers.find((item) => item.id === provider.kind);
-  if (!entry) return <p className="lede">This provider type is not known.</p>;
+  if (!entry)
+    return <p className="lede">This kind of service is not supported.</p>;
   return (
     <form
       id="settings"
@@ -282,9 +288,9 @@ export function StrategyPicker({ overview, run }: Shell) {
 
 export const STRATEGY: Record<string, [string, string]> = {
   cost: ["Lowest cost", "Free emails first, then the cheapest price"],
-  failover: ["In order", "Lowest priority number first, next one if it fails"],
-  quota: ["Most room left", "Whoever is furthest from their limit"],
-  "round-robin": ["Take turns", "Each send starts with the next provider"],
+  failover: ["In order", "The first in your order, the next one if it fails"],
+  quota: ["Most room left", "The service furthest from its limit"],
+  "round-robin": ["Take turns", "Each send starts with the next service"],
 };
 
 export function NewProvider({
@@ -325,16 +331,11 @@ export function NewProvider({
         .includes(query.trim().toLowerCase()),
     );
     return (
-      <Dialog
-        key="pick"
-        title="Connect a service"
-        onClose={onClose}
-        size="wide"
-      >
+      <Dialog key="pick" title="Connect service" onClose={onClose} size="wide">
         <input
           type="search"
           aria-label="Search services"
-          placeholder={`Search ${services.length} services`}
+          placeholder="Search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -342,16 +343,16 @@ export function NewProvider({
           <div className="picker">
             {(
               [
-                ["Direct, with delivery and bounce tracking", false],
-                ["Over SMTP", true],
+                ["Direct", "Reports deliveries and bounces", false],
+                ["SMTP", "Can't report deliveries or bounces", true],
               ] as const
-            ).map(([title, smtp]) => {
+            ).map(([title, hint, smtp]) => {
               const group = found.filter(
                 (item) => (item.entry.id === "smtp") === smtp,
               );
               return group.length ? (
                 <section key={title}>
-                  <h3>{title}</h3>
+                  <h3 title={hint}>{title}</h3>
                   <ul>
                     {group.map((item) => (
                       <li key={item.id}>
@@ -359,13 +360,11 @@ export function NewProvider({
                           <Avatar name={item.name} seed={item.id} />
                           <span>
                             <strong>{item.name}</strong>
-                            <small>
-                              {overview.providers.some(
-                                (provider) => seedOf(provider) === item.id,
-                              )
-                                ? "Already connected"
-                                : item.summary}
-                            </small>
+                            {overview.providers.some(
+                              (provider) => seedOf(provider) === item.id,
+                            ) ? (
+                              <small>Connected</small>
+                            ) : null}
                           </span>
                         </button>
                       </li>
@@ -378,7 +377,7 @@ export function NewProvider({
         ) : null}
         {found.length === 0 ? (
           <div className="empty">
-            <p>Not on the list? Any service with an SMTP login works.</p>
+            <p>No service matches.</p>
             <button
               type="button"
               className="primary"
@@ -402,9 +401,6 @@ export function NewProvider({
       size="wide"
     >
       <p>
-        {service
-          ? "Connects over SMTP. Accepted emails are tracked, later bounces go to your From mailbox."
-          : entry.summary}{" "}
         <a
           href={service?.docsUrl ?? entry.docsUrl}
           target="_blank"
@@ -435,13 +431,12 @@ export function NewProvider({
         }}
       >
         <Fields entry={entry} service={service} />
-        {entry.preset ? <Preset preset={entry.preset} /> : null}
         <div className="actions full">
           <button type="button" onClick={() => setPicked(null)}>
             Back
           </button>
           <button type="submit" className="primary">
-            Connect
+            Connect service
           </button>
         </div>
       </form>
@@ -470,16 +465,17 @@ function Preset({ preset }: { preset: NonNullable<CatalogEntry["preset"]> }) {
   };
   return (
     <div className="preset full">
-      <p>
-        <strong>On the free plan?</strong> {preset.note} Read on {preset.asOf},{" "}
-        <a href={preset.source} target="_blank" rel="noreferrer">
-          source
-        </a>
-        .
-      </p>
-      <button type="button" onClick={fill}>
-        Use free limits
+      <button type="button" title={preset.note} onClick={fill}>
+        Use free plan limits
       </button>
+      <a
+        href={preset.source}
+        title={`Read on ${preset.asOf}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        See the free plan
+      </a>
     </div>
   );
 }
@@ -497,12 +493,6 @@ export function TestSend({
       title={provider ? `Test ${provider.name}` : "Send a test"}
       onClose={onClose}
     >
-      <p>
-        This sends one real email and uses quota.{" "}
-        {provider
-          ? "Only this provider is tried."
-          : "Your default route picks."}
-      </p>
       <form
         className="fields"
         onSubmit={async (event) => {
@@ -527,8 +517,13 @@ export function TestSend({
           setBusy(false);
         }}
       >
-        <Field label="From" hint="An address this provider has verified" full>
-          <input name="from" required placeholder="You <you@your-domain.com>" />
+        <Field label="From" full>
+          <input
+            name="from"
+            required
+            title="An address this service has verified"
+            placeholder="Ada <ada@example.com>"
+          />
         </Field>
         <Field label="To" full>
           <input
@@ -545,8 +540,8 @@ export function TestSend({
         ) : null}
         {result ? (
           <output className="notice good full">
-            <Icon name="check" /> Accepted by {result.provider}. Check the inbox
-            to confirm it arrived.
+            <Icon name="check" /> Accepted
+            {provider ? "" : ` by ${result.provider}`}. Check the inbox.
           </output>
         ) : null}
         <button

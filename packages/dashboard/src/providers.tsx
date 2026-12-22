@@ -4,18 +4,18 @@ import { type ProviderRecord, type SendRecord, api, seedOf } from "./api.ts";
 import { Meter, Volume, totals } from "./charts.tsx";
 import { ProviderSettings, TestSend } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
-import { Log, useList } from "./pages.tsx";
-import { ServiceTable, stateOf } from "./table.tsx";
+import { Log, useList, useMore, useSearch } from "./pages.tsx";
+import { isCooling } from "./routing.ts";
+import { ServiceTable } from "./table.tsx";
 import {
   Bar,
   Dialog,
   Empty,
-  Figure,
   Icon,
   Menu,
   type MenuItem,
+  clock,
   full,
-  usd,
 } from "./ui.tsx";
 
 export function ServicesPage({
@@ -23,47 +23,46 @@ export function ServicesPage({
   stats,
   onConnect,
 }: Shell & { onConnect: () => void }) {
-  const [query, setQuery] = useState("");
-  const found = overview.providers.filter((provider) =>
-    `${provider.name} ${provider.id} ${seedOf(provider)}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  const [query, search] = useSearch();
+  const all = overview.providers;
+  // A handful can be seen at a glance.
+  const searchable = all.length > 8;
+  const found = all.filter(
+    (provider) =>
+      !searchable ||
+      `${provider.name} ${provider.id} ${seedOf(provider)}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const { shown, more } = useMore(found, query);
+  const connect = (
+    <button type="button" className="primary" onClick={onConnect}>
+      <Icon name="plus" /> Connect service
+    </button>
   );
   return (
     <>
       <Bar title="Services">
-        <input
-          type="search"
-          aria-label="Search connected services"
-          placeholder="Search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button type="button" className="primary" onClick={onConnect}>
-          <Icon name="plus" /> Connect service
-        </button>
+        {searchable ? (
+          <input
+            type="search"
+            aria-label="Search connected services"
+            placeholder="Search"
+            value={query}
+            onChange={(event) => search(event.target.value)}
+          />
+        ) : null}
+        {all.length ? connect : null}
       </Bar>
       {found.length ? (
         <>
-          <ServiceTable overview={overview} stats={stats} providers={found} />
+          <ServiceTable overview={overview} stats={stats} providers={shown} />
+          {more}
         </>
       ) : (
         <Empty>
-          <h2>
-            {overview.providers.length
-              ? "No service matches that"
-              : "No email service is connected"}
-          </h2>
-          <p>
-            {overview.providers.length
-              ? "Try its name or id."
-              : "Connect two or more. Sendpool spends the free emails on each first and falls back when one fails."}
-          </p>
-          {overview.providers.length ? null : (
-            <button type="button" className="primary" onClick={onConnect}>
-              Connect a service
-            </button>
-          )}
+          <p>{all.length ? "No service matches." : "No services yet."}</p>
+          {all.length ? null : connect}
         </Empty>
       )}
     </>
@@ -77,11 +76,15 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
   const { rows, failed, load } = useList<SendRecord>("/emails?limit=200", run);
   const recent = (rows ?? [])
     .filter((send) => send.provider === provider.id)
-    .slice(0, 12);
+    .slice(0, 8);
   const scoped = stats.filter((stat) => stat.provider === provider.id);
   const month = totals(scoped, 29);
   const included = provider.includedMonthly ?? 0;
-  const [state, tone] = stateOf(provider);
+  const state = !provider.enabled
+    ? "Off"
+    : isCooling(provider)
+      ? `Resting until ${clock(provider.cooldownUntil)}`
+      : "";
   const actions: MenuItem[] = [
     {
       label: provider.enabled ? "Turn off" : "Turn on",
@@ -119,7 +122,16 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
           },
         ]),
     {
-      label: "Remove",
+      label: "Copy service ID",
+      icon: "copy",
+      onSelect: () =>
+        run(
+          () => navigator.clipboard.writeText(provider.id),
+          "Service ID copied",
+        ),
+    },
+    {
+      label: "Remove service",
       icon: "trash",
       danger: true,
       onSelect: () => setRemoving(true),
@@ -136,10 +148,7 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
           </>
         }
       >
-        <span className="state">
-          <span className={`dot ${tone}`} />
-          {state}
-        </span>
+        {state ? <span className="flag">{state}</span> : null}
         <button type="button" onClick={() => setTesting(true)}>
           <Icon name="send" /> Send test
         </button>
@@ -153,52 +162,39 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
       <div className="detail">
         <div>
           {provider.lastError ? (
-            <p className="alert">
-              <strong>Last error</strong> {provider.lastError}
-            </p>
+            <p className="alert">Last try failed: {provider.lastError}</p>
           ) : null}
-          <section className="figures" aria-label="Last 30 days">
-            <Figure label="Sent" value={full(month.sent)}>
-              Last 30 days
-            </Figure>
-            <Figure label="Delivered" value={full(month.delivered)}>
-              {provider.kind === "smtp"
-                ? "SMTP can't confirm delivery"
-                : "Confirmed by webhook"}
-            </Figure>
-            <Figure label="Failed tries" value={full(month.failed)}>
-              {full(month.bounced)} bounced later
-            </Figure>
-            <Figure
-              label="Free emails left"
-              value={
-                included
-                  ? full(Math.max(0, included - provider.monthlyUsed))
-                  : "–"
-              }
-            >
-              {included ? `Of ${full(included)} a month` : "None entered"}
-              {provider.costPerThousand === null
-                ? ", no price yet"
-                : `, then ${usd(provider.costPerThousand)} per 1,000`}
-            </Figure>
-          </section>
           <section className="limits">
-            <Limit
-              name="Today"
-              used={provider.dailyUsed}
-              limit={provider.dailyLimit}
-            />
-            <Limit
-              name="This month"
-              used={provider.monthlyUsed}
-              limit={provider.monthlyLimit}
-            />
+            <Limit name="Sent in 30 days" value={month.sent} />
+            {included ? (
+              <Limit
+                name="Free emails left"
+                value={Math.max(0, included - provider.monthlyUsed)}
+                of={included}
+                tone="free"
+              />
+            ) : null}
+            {provider.dailyLimit === null ? null : (
+              <Limit
+                name="Sent today"
+                value={provider.dailyUsed}
+                of={provider.dailyLimit}
+              />
+            )}
+            {/* The same number as the free emails says nothing new. */}
+            {provider.monthlyLimit === null ||
+            provider.monthlyLimit === included ? null : (
+              <Limit
+                name="Sent this month"
+                value={provider.monthlyUsed}
+                of={provider.monthlyLimit}
+              />
+            )}
           </section>
           <Volume stats={scoped} />
           <section className="latest">
             <header>
-              <h2>Latest through {provider.name}</h2>
+              <h2>Latest sends</h2>
               <a
                 className="more-link"
                 href={`#/sends/${encodeURIComponent(provider.id)}`}
@@ -207,24 +203,29 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
               </a>
             </header>
             {recent.length ? (
-              <Log sends={recent} providers={props.overview.providers} />
-            ) : (
+              <Log sends={recent} />
+            ) : rows || failed ? (
               <Empty>
                 <p>
                   {failed
                     ? "Sendpool couldn't load these sends."
-                    : rows
-                      ? "Nothing in the latest 200 sends."
-                      : "Loading sends"}
+                    : "Nothing in the latest 200 sends."}
                 </p>
               </Empty>
+            ) : (
+              <ul className="log" aria-busy="true">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
+                  <li key={index} className="bones">
+                    <i className="bone" />
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </div>
         <section className="settings">
           <header>
-            <h2>Connection and price</h2>
-            <code>{provider.id}</code>
+            <h2>Settings</h2>
           </header>
           <ProviderSettings {...props} />
         </section>
@@ -244,13 +245,10 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
           title={`Remove ${provider.name}?`}
           onClose={() => setRemoving(false)}
         >
-          <p>
-            Sendpool forgets its key and stops sending through it. Past sends
-            stay in the log.
-          </p>
+          <p>Its key is deleted. Past sends stay.</p>
           <div className="actions">
             <button type="button" onClick={() => setRemoving(false)}>
-              Keep it
+              Keep service
             </button>
             <button
               type="button"
@@ -264,7 +262,7 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
                 if (gone) go("providers");
               }}
             >
-              Remove
+              Remove service
             </button>
           </div>
         </Dialog>
@@ -273,19 +271,20 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
   );
 }
 
+/** A count, and how much of its limit that is. */
 function Limit({
   name,
-  used,
-  limit,
-}: { name: string; used: number; limit: number | null }) {
+  value,
+  of,
+  tone = "ink",
+}: { name: string; value: number; of?: number; tone?: "ink" | "free" }) {
   return (
     <div>
       <h3>{name}</h3>
       <span className="num">
-        {full(used)}{" "}
-        <small>{limit === null ? "sent, no limit" : `of ${full(limit)}`}</small>
+        {full(value)} {of === undefined ? null : <small>of {full(of)}</small>}
       </span>
-      <Meter value={limit === null ? 0 : used} max={limit ?? 1} tone="ink" />
+      {of === undefined ? null : <Meter value={value} max={of} tone={tone} />}
     </div>
   );
 }
