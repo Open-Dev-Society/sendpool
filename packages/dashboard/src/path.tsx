@@ -12,7 +12,7 @@ import { nextInLine } from "./routing.ts";
 import { stateOf } from "./table.tsx";
 import { Icon, full, short } from "./ui.tsx";
 
-const SHOWN = 6;
+const SHOWN = 5;
 
 /** The way an email goes: your app, the service that gets it, then the ones behind it. */
 export function RoutePath({
@@ -55,7 +55,11 @@ export function RoutePath({
                 <strong title={provider.name}>{provider.name}</strong>
                 <Icon name="chevron" />
               </span>
-              {next ? <span className="sr">Next</span> : null}
+              {next ? (
+                <span className="sr">
+                  {strategy === "round-robin" ? "Takes a turn" : "Next"}
+                </span>
+              ) : null}
               <Offer provider={provider} />
               {note ? (
                 <small title={provider.lastError ?? undefined}>
@@ -79,7 +83,7 @@ export function RoutePath({
         ) : (
           <button type="button" className="hop" onClick={onConnect}>
             <Icon name="plus" />
-            {sorted.length ? "Add another" : "Add a service"}
+            <span>{sorted.length ? "Add another" : "Add a service"}</span>
           </button>
         )}
       </li>
