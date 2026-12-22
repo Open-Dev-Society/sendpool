@@ -9,6 +9,37 @@ import {
 import { STRATEGY } from "./forms.tsx";
 import { Dialog, Field, Icon, Menu, Round, text } from "./ui.tsx";
 
+/** Loads a list once, and says so when it can't. */
+function useList<T>(path: string, run: Shell["run"]) {
+  const [rows, setRows] = useState<T[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = async () => {
+    try {
+      setRows((await api<{ data: T[] }>(path)).data);
+      setFailed(false);
+    } catch (err) {
+      setFailed(true);
+      throw err;
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per visit
+  useEffect(() => {
+    run(load);
+  }, []);
+  return { rows, failed, load };
+}
+
+function CouldNotLoad({ retry }: { retry: () => void }) {
+  return (
+    <div className="empty">
+      <p>Sendpool couldn't load this list.</p>
+      <button type="button" className="primary" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 const when = (value: string) =>
   new Date(value).toLocaleString("en", {
     day: "numeric",
@@ -23,17 +54,13 @@ export function SendsPage({
   provider,
   go,
 }: Shell & { provider: string }) {
-  const [sends, setSends] = useState<SendRecord[] | null>(null);
+  const {
+    rows: sends,
+    failed,
+    load,
+  } = useList<SendRecord>("/emails?limit=200", run);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<SendRecord | null>(null);
-  const load = async () => {
-    const { data } = await api<{ data: SendRecord[] }>("/emails?limit=200");
-    setSends(data);
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per visit
-  useEffect(() => {
-    run(load);
-  }, []);
   const rows = (sends ?? []).filter(
     (send) =>
       (!provider || send.provider === provider) &&
@@ -55,9 +82,11 @@ export function SendsPage({
         <select
           aria-label="Provider"
           value={provider}
-          onChange={(event) => go(`sends/${event.target.value}`)}
+          onChange={(event) =>
+            go(`sends/${encodeURIComponent(event.target.value)}`)
+          }
         >
-          <option value="">Every provider</option>
+          <option value="">Every service</option>
           {overview.providers.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
@@ -99,17 +128,21 @@ export function SendsPage({
                       {send.subject}
                     </button>
                   </td>
-                  <td>{send.to.join(", ")}</td>
-                  <td>{send.provider ?? "None"}</td>
-                  <td>
+                  <td data-label="To" title={send.to.join(", ")}>
+                    {send.to.join(", ")}
+                  </td>
+                  <td data-label="Provider">{send.provider ?? "None"}</td>
+                  <td data-label="Status">
                     <Status value={send.status} />
                   </td>
-                  <td>{when(send.created_at)}</td>
+                  <td data-label="Sent">{when(send.created_at)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      ) : failed ? (
+        <CouldNotLoad retry={() => run(load)} />
       ) : (
         <p className="empty">
           {sends === null
@@ -119,48 +152,55 @@ export function SendsPage({
               : "No send matches that. This page covers the latest 200."}
         </p>
       )}
-      {open ? (
-        <Dialog title={open.subject} onClose={() => setOpen(null)}>
-          <p>
-            {open.from} to {open.to.join(", ")}
-          </p>
-          <h3>Route taken</h3>
+      {open ? <SendDetail send={open} onClose={() => setOpen(null)} /> : null}
+    </section>
+  );
+}
+
+export function SendDetail({
+  send,
+  onClose,
+}: { send: SendRecord; onClose: () => void }) {
+  return (
+    <Dialog title={send.subject} onClose={onClose}>
+      <p>
+        {send.from} to {send.to.join(", ")}
+      </p>
+      <h3>Route taken</h3>
+      <ol className="steps">
+        {send.attempts.map((attempt, index) => (
+          <li key={`${attempt.provider}-${index}`}>
+            <Status value={attempt.status} />
+            <span>
+              <strong>{attempt.provider}</strong>
+              <small>
+                {attempt.error ?? `Accepted in ${attempt.duration_ms} ms`}
+              </small>
+            </span>
+          </li>
+        ))}
+        {send.attempts.length === 0 ? (
+          <li>{send.error ?? "No provider was tried."}</li>
+        ) : null}
+      </ol>
+      {send.events?.length ? (
+        <>
+          <h3>Events</h3>
           <ol className="steps">
-            {open.attempts.map((attempt, index) => (
-              <li key={`${attempt.provider}-${index}`}>
-                <Status value={attempt.status} />
+            {send.events.map((event) => (
+              <li key={event.id}>
+                <Status value={event.type} />
                 <span>
-                  <strong>{attempt.provider}</strong>
-                  <small>
-                    {attempt.error ?? `Accepted in ${attempt.duration_ms} ms`}
-                  </small>
+                  <strong>{event.email}</strong>
+                  <small>{event.reason ?? event.type}</small>
                 </span>
               </li>
             ))}
-            {open.attempts.length === 0 ? (
-              <li>{open.error ?? "No provider was tried."}</li>
-            ) : null}
           </ol>
-          {open.events?.length ? (
-            <>
-              <h3>Events</h3>
-              <ol className="steps">
-                {open.events.map((event) => (
-                  <li key={event.id}>
-                    <Status value={event.type} />
-                    <span>
-                      <strong>{event.email}</strong>
-                      <small>{event.reason ?? event.type}</small>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          ) : null}
-          <p className="hint">{open.id}. Message bodies are never stored.</p>
-        </Dialog>
+        </>
       ) : null}
-    </section>
+      <p className="hint">{send.id}. Message bodies are never stored.</p>
+    </Dialog>
   );
 }
 
@@ -326,15 +366,7 @@ export function RoutesPage({ overview, meta, run }: Shell) {
 }
 
 export function SuppressionsPage({ run }: Shell) {
-  const [rows, setRows] = useState<Suppression[] | null>(null);
-  const load = async () => {
-    const { data } = await api<{ data: Suppression[] }>("/v1/suppressions");
-    setRows(data);
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per visit
-  useEffect(() => {
-    run(load);
-  }, []);
+  const { rows, failed, load } = useList<Suppression>("/v1/suppressions", run);
   return (
     <section className="sheet page">
       <header>
@@ -388,11 +420,13 @@ export function SuppressionsPage({ run }: Shell) {
               {rows.map((row) => (
                 <tr key={row.email}>
                   <td>{row.email}</td>
-                  <td>
+                  <td data-label="Why">
                     <Status value={row.reason} /> {row.detail}
                   </td>
-                  <td>{row.sourceProvider ?? "You"}</td>
-                  <td>{when(row.createdAt)}</td>
+                  <td data-label="Reported by">
+                    {row.sourceProvider ?? "You"}
+                  </td>
+                  <td data-label="Since">{when(row.createdAt)}</td>
                   <td>
                     <button
                       type="button"
@@ -415,6 +449,8 @@ export function SuppressionsPage({ run }: Shell) {
             </tbody>
           </table>
         </div>
+      ) : failed ? (
+        <CouldNotLoad retry={() => run(load)} />
       ) : (
         <p className="empty">
           {rows ? "Nobody is blocked." : "Loading addresses"}
@@ -478,9 +514,9 @@ export function WebhooksPage({ overview, run }: Shell) {
             <tbody>
               {overview.webhooks.map((hook) => (
                 <tr key={hook.id}>
-                  <td>{hook.url}</td>
-                  <td>{hook.secret}</td>
-                  <td>
+                  <td title={hook.url}>{hook.url}</td>
+                  <td data-label="Secret">{hook.secret}</td>
+                  <td data-label="Last delivery">
                     {hook.lastStatus === null ? (
                       "Not used yet"
                     ) : hook.lastError ? (

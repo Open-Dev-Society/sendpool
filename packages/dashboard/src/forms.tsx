@@ -5,7 +5,9 @@ import {
   type CatalogField,
   type ProviderRecord,
   type SendRecord,
+  type SmtpService,
   api,
+  seedOf,
 } from "./api.ts";
 import { Avatar, Dialog, Field, Icon, numberOrNull, text } from "./ui.tsx";
 
@@ -19,7 +21,11 @@ function providerBody(entry: CatalogEntry, data: FormData) {
   return {
     name: text(data.get("name")),
     secrets: pick(entry.secretFields, "secret", false),
-    config: pick(entry.configFields, "config", true),
+    config: pick(
+      entry.configFields.filter((field) => data.has(`config.${field.key}`)),
+      "config",
+      true,
+    ),
     priority: numberOrNull(data.get("priority")) ?? undefined,
     costPerThousand: numberOrNull(data.get("cost")),
     includedMonthly: numberOrNull(data.get("included")),
@@ -68,14 +74,24 @@ function Config({
 function Fields({
   entry,
   provider,
-}: { entry: CatalogEntry; provider?: ProviderRecord }) {
-  const [main, ...secrets] = entry.secretFields;
+  service,
+}: {
+  entry: CatalogEntry;
+  provider?: ProviderRecord;
+  service?: SmtpService;
+}) {
+  const [first, ...secrets] = entry.secretFields;
+  const main = first && service ? { ...first, hint: service.username } : first;
   const required = [
     ...secrets.filter((field) => field.required),
-    ...entry.configFields.filter((field) => field.required),
+    ...entry.configFields.filter(
+      (field) =>
+        field.required || (field.key === "host" && service && !service.host),
+    ),
   ];
   const optional = [...secrets, ...entry.configFields].filter(
-    (field) => !field.required,
+    (field) =>
+      !required.includes(field) && !(service && field.key === "service"),
   );
   const control = (field: CatalogField) => (
     <Field key={field.key} label={field.label} hint={field.hint} full>
@@ -88,11 +104,14 @@ function Fields({
   );
   return (
     <>
+      {service ? (
+        <input type="hidden" name="config.service" value={service.id} />
+      ) : null}
       <Field label="Name">
         <input
           name="name"
           required
-          defaultValue={provider?.name ?? entry.name}
+          defaultValue={provider?.name ?? service?.name ?? entry.name}
         />
       </Field>
       <Field label="Priority">
@@ -104,9 +123,12 @@ function Fields({
         />
       </Field>
       {main ? (
-        <Field label={main.label} full>
+        <Field label={main.label} hint={main.hint} full>
           <span className="affix">
-            <Avatar name={entry.name} seed={entry.id} />
+            <Avatar
+              name={provider?.name ?? service?.name ?? entry.name}
+              seed={provider ? seedOf(provider) : (service?.id ?? entry.id)}
+            />
             <Secret field={main} saved={Boolean(provider)} />
           </span>
         </Field>
@@ -189,7 +211,15 @@ export function ProviderSettings({
         }, `${body.name} saved`);
       }}
     >
-      <Fields entry={entry} provider={provider} />
+      <div className="scroll">
+        <Fields
+          entry={entry}
+          provider={provider}
+          service={entry.services?.find(
+            (item) => item.id === provider.config.service,
+          )}
+        />
+      </div>
       <button type="submit" className="primary full">
         Save changes
       </button>
@@ -197,52 +227,41 @@ export function ProviderSettings({
   );
 }
 
-export function RoutingSettings({ overview, meta, run }: Shell) {
+/** One click to change how the default route picks. It can be changed back the same way. */
+export function StrategyPicker({ overview, run }: Shell) {
   const current = overview.routes.find((route) => route.isDefault);
-  const [picked, setPicked] = useState(current?.strategy ?? "failover");
+  const active = current?.enabled ? current.strategy : "failover";
   return (
-    <form
-      id="settings"
-      className="strategies"
-      onSubmit={(event) => {
-        event.preventDefault();
-        run(
-          () =>
-            current
-              ? api(`/v1/routes/${current.id}`, {
-                  method: "PATCH",
-                  body: { ...current, strategy: picked, enabled: true },
-                })
-              : api("/v1/routes", {
-                  method: "POST",
-                  body: { name: "Default", strategy: picked, isDefault: true },
-                }),
-          "Routing saved",
-        );
-      }}
-    >
-      <fieldset>
-        <legend>How should Sendpool pick a provider?</legend>
-        {meta.strategies.map((strategy) => (
-          <label key={strategy.id}>
-            <input
-              type="radio"
-              name="strategy"
-              value={strategy.id}
-              checked={picked === strategy.id}
-              onChange={() => setPicked(strategy.id)}
-            />
-            <span>
-              <strong>{STRATEGY[strategy.id]?.[0] ?? strategy.id}</strong>
-              <small>{STRATEGY[strategy.id]?.[1] ?? strategy.summary}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <button type="submit" className="primary">
-        Save routing
-      </button>
-    </form>
+    <div className="strategies">
+      {Object.entries(STRATEGY).map(([id, [name, summary]]) => (
+        <button
+          type="button"
+          key={id}
+          aria-pressed={active === id}
+          onClick={() =>
+            run(
+              () =>
+                current
+                  ? api(`/v1/routes/${current.id}`, {
+                      method: "PATCH",
+                      body: { ...current, strategy: id, enabled: true },
+                    })
+                  : api("/v1/routes", {
+                      method: "POST",
+                      body: { name: "Default", strategy: id, isDefault: true },
+                    }),
+              `Sendpool now picks by: ${name.toLowerCase()}`,
+            )
+          }
+        >
+          <i />
+          <span>
+            <strong>{name}</strong>
+            <small>{summary}</small>
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -260,20 +279,37 @@ export function NewProvider({
   go,
   onClose,
 }: Shell & { onClose: () => void }) {
-  const [entry, setEntry] = useState<CatalogEntry | null>(null);
+  const [picked, setPicked] = useState<Service | null>(null);
   const [query, setQuery] = useState("");
-  if (!entry) {
-    const found = meta.providers.filter((item) =>
+  const services: Service[] = meta.providers
+    .flatMap((entry): Service[] => [
+      { id: entry.id, name: entry.name, summary: entry.summary, entry },
+      ...(entry.services ?? []).map((service) => ({
+        id: service.id,
+        name: service.name,
+        summary: service.host ?? "Your own server",
+        entry,
+        service,
+      })),
+    ])
+    // Direct connections first: they also report deliveries and bounces.
+    .sort(
+      (a, b) =>
+        Number(Boolean(a.service)) - Number(Boolean(b.service)) ||
+        a.name.localeCompare(b.name),
+    );
+  if (!picked) {
+    const found = services.filter((item) =>
       `${item.name} ${item.id} ${item.summary}`
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
     );
     return (
-      <Dialog title="Connect a provider" onClose={onClose} wide>
+      <Dialog title="Connect a service" onClose={onClose} wide>
         <input
           type="search"
           aria-label="Search services"
-          placeholder={`Search ${meta.providers.length} services`}
+          placeholder={`Search ${services.length} services`}
           // biome-ignore lint/a11y/noAutofocus: first control of a dialog the user opened
           autoFocus
           value={query}
@@ -282,13 +318,13 @@ export function NewProvider({
         <ul className="services">
           {found.map((item) => (
             <li key={item.id}>
-              <button type="button" onClick={() => setEntry(item)}>
+              <button type="button" onClick={() => setPicked(item)}>
                 <Avatar name={item.name} seed={item.id} />
                 <span>
                   <strong>{item.name}</strong>
                   <small>
                     {overview.providers.some(
-                      (provider) => provider.kind === item.id,
+                      (provider) => seedOf(provider) === item.id,
                     )
                       ? "Already connected"
                       : item.summary}
@@ -299,20 +335,40 @@ export function NewProvider({
           ))}
         </ul>
         {found.length === 0 ? (
-          <p className="empty">No service matches that.</p>
+          <div className="empty">
+            <p>Not on the list? Any service with an SMTP login works.</p>
+            <button
+              type="button"
+              className="primary"
+              onClick={() =>
+                setPicked(services.find((item) => item.id === "smtp") ?? null)
+              }
+            >
+              Connect with SMTP
+            </button>
+          </div>
         ) : null}
       </Dialog>
     );
   }
+  const { entry, service } = picked;
   return (
-    <Dialog title={`Connect ${entry.name}`} onClose={onClose} wide>
+    <Dialog title={`Connect ${picked.name}`} onClose={onClose} wide>
       <p>
-        {entry.summary}{" "}
-        <a href={entry.docsUrl} target="_blank" rel="noreferrer">
-          Docs
+        {service
+          ? "Connects over SMTP. Accepted emails are tracked, later bounces go to your From mailbox."
+          : entry.summary}{" "}
+        <a
+          href={service?.docsUrl ?? entry.docsUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Setup guide
         </a>
       </p>
-      {entry.tosNote ? <p className="notice">{entry.tosNote}</p> : null}
+      {service?.note || (!service && entry.tosNote) ? (
+        <p className="notice">{service?.note ?? entry.tosNote}</p>
+      ) : null}
       <form
         className="fields"
         onSubmit={async (event) => {
@@ -331,10 +387,10 @@ export function NewProvider({
           go(`p/${encodeURIComponent(id)}`);
         }}
       >
-        <Fields entry={entry} />
+        <Fields entry={entry} service={service} />
         {entry.preset ? <Preset preset={entry.preset} /> : null}
         <div className="actions full">
-          <button type="button" onClick={() => setEntry(null)}>
+          <button type="button" onClick={() => setPicked(null)}>
             Back
           </button>
           <button type="submit" className="primary">
@@ -346,6 +402,14 @@ export function NewProvider({
   );
 }
 
+type Service = {
+  id: string;
+  name: string;
+  summary: string;
+  entry: CatalogEntry;
+  service?: SmtpService;
+};
+
 function Preset({ preset }: { preset: NonNullable<CatalogEntry["preset"]> }) {
   const fill = (event: FormEvent<HTMLButtonElement>) => {
     const form = event.currentTarget.form;
@@ -355,6 +419,7 @@ function Preset({ preset }: { preset: NonNullable<CatalogEntry["preset"]> }) {
     };
     set("daily", preset.daily);
     set("monthly", preset.monthly);
+    set("included", preset.monthly);
   };
   return (
     <div className="preset full">
