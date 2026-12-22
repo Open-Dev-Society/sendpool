@@ -1,3 +1,5 @@
+import { type SmtpService, smtpServices } from "./smtp-services.ts";
+
 export type CatalogField = {
   key: string;
   label: string;
@@ -24,6 +26,8 @@ export type CatalogEntry = {
     source: string;
     note: string;
   };
+  /** Named services this entry can connect to. Only on `smtp`: `config.service` holds the id. */
+  services?: SmtpService[];
 };
 
 const webhook: CatalogField = {
@@ -295,6 +299,60 @@ export const catalog: CatalogEntry[] = [
       source: "https://docs.useplunk.com/billing",
       note: "Hosted free plan. Sends and inbound share the allowance. No daily cap was found on the official pages.",
     },
+  },
+  {
+    id: "smtp",
+    name: "SMTP",
+    summary:
+      "Any service with an SMTP login. Pick it by name, or enter your own host. No delivery events: bounces go to the From mailbox.",
+    docsUrl: "https://github.com/Open-Dev-Society",
+    secretFields: [
+      {
+        key: "apiKey",
+        label: "Username",
+        required: true,
+        hint: "Often the full email address. Some services use a fixed word or an API key.",
+      },
+      {
+        key: "apiSecret",
+        label: "Password",
+        required: true,
+        hint: "Mailbox providers usually want an app password, not your own.",
+      },
+    ],
+    configFields: [
+      {
+        key: "service",
+        label: "Service",
+        options: [
+          { value: "", label: "Other (enter a host)" },
+          ...smtpServices.map(({ id, name }) => ({ value: id, label: name })),
+        ],
+      },
+      {
+        key: "host",
+        label: "Host",
+        placeholder: "smtp.example.com",
+        hint: "Leave blank to use the named service's host.",
+      },
+      {
+        key: "port",
+        label: "Port",
+        placeholder: "587",
+        hint: "Leave blank for the service's port, or 587. Cloudflare Workers cannot connect to port 25.",
+      },
+      {
+        key: "security",
+        label: "Security",
+        options: [
+          { value: "", label: "Automatic" },
+          { value: "starttls", label: "STARTTLS (usually 587)" },
+          { value: "tls", label: "TLS from the start (usually 465)" },
+        ],
+        hint: "Always encrypted. Sendpool never logs in over plaintext.",
+      },
+    ],
+    services: smtpServices,
   },
   {
     id: "mock",

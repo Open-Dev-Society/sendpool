@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@opendevsociety/sendpool-core": "workspace:*"
+    "@opendevsociety/sendpool-core": "workspace:*",
+    "nodemailer": "^11.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
