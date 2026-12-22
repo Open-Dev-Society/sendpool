@@ -29,7 +29,16 @@ import {
 } from "./pages.tsx";
 import { ServicePage, ServicesPage } from "./providers.tsx";
 import { stateOf } from "./table.tsx";
-import { Field, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
+import {
+  Field,
+  Ground,
+  Icon,
+  Logo,
+  Menu,
+  Toast,
+  clock,
+  keepFocus,
+} from "./ui.tsx";
 
 export type Data = {
   overview: Overview;
@@ -344,6 +353,7 @@ function Side({
               Not updating since {clock(stale)}. Still trying.
             </output>
           ) : null}
+          <Ground />
         </div>
       </div>
       <footer className="glass">
