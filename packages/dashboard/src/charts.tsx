@@ -179,10 +179,14 @@ export function Health({ stats }: { stats: DailyStat[] }) {
       role="img"
       aria-label={
         rate === null
-          ? "No traffic in 30 days"
+          ? "No emails in 30 days"
           : `${label} of tries accepted in 30 days`
       }
-      title="Share of tries this service accepted, one tick per day"
+      title={
+        rate === null
+          ? "No emails in 30 days"
+          : `${label} of tries accepted in 30 days`
+      }
     >
       <span>
         {Array.from({ length: 30 }, (_, index) => {

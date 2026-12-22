@@ -58,7 +58,7 @@ export function ServicesPage({
       </Bar>
       {found.length ? (
         <>
-          <ServiceTable overview={overview} stats={stats} providers={shown} />
+          <ServiceTable stats={stats} providers={shown} />
           {more}
         </>
       ) : (

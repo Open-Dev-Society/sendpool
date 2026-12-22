@@ -885,6 +885,162 @@ main:focus {
   padding: calc(18px - 6 * var(--tight)) var(--gutter)
     calc(8px - 4 * var(--tight));
 }
+/* The way an email goes. Light runs from your app to the service that gets the
+   next one; the ones behind it wait in the dark. */
+.relay {
+  display: flex;
+  margin: 0;
+  padding: calc(10px - 6 * var(--tight)) var(--gutter)
+    calc(24px - 10 * var(--tight));
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+.relay li {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  min-width: 206px;
+}
+.relay .cap {
+  flex: none;
+  min-width: 0;
+}
+.relay li + li {
+  padding-left: 28px;
+}
+.relay li + li::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 5px);
+  left: 0;
+  z-index: -1;
+  width: 40px;
+  height: 10px;
+  background: linear-gradient(
+      var(--beam, transparent),
+      var(--beam, transparent)
+    )
+    center / 100% 3px no-repeat #05070b;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 9%);
+}
+.relay .add::before {
+  width: 28px;
+}
+.relay .next {
+  --beam: var(--accent);
+}
+.hop {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10px - 6 * var(--tight));
+  width: 100%;
+  height: 100%;
+  min-height: calc(164px - 26 * var(--tight));
+  padding: calc(14px - 3 * var(--tight));
+  border: 0;
+  border-radius: 18px;
+  color: var(--cell);
+  background: linear-gradient(180deg, #171c24, #0c1119 60%, #0e1826);
+  box-shadow: var(--rim), 0 14px 28px -16px rgb(0 0 0 / 90%);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  text-decoration: none;
+  transition: filter 150ms ease-out;
+}
+.relay .next .hop {
+  color: rgb(255 255 255 / 88%);
+  background: var(--water);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 16px 34px -18px
+    rgb(43 127 228 / 90%);
+}
+.relay .out .hop > :not(small) {
+  opacity: 0.6;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: calc(11px - 3 * var(--tight));
+}
+.who .tile {
+  --size: calc(38px - 6 * var(--tight));
+}
+.who strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who > .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  rotate: -90deg;
+}
+.hop b {
+  margin-right: 3px;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+.hop u {
+  font-size: 15px;
+  line-height: 26px;
+  text-underline-offset: 4px;
+}
+.hop .health {
+  margin-top: auto;
+}
+.hop .health > span {
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+  height: 16px;
+}
+.hop .health i {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: 5px;
+}
+/* The strip says it at a glance, and its tooltip has the number. */
+.hop .health small {
+  display: none;
+}
+.hop > small {
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.cap .hop {
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  color: var(--soft);
+  text-align: center;
+  white-space: nowrap;
+}
+.cap .hop .icon {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.5;
+}
+.add .hop {
+  background: rgb(150 190 240 / 4%);
+  box-shadow: none;
+  outline: 1.5px dashed rgb(160 185 220 / 30%);
+  outline-offset: -1.5px;
+}
+.add .hop:focus-visible {
+  outline: 2px solid var(--accent);
+}
 .segments {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -920,10 +1076,6 @@ main:focus {
   --cols: minmax(0, 1fr) 222px 122px 122px 72px 60px 14px;
   min-width: 960px;
 }
-.services.ranked {
-  --cols: 36px minmax(0, 1fr) 222px 122px 122px 72px 60px 14px;
-  min-width: 1010px;
-}
 .row {
   display: grid;
   grid-template-columns: var(--cols);
@@ -950,14 +1102,6 @@ main:focus {
   color: #f1f1f3;
   font-weight: 500;
 }
-.row.first {
-  background: linear-gradient(
-    90deg,
-    rgb(28 102 204 / 62%),
-    rgb(16 70 150 / 30%) 42%,
-    transparent 88%
-  );
-}
 .end {
   text-align: right;
 }
@@ -970,67 +1114,6 @@ main:focus {
   color: #fff;
   font-weight: 600;
   white-space: nowrap;
-}
-/* The line every email follows until a service accepts it. */
-.stop {
-  position: relative;
-  display: grid;
-  place-items: center;
-  align-self: stretch;
-}
-.stop::before,
-.stop::after {
-  content: "";
-  position: absolute;
-  left: 17px;
-  width: 2px;
-  height: 50%;
-  background: var(--wire);
-}
-.stop::before {
-  top: 0;
-}
-.stop::after {
-  bottom: 0;
-}
-.head .stop::before {
-  display: none;
-}
-.head .stop::after,
-.first .stop::before {
-  background: var(--accent);
-}
-.out .stop::before,
-.out .stop::after {
-  background: repeating-linear-gradient(var(--wire) 0 4px, transparent 4px 7px);
-}
-.stop i {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 2px solid color-mix(in srgb, var(--dim) 45%, var(--panel));
-  border-radius: 50%;
-  color: #d0d0d5;
-  background: #10161f;
-  font-size: 12px;
-  font-weight: 700;
-}
-.stop .source {
-  width: 10px;
-  height: 10px;
-  border: 0;
-  background: var(--accent);
-}
-.first .stop i {
-  border-color: #fff;
-  color: #0b2142;
-  background: #fff;
-}
-.out > :not(.stop, .service) {
-  opacity: 0.75;
 }
 .service {
   display: flex;
@@ -1084,7 +1167,7 @@ main:focus {
 .health i {
   width: 4px;
   border-radius: 1px;
-  background: color-mix(in srgb, #fff 12%, var(--panel));
+  background: rgb(170 200 240 / 20%);
 }
 .health .good {
   background: rgb(226 239 255 / 88%);
@@ -1128,40 +1211,6 @@ main:focus {
   color: var(--soft);
   text-decoration-color: rgb(255 255 255 / 30%);
   text-underline-offset: 4px;
-}
-.row.more {
-  grid-template-columns: 36px minmax(0, 1fr);
-  justify-content: stretch;
-  width: 100%;
-  height: calc(50px - 10 * var(--tight));
-  border-radius: 0;
-  background: none;
-  font-size: 13px;
-  font-weight: 400;
-  text-align: left;
-}
-.row.more:active {
-  background: rgb(255 255 255 / 6%);
-  transform: none;
-}
-.more .stop::before {
-  width: 0;
-  height: calc(12px - 5 * var(--tight));
-  border-left: 2px dashed var(--wire);
-  background: none;
-}
-.more .stop::after {
-  display: none;
-}
-.more .stop i {
-  border: 1.5px dashed color-mix(in srgb, var(--dim) 65%, var(--panel));
-  color: inherit;
-  background: none;
-  transition: border-color 150ms ease-out, color 150ms ease-out;
-}
-.more .stop .icon {
-  width: 11px;
-  height: 11px;
 }
 
 /* Volume */
@@ -1230,7 +1279,7 @@ main:focus {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: calc(200px - 40 * var(--tight));
+  min-height: calc(200px - 100 * var(--tight));
   margin-top: 16px;
   color: var(--faint);
   font-size: 12px;
@@ -2373,24 +2422,9 @@ dialog .well:has(> .picker) > input {
   .segments [aria-pressed="true"]:hover {
     background: var(--accent-fill);
   }
-  .row:not(.head, .first):hover,
+  .row:not(.head):hover,
   tbody tr:hover {
     background: rgb(255 255 255 / 3%);
-  }
-  .row.first:hover {
-    background: linear-gradient(
-      90deg,
-      rgb(28 102 204 / 75%),
-      rgb(16 70 150 / 42%) 42%,
-      transparent 92%
-    );
-  }
-  .row.more:hover {
-    color: #fff;
-  }
-  .more:hover .stop i {
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .log a:hover {
     background: #141416;
@@ -2469,16 +2503,11 @@ dialog .well:has(> .picker) > input {
 
 @media (min-width: 1280px) {
   .overview {
-    --tall: 768px;
-    --tight: clamp(
-      0px,
-      (var(--tall) + 62px * var(--rows) - 100dvh) /
-      (152 + 16 * var(--rows)),
-      1px
-    );
+    --tall: 876px;
+    --tight: clamp(0px, (var(--tall) - 100dvh) / 218, 1px);
   }
   .lower {
-    flex: 1 0 calc(278px - 50 * var(--tight));
+    flex: 1 0 calc(278px - 104 * var(--tight));
     grid-template: minmax(0, 1fr) / minmax(0, 1.22fr) minmax(0, 1fr);
     min-height: 0;
   }
@@ -2753,19 +2782,15 @@ dialog .well:has(> .picker) > input {
   .scroller {
     overflow: visible;
   }
-  .services,
-  .services.ranked {
+  .services {
     --cols: repeat(2, minmax(0, 1fr));
     min-width: 0;
   }
-  .services.ranked {
-    --cols: 36px repeat(2, minmax(0, 1fr));
-  }
-  .services:not(.ranked) .head,
+  .services .head,
   .row.head > :nth-child(n + 3) {
     display: none;
   }
-  .row:not(.head, .more) {
+  .row:not(.head) {
     gap: 12px 16px;
     align-items: start;
     height: auto;
@@ -2806,19 +2831,6 @@ dialog .well:has(> .picker) > input {
     line-height: 18px;
   }
   /* The line runs past the padding, through the number beside the name. */
-  .row:not(.head, .more) .stop {
-    grid-row: 1 / span 4;
-    align-items: start;
-    margin-block: -14px;
-    padding-top: 18px;
-  }
-  .row:not(.head, .more) .stop::before {
-    height: 31px;
-  }
-  .row:not(.head, .more) .stop::after {
-    top: 31px;
-    height: auto;
-  }
   /* Every send: subject and time, address, then the services it went through. */
   .log a {
     display: grid;
@@ -2922,5 +2934,38 @@ dialog .well:has(> .picker) > input {
   button:active,
   .side nav a:active {
     transform: none;
+  }
+}
+
+/* On a phone the way runs down the page. */
+@media (max-width: 639px) {
+  .relay {
+    flex-direction: column;
+  }
+  .relay li,
+  .cap .hop {
+    flex: none;
+    width: 100%;
+  }
+  .hop {
+    min-height: 0;
+  }
+  .cap .hop {
+    flex-direction: row;
+    min-height: 52px;
+  }
+  .relay li + li {
+    padding: 20px 0 0;
+  }
+  .relay li + li::before {
+    top: 0;
+    left: calc(50% - 5px);
+    width: 10px;
+    height: 30px;
+    background-size: 3px 100%;
+  }
+  .relay .add::before {
+    width: 10px;
+    height: 20px;
   }
 }

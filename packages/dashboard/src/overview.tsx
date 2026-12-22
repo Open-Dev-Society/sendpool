@@ -1,33 +1,16 @@
-import type { CSSProperties } from "react";
 import type { Shell } from "./App.tsx";
 import type { ProviderRecord } from "./api.ts";
 import { Reading } from "./cards.tsx";
 import { Volume, totals } from "./charts.tsx";
 import { StrategyPicker } from "./forms.tsx";
 import { Log } from "./pages.tsx";
-import { nextInLine } from "./routing.ts";
-import { ServiceTable } from "./table.tsx";
+import { RoutePath } from "./path.tsx";
 import { Bar, Icon, full, short, usd } from "./ui.tsx";
-
-const ROWS = 6;
 
 export function OverviewPage(props: Shell & { onConnect: () => void }) {
   const { overview, stats, onConnect } = props;
-  const { order } = nextInLine(overview);
-  const place = (provider: ProviderRecord) => {
-    const index = order.indexOf(provider.id);
-    return index < 0 ? Number.POSITIVE_INFINITY : index;
-  };
-  const sorted = [...overview.providers].sort((a, b) =>
-    place(a) === place(b) ? a.priority - b.priority : place(a) - place(b),
-  );
-  const hidden = sorted.length - ROWS;
   return (
-    <div
-      className="overview"
-      // The page tightens itself to fit this many rows without scrolling.
-      style={{ "--rows": Math.min(sorted.length, ROWS) } as CSSProperties}
-    >
+    <div className="overview">
       <Bar title="Overview">
         <button type="button" className="primary" onClick={onConnect}>
           <Icon name="plus" /> Connect service
@@ -39,38 +22,7 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
           <h2>Routing order</h2>
           <StrategyPicker {...props} />
         </header>
-        <ServiceTable
-          overview={overview}
-          stats={stats}
-          providers={sorted.slice(0, ROWS)}
-          ranked
-        >
-          {hidden > 0 ? (
-            <a className="row more" href="#/providers">
-              <span className="stop">
-                <i>
-                  <Icon name="plus" />
-                </i>
-              </span>
-              <span>
-                See {hidden} more {hidden === 1 ? "service" : "services"}
-              </span>
-            </a>
-          ) : (
-            <button type="button" className="row more" onClick={onConnect}>
-              <span className="stop">
-                <i>
-                  <Icon name="plus" />
-                </i>
-              </span>
-              <span>
-                {sorted.length === 0
-                  ? "Connect your first service"
-                  : "Connect another service"}
-              </span>
-            </button>
-          )}
-        </ServiceTable>
+        <RoutePath overview={overview} stats={stats} onConnect={onConnect} />
       </section>
       <div className="lower">
         <Volume stats={stats} className="panel" />

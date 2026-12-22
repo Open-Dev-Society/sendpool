@@ -181,7 +181,7 @@ li.bones {
 
 /* A service card on a phone opens from its corner. */
 @media (max-width: 639px) {
-  .row:not(.head, .more) {
+  .row:not(.head) {
     position: relative;
   }
   .row > .icon {

@@ -1,14 +1,8 @@
-import type { ReactNode } from "react";
 import { marginalPrice } from "../../core/src/price.ts";
-import {
-  type DailyStat,
-  type Overview,
-  type ProviderRecord,
-  seedOf,
-} from "./api.ts";
+import { type DailyStat, type ProviderRecord, seedOf } from "./api.ts";
 import { Health, Meter, totals } from "./charts.tsx";
 import { Avatar } from "./logos.tsx";
-import { isCooling, nextInLine } from "./routing.ts";
+import { isCooling } from "./routing.ts";
 import { Icon, clock, full, short } from "./ui.tsx";
 
 export function stateOf(provider: ProviderRecord): [string, string] {
@@ -18,31 +12,19 @@ export function stateOf(provider: ProviderRecord): [string, string] {
   return provider.lastError ? ["Last try failed", "warn"] : ["Healthy", "good"];
 }
 
-/** Services as rows. With `ranked`, a line runs through them in fallback order. */
+/** Services as rows. */
 export function ServiceTable({
-  overview,
   stats,
   providers,
-  ranked,
-  children,
 }: {
-  overview: Overview;
   stats: DailyStat[];
   providers: ProviderRecord[];
-  ranked?: boolean;
-  children?: ReactNode;
 }) {
-  const { strategy, order } = nextInLine(overview);
   return (
     <div className="scroller">
-      <div className={ranked ? "services ranked" : "services"}>
+      <div className="services">
         <div className="row head">
-          {ranked ? (
-            <span className="stop">
-              <i className="source" />
-            </span>
-          ) : null}
-          <span>{ranked ? "Your app" : "Service"}</span>
+          <span>Service</span>
           <span>30-day health</span>
           <span>Free this month</span>
           <span title="Resets at 00:00 UTC">Today</span>
@@ -53,27 +35,14 @@ export function ServiceTable({
         {providers.map((provider) => {
           const mine = stats.filter((stat) => stat.provider === provider.id);
           const { sent } = totals(mine, 29);
-          const position = order.indexOf(provider.id);
-          const first =
-            strategy === "round-robin" ? position >= 0 : position === 0;
           const [state, tone] = stateOf(provider);
-          const note =
-            tone !== "good"
-              ? state
-              : ranked && position < 0
-                ? "Not in this route"
-                : null;
+          const note = tone === "good" ? null : state;
           return (
             <a
               key={provider.id}
-              className={`row${first && ranked ? " first" : ""}${position < 0 ? " out" : ""}`}
+              className="row"
               href={`#/p/${encodeURIComponent(provider.id)}`}
             >
-              {ranked ? (
-                <span className="stop">
-                  <i>{position < 0 ? "–" : position + 1}</i>
-                </span>
-              ) : null}
               <span className="service">
                 <Avatar name={provider.name} seed={seedOf(provider)} />
                 <span>
@@ -85,7 +54,6 @@ export function ServiceTable({
                     </small>
                   ) : null}
                 </span>
-                {first && ranked ? <span className="sr">Next</span> : null}
               </span>
               {/* On a phone the head row is gone, so each figure carries its label. */}
               <Health stats={mine} />
@@ -99,7 +67,6 @@ export function ServiceTable({
             </a>
           );
         })}
-        {children}
       </div>
     </div>
   );
