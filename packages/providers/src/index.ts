@@ -11,6 +11,7 @@ import { postmark } from "./adapters/postmark.ts";
 import { resend } from "./adapters/resend.ts";
 import { sendgrid } from "./adapters/sendgrid.ts";
 import { ses } from "./adapters/ses.ts";
+import { smtp } from "./adapters/smtp.ts";
 import { smtp2go } from "./adapters/smtp2go.ts";
 
 export {
@@ -19,6 +20,7 @@ export {
   type CatalogEntry,
   type CatalogField,
 } from "./catalog.ts";
+export type { SmtpService } from "./smtp-services.ts";
 export { deriveSigningKey, sha256Hex } from "./adapters/ses.ts";
 
 const adapters: Record<string, ProviderAdapter> = {
@@ -29,6 +31,7 @@ const adapters: Record<string, ProviderAdapter> = {
   sendgrid,
   brevo,
   mailersend,
+  smtp,
   smtp2go,
   mailjet,
   mailtrap,

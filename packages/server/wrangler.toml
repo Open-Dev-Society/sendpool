@@ -1,6 +1,8 @@
 name = "sendpool"
 main = "src/worker.ts"
 compatibility_date = "2026-11-16"
+# The smtp provider needs node:net and node:tls.
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 # Static dashboard. Build it first: pnpm --filter @opendevsociety/sendpool-dashboard build
