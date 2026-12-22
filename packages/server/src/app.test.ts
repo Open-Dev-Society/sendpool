@@ -1,10 +1,12 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type AppDeps, createApp } from "./app.ts";
 import { openD1 } from "./d1.ts";
-import { SCHEMA } from "./schema.ts";
+import { type Db, statements } from "./db.ts";
+import { PRICING, SCHEMA } from "./schema.ts";
 import { seedMockProviders } from "./seed.ts";
 import { openSqlite } from "./sqlite.ts";
 import { Store } from "./store.ts";
@@ -23,12 +25,80 @@ describe("sendpool http", () => {
     calls = [];
   });
 
-  it("keeps the D1 migration in sync with the runtime schema", () => {
-    const file = readFileSync(
-      resolve("packages/server/migrations/0001_init.sql"),
-      "utf8",
-    ).trim();
-    expect(file).toBe(SCHEMA.trim());
+  it("keeps the D1 migrations in sync with the runtime schema", () => {
+    const file = (name: string) =>
+      readFileSync(resolve("packages/server/migrations", name), "utf8").trim();
+    expect(file("0001_init.sql")).toBe(SCHEMA.trim());
+    expect(file("0002_pricing.sql")).toBe(PRICING.trim());
+  });
+
+  it("upgrades a version-1 database that has data, even if interrupted", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sendpool-"));
+    const steps = statements(PRICING).length;
+    try {
+      // Stop before each statement in turn, then start again.
+      for (let stopAt = 0; stopAt <= steps; stopAt++) {
+        const path = join(dir, `${stopAt}.sqlite`);
+        const old = new DatabaseSync(path);
+        old.exec(SCHEMA);
+        old.exec(`
+          INSERT INTO schema_migrations VALUES (1, '2026-11-01');
+          INSERT INTO providers (id, kind, name, secrets_enc, priority, cost_per_thousand, created_at, updated_at)
+            VALUES ('old', 'mock', 'Old', 'x', 1, 0.35, '2026-11-01', '2026-11-01'),
+                   ('zero', 'mock', 'Zero', 'x', 2, 0, '2026-11-01', '2026-11-01');
+          INSERT INTO quota_counters VALUES ('old', 'month:2026-12', 7);
+          INSERT INTO sends (id, status, provider_id, from_addr, to_json, cc_json, subject, created_at, updated_at)
+            VALUES ('em_old', 'sent', 'old', 'a@b.c', '["\\"X, Y\\" <x@b.c>","y@b.c"]', '["z@b.c"]', 'Hi', '2026-12-02T00:00:00.000Z', '2026-12-02T00:00:00.000Z');`);
+        old.close();
+
+        const db = openSqlite(path);
+        let ran = 0;
+        const flaky: Db = {
+          ...db,
+          async exec(sql) {
+            if (sql !== PRICING) return db.exec(sql);
+            for (const statement of statements(sql)) {
+              if (ran++ === stopAt) throw new Error("connection lost");
+              await db.exec(statement);
+            }
+          },
+        };
+        if (stopAt < steps)
+          await expect(new Store(flaky, SECRET).migrate()).rejects.toThrow();
+        const upgraded = new Store(db, SECRET);
+        await upgraded.migrate();
+        const added = await upgraded.createProvider({
+          kind: "mock",
+          name: "New",
+        });
+        expect(added.costPerThousand).toBeNull();
+        // A second start, and wrangler applying the file afterwards.
+        await upgraded.migrate();
+        await db.exec(PRICING);
+
+        const now = new Date("2026-12-22T12:00:00.000Z");
+        expect(await upgraded.listProviders(now)).toMatchObject([
+          {
+            id: "old",
+            costPerThousand: 0.35,
+            includedMonthly: null,
+            monthlyUsed: 7,
+          },
+          { id: "zero", costPerThousand: 0 },
+          { id: "new", costPerThousand: null },
+        ]);
+        expect(
+          await upgraded.savings(new Date("2026-12-01T00:00:00.000Z"), now),
+        ).toMatchObject({
+          emails: 3,
+          unpricedEmails: 3,
+          spent: 0,
+          baseline: 0,
+        });
+      }
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 
   it("migrates D1 one statement at a time", async () => {
@@ -265,6 +335,134 @@ describe("sendpool http", () => {
       provider: "mock-backup",
       sent: 1,
       bounced: 1,
+    });
+  });
+
+  it("freezes the price of each send and reports savings", async () => {
+    let now = new Date("2026-11-30T10:00:00.000Z");
+    store = new Store(openSqlite(":memory:"), SECRET);
+    await store.migrate();
+    const app = createApp({ store, apiKey: API_KEY, now: () => now });
+    const savings = async (days: number) =>
+      (await authed(app, `/v1/savings?days=${days}`)).json();
+    const add = async (body: Record<string, unknown>) => {
+      const created = await authed(app, "/v1/providers", {
+        method: "POST",
+        body: JSON.stringify({ kind: "mock", name: "Mock", ...body }),
+      });
+      expect(created.status).toBe(201);
+      return created.json();
+    };
+    const patch = async (id: string, body: Record<string, unknown>) =>
+      (
+        await authed(app, `/v1/providers/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        })
+      ).json();
+    const via = async (provider: string, count: number) => {
+      const to = Array.from({ length: count }, (_, i) => `p${i}@example.com`);
+      const sent = await send(app, { to }, { "x-sendpool-provider": provider });
+      expect(sent.status).toBe(200);
+    };
+    const none = { emails: 0, freeEmails: 0, unpricedEmails: 0, spent: 0 };
+    expect(await savings(30)).toEqual({
+      currency: "USD",
+      ...none,
+      baseline: null,
+      baselineProvider: null,
+      saved: null,
+    });
+
+    expect(
+      await add({
+        id: "main",
+        priority: 1,
+        costPerThousand: 1,
+        includedMonthly: 4,
+      }),
+    ).toMatchObject({ costPerThousand: 1, includedMonthly: 4 });
+    await add({ id: "cheap", priority: 2, costPerThousand: 0.1 });
+    expect(await add({ id: "unknown", priority: 3 })).toMatchObject({
+      costPerThousand: null,
+      includedMonthly: null,
+    });
+    const bad = await authed(app, "/v1/providers/main", {
+      method: "PATCH",
+      body: JSON.stringify({ includedMonthly: 1.5 }),
+    });
+    expect(bad.status).toBe(422);
+
+    // November: 3 free, then 2 that straddle the 4 included. December starts again.
+    await via("main", 3);
+    await via("main", 2);
+    now = new Date("2026-12-01T10:00:00.000Z");
+    await via("cheap", 10);
+    await via("unknown", 2);
+    const report = {
+      currency: "USD",
+      emails: 17,
+      freeEmails: 4,
+      unpricedEmails: 2,
+      spent: 0.002,
+      // November 5 - 4 included, December 10 - 4 included, at $1 per 1,000.
+      baseline: 0.007,
+      baselineProvider: "main",
+      saved: 0.005,
+    };
+    expect(await savings(30)).toEqual(report);
+
+    // A price edit moves the baseline, never what was already spent.
+    expect(await patch("cheap", { costPerThousand: 50 })).toMatchObject({
+      costPerThousand: 50,
+      includedMonthly: null,
+    });
+    expect(await savings(30)).toEqual(report);
+    await patch("main", { costPerThousand: 0.1 });
+    expect(await savings(30)).toMatchObject({
+      spent: 0.002,
+      baseline: 0.0007,
+      saved: -0.0013,
+    });
+    expect(await patch("main", { costPerThousand: null })).toMatchObject({
+      costPerThousand: null,
+      includedMonthly: 4,
+    });
+    expect(await savings(30)).toMatchObject({
+      spent: 0.002,
+      baseline: null,
+      baselineProvider: "main",
+      saved: null,
+    });
+
+    // A window that opens mid-month knows the included volume was already used.
+    await patch("main", { costPerThousand: 1 });
+    now = new Date("2026-12-02T10:00:00.000Z");
+    await via("cheap", 1);
+    expect(await savings(1)).toMatchObject({
+      emails: 1,
+      spent: 0.05,
+      baseline: 0.001,
+      saved: -0.049,
+    });
+  });
+
+  it("prices simultaneous sends past the included volume only once each", async () => {
+    await store.createProvider({
+      id: "edge",
+      kind: "mock",
+      name: "Edge",
+      costPerThousand: 1,
+      includedMonthly: 3,
+    });
+    const app = testApp();
+    const only = { "x-sendpool-provider": "edge" };
+    await Promise.all(Array.from({ length: 8 }, () => send(app, {}, only)));
+    const report = await authed(app, "/v1/savings");
+    expect(await report.json()).toMatchObject({
+      emails: 8,
+      freeEmails: 3,
+      spent: 0.005,
     });
   });
 

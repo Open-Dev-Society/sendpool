@@ -18,6 +18,7 @@ export {
 } from "./normalize.ts";
 export { dayPeriod, monthPeriod, nextUtcMidnight } from "./periods.ts";
 export { planRoute } from "./plan.ts";
+export { marginalPrice, toMicros } from "./price.ts";
 export {
   ProviderSendError,
   STRATEGIES,

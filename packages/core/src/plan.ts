@@ -1,3 +1,4 @@
+import { marginalPrice } from "./price.ts";
 import type {
   ProviderSnapshot,
   RoutePlan,
@@ -48,17 +49,29 @@ function byPriority(a: ProviderSnapshot, b: ProviderSnapshot): number {
   return a.priority - b.priority || a.id.localeCompare(b.id);
 }
 
+/** Share of today's allowance already used. Without one, nothing resets tonight, so it ranks last. */
+function dailyShare(provider: ProviderSnapshot): number {
+  return provider.dailyLimit ? provider.dailyUsed / provider.dailyLimit : 1;
+}
+
 function sortPool(
   strategy: Strategy,
   pool: ProviderSnapshot[],
+  recipientCount: number,
 ): ProviderSnapshot[] {
   const next = [...pool];
   if (strategy === "quota") {
     next.sort((a, b) => headroom(b) - headroom(a) || byPriority(a, b));
   } else if (strategy === "cost") {
-    next.sort(
-      (a, b) => a.costPerThousand - b.costPerThousand || byPriority(a, b),
-    );
+    const price = (provider: ProviderSnapshot) =>
+      marginalPrice(provider, recipientCount).micros ??
+      Number.POSITIVE_INFINITY;
+    next.sort((a, b) => {
+      const [left, right] = [price(a), price(b)];
+      if (left !== right) return left < right ? -1 : 1;
+      const daily = left === 0 ? dailyShare(a) - dailyShare(b) : 0;
+      return daily || byPriority(a, b);
+    });
   } else {
     next.sort(byPriority);
   }
@@ -96,7 +109,7 @@ export function planRoute(input: RoutePlanInput): RoutePlan {
   }
 
   if (input.strategy === "round-robin") {
-    const ordered = sortPool("failover", eligible);
+    const ordered = sortPool("failover", eligible, input.recipientCount);
     if (ordered.length === 0)
       return { order: [], skipped, nextCursor: input.roundRobinCursor ?? 0 };
     const start = (input.roundRobinCursor ?? 0) % ordered.length;
@@ -109,7 +122,9 @@ export function planRoute(input: RoutePlanInput): RoutePlan {
   }
 
   return {
-    order: sortPool(input.strategy, eligible).map((provider) => provider.id),
+    order: sortPool(input.strategy, eligible, input.recipientCount).map(
+      (provider) => provider.id,
+    ),
     skipped,
   };
 }

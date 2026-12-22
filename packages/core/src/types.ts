@@ -50,8 +50,10 @@ export type ProviderSnapshot = {
   enabled: boolean;
   /** Lower numbers are tried first by the failover strategy. */
   priority: number;
-  /** US dollars per 1,000 accepted emails. The user sets this. Sendpool does not fetch prices. */
-  costPerThousand: number;
+  /** US dollars per 1,000 emails past includedMonthly. The user sets this. Null means unknown, not free. */
+  costPerThousand: number | null;
+  /** Emails per UTC month the plan or free tier already covers. */
+  includedMonthly: number | null;
   dailyLimit: number | null;
   dailyUsed: number;
   monthlyLimit: number | null;

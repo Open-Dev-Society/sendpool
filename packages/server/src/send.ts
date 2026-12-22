@@ -9,6 +9,7 @@ import {
   cooldownUntil,
   domainOf,
   executeRoute,
+  marginalPrice,
   planRoute,
   recipientCount,
 } from "@opendevsociety/sendpool-core";
@@ -108,6 +109,8 @@ export async function deliver(
 
   // Providers another send filled up after the plan was made. Skipped, not failed.
   const filled = new Set<string>();
+  // Fixed when quota is held, so a later price edit cannot change it. The last one wins.
+  let price: ReturnType<typeof marginalPrice> = { micros: null, free: 0 };
   const result = await executeRoute(plan.order, input.email, {
     async send(providerId) {
       const provider = await runtime.store.getProvider(providerId, now);
@@ -119,12 +122,16 @@ export async function deliver(
           "retryable",
         );
       const adapter = getAdapter(provider.kind);
-      const full = await runtime.store.reserveQuota(provider, count, now);
-      if (full) {
+      const held = await runtime.store.reserveQuota(provider, count, now);
+      if (held.full !== null) {
         filled.add(providerId);
-        plan.skipped.push({ id: providerId, reason: full });
-        throw new ProviderSendError(full, providerId, true, "retryable");
+        plan.skipped.push({ id: providerId, reason: held.full });
+        throw new ProviderSendError(held.full, providerId, true, "retryable");
       }
+      price = marginalPrice(
+        { ...provider, monthlyUsed: held.monthlyUsed },
+        count,
+      );
       try {
         return await adapter.send(input.email, {
           providerId,
@@ -177,6 +184,7 @@ export async function deliver(
     providerMessageId: result.providerMessageId,
     messageIds: result.messageIds,
     attempts,
+    price,
     now,
   });
   await runtime.store.noteSuccess(result.providerId, now);

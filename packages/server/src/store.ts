@@ -7,10 +7,11 @@ import {
   dayPeriod,
   monthPeriod,
   newId,
+  toMicros,
 } from "@opendevsociety/sendpool-core";
 import { decryptString, encryptString } from "./crypto.ts";
 import type { Db } from "./db.ts";
-import { SCHEMA } from "./schema.ts";
+import { PRICING, SCHEMA } from "./schema.ts";
 
 const STALE_PENDING_MS = 60_000;
 
@@ -20,7 +21,9 @@ export type PublicProvider = {
   name: string;
   enabled: boolean;
   priority: number;
-  costPerThousand: number;
+  /** Null when the user never gave a price. */
+  costPerThousand: number | null;
+  includedMonthly: number | null;
   dailyLimit: number | null;
   dailyUsed: number;
   monthlyLimit: number | null;
@@ -40,7 +43,8 @@ export type ProviderDraft = {
   config?: Record<string, string>;
   enabled?: boolean;
   priority?: number;
-  costPerThousand?: number;
+  costPerThousand?: number | null;
+  includedMonthly?: number | null;
   dailyLimit?: number | null;
   monthlyLimit?: number | null;
 };
@@ -50,6 +54,26 @@ export type DailyStat = { date: string; provider: string } & Record<
   StatField,
   number
 >;
+/** Money is in US dollars. */
+export type Savings = {
+  currency: "USD";
+  emails: number;
+  freeEmails: number;
+  unpricedEmails: number;
+  spent: number;
+  baseline: number | null;
+  baselineProvider: string | null;
+  saved: number | null;
+};
+
+/** Recipients of a send. In JSON.stringify output `","` only ever separates two entries. */
+const EMAILS = ["to_json", "cc_json", "bcc_json"]
+  .map(
+    (column) =>
+      `CASE WHEN s.${column} = '[]' THEN 0 ELSE 1 + (LENGTH(s.${column}) - LENGTH(REPLACE(s.${column}, '","', ''))) / 3 END`,
+  )
+  .join(" + ");
+
 type StatRow = { day: string; provider_id: string | null; n: number };
 
 export type StoredSend = {
@@ -122,7 +146,8 @@ type ProviderRow = {
   config_json: string;
   enabled: number;
   priority: number;
-  cost_per_thousand: number;
+  cost_micros?: number | string | null;
+  included_monthly?: number | string | null;
   daily_limit: number | null;
   monthly_limit: number | null;
   cooldown_until: string | null;
@@ -166,16 +191,11 @@ export class Store {
 
   async migrate(): Promise<void> {
     await this.db.exec(SCHEMA);
-    const existing = await this.db.get<{ version: number }>(
-      "SELECT version FROM schema_migrations WHERE version = ?",
-      [1],
+    await this.db.run(
+      "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?) ON CONFLICT (version) DO NOTHING",
+      [1, new Date().toISOString()],
     );
-    if (!existing) {
-      await this.db.run(
-        "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
-        [1, new Date().toISOString()],
-      );
-    }
+    await this.db.exec(PRICING);
   }
 
   async ping(): Promise<void> {
@@ -184,8 +204,9 @@ export class Store {
 
   async listProviders(now = new Date()): Promise<PublicProvider[]> {
     const rows = await this.db.all<ProviderRow>(
-      `SELECT p.*, COALESCE(d.used, 0) AS daily_used, COALESCE(m.used, 0) AS monthly_used
+      `SELECT p.*, c.cost_micros, c.included_monthly, COALESCE(d.used, 0) AS daily_used, COALESCE(m.used, 0) AS monthly_used
        FROM providers p
+       LEFT JOIN provider_pricing c ON c.provider_id = p.id
        LEFT JOIN quota_counters d ON d.provider_id = p.id AND d.period = ?
        LEFT JOIN quota_counters m ON m.provider_id = p.id AND m.period = ?
        ORDER BY p.priority ASC, p.id ASC`,
@@ -199,8 +220,9 @@ export class Store {
     now = new Date(),
   ): Promise<(PublicProvider & { secrets: ProviderSecrets }) | undefined> {
     const row = await this.db.get<ProviderRow>(
-      `SELECT p.*, COALESCE(d.used, 0) AS daily_used, COALESCE(m.used, 0) AS monthly_used
+      `SELECT p.*, c.cost_micros, c.included_monthly, COALESCE(d.used, 0) AS daily_used, COALESCE(m.used, 0) AS monthly_used
        FROM providers p
+       LEFT JOIN provider_pricing c ON c.provider_id = p.id
        LEFT JOIN quota_counters d ON d.provider_id = p.id AND d.period = ?
        LEFT JOIN quota_counters m ON m.provider_id = p.id AND m.period = ?
        WHERE p.id = ?`,
@@ -220,6 +242,7 @@ export class Store {
       enabled: provider.enabled,
       priority: provider.priority,
       costPerThousand: provider.costPerThousand,
+      includedMonthly: provider.includedMonthly,
       dailyLimit: provider.dailyLimit,
       dailyUsed: provider.dailyUsed,
       monthlyLimit: provider.monthlyLimit,
@@ -236,9 +259,9 @@ export class Store {
     const timestamp = now.toISOString();
     await this.db.run(
       `INSERT INTO providers (
-        id, kind, name, secrets_enc, config_json, enabled, priority, cost_per_thousand,
+        id, kind, name, secrets_enc, config_json, enabled, priority,
         daily_limit, monthly_limit, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         draft.kind,
@@ -250,12 +273,16 @@ export class Store {
         JSON.stringify(draft.config ?? {}),
         draft.enabled === false ? 0 : 1,
         draft.priority ?? 100,
-        draft.costPerThousand ?? 0,
         draft.dailyLimit ?? null,
         draft.monthlyLimit ?? null,
         timestamp,
         timestamp,
       ],
+    );
+    await this.setPricing(
+      id,
+      draft.costPerThousand ?? null,
+      draft.includedMonthly ?? null,
     );
     const created = await this.getProvider(id, now);
     if (!created) throw new Error("Provider insert did not persist.");
@@ -279,7 +306,7 @@ export class Store {
       if (!value) delete config[key];
     await this.db.run(
       `UPDATE providers SET
-        name = ?, secrets_enc = ?, config_json = ?, enabled = ?, priority = ?, cost_per_thousand = ?,
+        name = ?, secrets_enc = ?, config_json = ?, enabled = ?, priority = ?,
         daily_limit = ?, monthly_limit = ?, updated_at = ?
        WHERE id = ?`,
       [
@@ -293,7 +320,6 @@ export class Store {
           ? boolInt(current.enabled)
           : boolInt(draft.enabled),
         draft.priority ?? current.priority,
-        draft.costPerThousand ?? current.costPerThousand,
         draft.dailyLimit === undefined ? current.dailyLimit : draft.dailyLimit,
         draft.monthlyLimit === undefined
           ? current.monthlyLimit
@@ -302,7 +328,32 @@ export class Store {
         id,
       ],
     );
+    await this.setPricing(
+      id,
+      draft.costPerThousand === undefined
+        ? current.costPerThousand
+        : draft.costPerThousand,
+      draft.includedMonthly === undefined
+        ? current.includedMonthly
+        : draft.includedMonthly,
+    );
     return this.getProvider(id, now);
+  }
+
+  private async setPricing(
+    id: string,
+    costPerThousand: number | null,
+    includedMonthly: number | null,
+  ): Promise<void> {
+    await this.db.run(
+      `INSERT INTO provider_pricing (provider_id, cost_micros, included_monthly) VALUES (?, ?, ?)
+       ON CONFLICT (provider_id) DO UPDATE SET cost_micros = excluded.cost_micros, included_monthly = excluded.included_monthly`,
+      [
+        id,
+        costPerThousand == null ? null : toMicros(costPerThousand),
+        includedMonthly,
+      ],
+    );
   }
 
   async deleteProvider(id: string): Promise<boolean> {
@@ -312,6 +363,9 @@ export class Store {
     );
     if (!existing) return false;
     await this.db.run("DELETE FROM quota_counters WHERE provider_id = ?", [id]);
+    await this.db.run("DELETE FROM provider_pricing WHERE provider_id = ?", [
+      id,
+    ]);
     await this.db.run("DELETE FROM providers WHERE id = ?", [id]);
     return true;
   }
@@ -337,28 +391,30 @@ export class Store {
 
   /**
    * Take quota before the provider is called, so simultaneous sends cannot pass
-   * a ceiling together. Returns why there is no room, or null once it is held.
+   * a ceiling together. Returns why there is no room, or the month's count from
+   * just before this hold, so two sends cannot both be priced on the last free email.
    */
   async reserveQuota(
     provider: Pick<PublicProvider, "id" | "dailyLimit" | "monthlyLimit">,
     amount: number,
     now: Date,
-  ): Promise<string | null> {
+  ): Promise<{ full: string } | { full: null; monthlyUsed: number }> {
     const day = dayPeriod(now);
-    if (!(await this.take(provider.id, day, amount, provider.dailyLimit)))
-      return "daily ceiling reached";
     if (
-      !(await this.take(
-        provider.id,
-        monthPeriod(now),
-        amount,
-        provider.monthlyLimit,
-      ))
-    ) {
+      (await this.take(provider.id, day, amount, provider.dailyLimit)) === null
+    )
+      return { full: "daily ceiling reached" };
+    const used = await this.take(
+      provider.id,
+      monthPeriod(now),
+      amount,
+      provider.monthlyLimit,
+    );
+    if (used === null) {
       await this.giveBack(provider.id, day, amount);
-      return "monthly ceiling reached";
+      return { full: "monthly ceiling reached" };
     }
-    return null;
+    return { full: null, monthlyUsed: used - amount };
   }
 
   async releaseQuota(id: string, amount: number, now: Date): Promise<void> {
@@ -366,21 +422,22 @@ export class Store {
     await this.giveBack(id, monthPeriod(now), amount);
   }
 
+  /** The counter after taking, or null when the limit leaves no room. */
   private async take(
     id: string,
     period: string,
     amount: number,
     limit: number | null,
-  ): Promise<boolean> {
-    if (limit != null && amount > limit) return false;
-    const row = await this.db.get(
+  ): Promise<number | null> {
+    if (limit != null && amount > limit) return null;
+    const row = await this.db.get<{ used: number }>(
       `INSERT INTO quota_counters (provider_id, period, used) VALUES (?, ?, ?)
        ON CONFLICT (provider_id, period) DO UPDATE SET used = quota_counters.used + excluded.used
        ${limit == null ? "" : "WHERE quota_counters.used + excluded.used <= ?"}
        RETURNING used`,
       limit == null ? [id, period, amount] : [id, period, amount, limit],
     );
-    return row !== undefined;
+    return row ? Number(row.used) : null;
   }
 
   private async giveBack(
@@ -439,9 +496,21 @@ export class Store {
       providerMessageId: string;
       messageIds: string[];
       attempts: Attempt[];
+      price: { micros: number | null; free: number };
       now: Date;
     },
   ): Promise<void> {
+    // Price first: a crash in between leaves a pending send, not an unpriced one.
+    // ponytail: a send rounds to a whole micro-dollar, exact for prices in steps of $0.001 per 1,000.
+    await this.db.run(
+      `INSERT INTO send_prices (send_id, price_micros, free_emails) VALUES (?, ?, ?)
+       ON CONFLICT (send_id) DO UPDATE SET price_micros = excluded.price_micros, free_emails = excluded.free_emails`,
+      [
+        id,
+        fields.price.micros == null ? null : Math.round(fields.price.micros),
+        fields.price.free,
+      ],
+    );
     await this.db.run(
       `UPDATE sends SET status = 'sent', provider_id = ?, provider_message_id = ?, message_ids = ?, attempts_json = ?, error = NULL, updated_at = ? WHERE id = ?`,
       [
@@ -629,6 +698,60 @@ export class Store {
     for (const row of events)
       add(row, row.type === "delivered" ? "delivered" : "bounced");
     return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /** What sends since then cost, against sending the priced ones through the lowest priority number. */
+  async savings(since: Date, now: Date): Promise<Savings> {
+    // Read from the start of the month: earlier sends have used up part of the
+    // baseline provider's included volume.
+    const rows = await this.db.all<
+      Record<"month" | "emails" | "unpriced" | "free" | "micros", string> & {
+        inside: number;
+      }
+    >(
+      `SELECT substr(s.created_at, 1, 7) AS month,
+         CASE WHEN s.created_at >= ? THEN 1 ELSE 0 END AS inside,
+         SUM(${EMAILS}) AS emails,
+         SUM(CASE WHEN p.price_micros IS NULL THEN ${EMAILS} ELSE 0 END) AS unpriced,
+         SUM(p.free_emails) AS free, SUM(p.price_micros) AS micros
+       FROM sends s LEFT JOIN send_prices p ON p.send_id = s.id
+       WHERE s.status = 'sent' AND s.created_at >= ?
+       GROUP BY 1, 2 ORDER BY 1, 2`,
+      [since.toISOString(), `${since.toISOString().slice(0, 7)}-01`],
+    );
+    const [provider] = await this.listProviders(now);
+    const rate =
+      provider?.costPerThousand == null
+        ? null
+        : toMicros(provider.costPerThousand);
+    const cost = (emails: number) =>
+      (Math.max(0, emails - (provider?.includedMonthly ?? 0)) * (rate ?? 0)) /
+      1000;
+    const total = { emails: 0, free: 0, unpriced: 0, spent: 0, baseline: 0 };
+    const before = new Map<string, number>();
+    for (const row of rows) {
+      const priced = Number(row.emails) - Number(row.unpriced);
+      if (!Number(row.inside)) {
+        before.set(row.month, priced);
+        continue;
+      }
+      const earlier = before.get(row.month) ?? 0;
+      total.emails += Number(row.emails);
+      total.unpriced += Number(row.unpriced);
+      total.free += Number(row.free);
+      total.spent += Number(row.micros);
+      total.baseline += Math.round(cost(earlier + priced) - cost(earlier));
+    }
+    return {
+      currency: "USD",
+      emails: total.emails,
+      freeEmails: total.free,
+      unpricedEmails: total.unpriced,
+      spent: total.spent / 1_000_000,
+      baseline: rate == null ? null : total.baseline / 1_000_000,
+      baselineProvider: provider?.id ?? null,
+      saved: rate == null ? null : (total.baseline - total.spent) / 1_000_000,
+    };
   }
 
   async countSuppressions(): Promise<number> {
@@ -909,7 +1032,10 @@ function toPublicProvider(row: ProviderRow): PublicProvider {
     name: row.name,
     enabled: Number(row.enabled) === 1,
     priority: Number(row.priority),
-    costPerThousand: Number(row.cost_per_thousand),
+    costPerThousand:
+      row.cost_micros == null ? null : Number(row.cost_micros) / 1_000_000,
+    includedMonthly:
+      row.included_monthly == null ? null : Number(row.included_monthly),
     dailyLimit: row.daily_limit == null ? null : Number(row.daily_limit),
     dailyUsed: Number(row.daily_used ?? 0),
     monthlyLimit: row.monthly_limit == null ? null : Number(row.monthly_limit),

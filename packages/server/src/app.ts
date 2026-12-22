@@ -44,7 +44,7 @@ const STRATEGIES: { id: Strategy; summary: string }[] = [
   {
     id: "cost",
     summary:
-      "Prefer the lowest cost per thousand you entered. Ties break on priority.",
+      "Prefer whoever sends this message for the least: included volume first, then the cost per thousand you entered. Unknown prices go last.",
   },
   {
     id: "round-robin",
@@ -178,10 +178,14 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
   });
 
   app.get("/v1/stats", async (c) => {
-    const days = clampLimit(c.req.query("days"), 30);
-    const since = new Date(runtime().now().getTime() - (days - 1) * 86_400_000);
-    since.setUTCHours(0, 0, 0, 0);
+    const since = sinceDays(c.req.query("days"), runtime().now());
     return c.json({ data: await deps.store.stats(since) });
+  });
+
+  app.get("/v1/savings", async (c) => {
+    const now = runtime().now();
+    const since = sinceDays(c.req.query("days"), now);
+    return c.json(await deps.store.savings(since, now));
   });
 
   app.get("/v1/providers", async (c) =>
@@ -486,6 +490,14 @@ function clampLimit(value: string | undefined, fallback: number): number {
   return Math.min(200, Math.floor(parsed));
 }
 
+/** Midnight UTC that starts a window of this many days, today included. */
+function sinceDays(value: string | undefined, now: Date): Date {
+  const days = clampLimit(value, 30);
+  const since = new Date(now.getTime() - (days - 1) * 86_400_000);
+  since.setUTCHours(0, 0, 0, 0);
+  return since;
+}
+
 function parseProvider(
   value: unknown,
   partial: boolean,
@@ -525,6 +537,8 @@ function parseProvider(
   if (!priority.ok) return priority;
   const cost = optionalNumber(body.costPerThousand, "costPerThousand");
   if (!cost.ok) return cost;
+  const included = optionalLimit(body.includedMonthly, "includedMonthly");
+  if (!included.ok) return included;
   const daily = optionalLimit(body.dailyLimit, "dailyLimit");
   if (!daily.ok) return daily;
   const monthly = optionalLimit(body.monthlyLimit, "monthlyLimit");
@@ -540,6 +554,7 @@ function parseProvider(
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
       priority: priority.value,
       costPerThousand: cost.value,
+      includedMonthly: included.value,
       dailyLimit: daily.value,
       monthlyLimit: monthly.value,
     },
@@ -642,12 +657,13 @@ function optionalInt(
 function optionalNumber(
   value: unknown,
   label: string,
-): { ok: true; value?: number } | { ok: false; message: string } {
-  if (value == null) return { ok: true };
+): { ok: true; value?: number | null } | { ok: false; message: string } {
+  if (value === undefined) return { ok: true };
+  if (value === null) return { ok: true, value: null };
   if (typeof value !== "number" || value < 0)
     return {
       ok: false,
-      message: `${label} must be a number that is zero or more.`,
+      message: `${label} must be a number that is zero or more, or null.`,
     };
   return { ok: true, value };
 }
@@ -661,7 +677,7 @@ function optionalLimit(
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     return {
       ok: false,
-      message: `${label} must be a whole number, or null for no ceiling.`,
+      message: `${label} must be a whole number, or null for none.`,
     };
   }
   return { ok: true, value };

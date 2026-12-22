@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planRoute } from "./plan.ts";
+import { marginalPrice } from "./price.ts";
 import type { ProviderSnapshot } from "./types.ts";
 
 const now = new Date("2026-11-16T12:00:00.000Z");
@@ -12,6 +13,7 @@ function provider(
     enabled: true,
     priority: 100,
     costPerThousand: 0,
+    includedMonthly: null,
     dailyLimit: null,
     dailyUsed: 0,
     monthlyLimit: null,
@@ -106,6 +108,63 @@ describe("planRoute", () => {
       now,
     });
     expect(plan.order).toEqual(["first", "second", "pricey"]);
+  });
+
+  const costOrder = (recipientCount: number, providers: ProviderSnapshot[]) =>
+    planRoute({ strategy: "cost", providers, recipientCount, now }).order;
+
+  it("uses included volume first and puts an unknown price last", () => {
+    const included = { costPerThousand: 9, includedMonthly: 100 };
+    const providers = [
+      provider({ id: "unknown", costPerThousand: null, priority: 1 }),
+      provider({ id: "cheap", costPerThousand: 0.1, priority: 2 }),
+      provider({ id: "included", ...included, monthlyUsed: 99, priority: 3 }),
+    ];
+    expect(costOrder(1, providers)).toEqual(["included", "cheap", "unknown"]);
+    // One more recipient and only half of it is free, which is dearer than cheap.
+    expect(costOrder(2, providers)).toEqual(["cheap", "included", "unknown"]);
+    // An unknown price is still free inside its included volume.
+    const free = provider({
+      id: "free",
+      costPerThousand: null,
+      includedMonthly: 5,
+    });
+    expect(costOrder(1, [...providers.slice(0, 2), free])[0]).toBe("free");
+  });
+
+  it("prices only the part of a message past the included volume", () => {
+    const plan = { costPerThousand: 1, includedMonthly: 100, monthlyUsed: 98 };
+    expect(marginalPrice(plan, 2)).toEqual({ micros: 0, free: 2 });
+    expect(marginalPrice(plan, 5)).toEqual({ micros: 3000, free: 2 });
+    expect(marginalPrice({ ...plan, monthlyUsed: 500 }, 5)).toEqual({
+      micros: 5000,
+      free: 0,
+    });
+    expect(marginalPrice({ ...plan, costPerThousand: null }, 5)).toEqual({
+      micros: null,
+      free: 0,
+    });
+    const straddles = provider({ id: "straddles", ...plan });
+    const flat = (costPerThousand: number) =>
+      provider({ id: "flat", costPerThousand, priority: 1 });
+    expect(costOrder(5, [flat(0.7), straddles])[0]).toBe("straddles");
+    expect(costOrder(5, [flat(0.5), straddles])[0]).toBe("flat");
+  });
+
+  it("among free providers prefers the least used daily allowance, then priority", () => {
+    expect(
+      costOrder(1, [
+        provider({ id: "no-daily", priority: 1 }),
+        provider({ id: "half", priority: 2, dailyLimit: 100, dailyUsed: 50 }),
+        provider({ id: "third", priority: 4, dailyLimit: 300, dailyUsed: 100 }),
+        provider({
+          id: "also-third",
+          priority: 3,
+          dailyLimit: 3,
+          dailyUsed: 1,
+        }),
+      ]),
+    ).toEqual(["also-third", "third", "half", "no-daily"]);
   });
 
   it("rotates round-robin and advances the cursor", () => {

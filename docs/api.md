@@ -65,7 +65,7 @@ When every message is accepted the status is 200 and the body is `{ "data": [ { 
 |---|---|
 | `failover` | Ascending `priority`. Lower numbers first. |
 | `quota` | Most remaining room under your ceiling. A null ceiling counts as unlimited. |
-| `cost` | Ascending `costPerThousand` in US dollars. You set the number. Ties use priority. |
+| `cost` | Lowest price for this message first. Unknown prices go last. See [Cost](#cost). |
 | `round-robin` | Rotates the start through the failover order. The rest of the list is the fallback. |
 
 Providers that are disabled, cooling down, or short of daily or monthly ceiling for this recipient count are skipped. An explicit `provider` plus `fallback` tries only that list.
@@ -73,6 +73,38 @@ Providers that are disabled, cooling down, or short of daily or monthly ceiling 
 Failover continues after HTTP 429, 408, 402, 5xx, a timeout, a quota error, or an authentication error (so one bad key does not block the route). It stops on a permanent 4xx such as a rejected sender. A timeout may already have been accepted by that provider. See `SECURITY.md`.
 
 Quota windows are UTC calendar days and UTC calendar months. Each recipient in To, Cc, and Bcc counts as one. Quota is held before the provider is called and given back if the attempt fails, so simultaneous sends cannot pass a ceiling together.
+
+### Cost
+
+You enter two numbers per provider. Sendpool does not fetch prices.
+
+- `includedMonthly`: emails per UTC month your plan or free tier already covers. A whole number, or `null` for none.
+- `costPerThousand`: US dollars per 1,000 emails after that. `0` means free. `null`, the default for a new provider, means unknown.
+
+A message costs nothing while this month's count plus its recipients fit inside `includedMonthly`. After that each email costs `costPerThousand / 1000`. A message that crosses the edge pays only for the part that is over. If that part has no `costPerThousand`, the price is unknown.
+
+`cost` tries the lowest price first. Between providers that are free for this message, the one that has used the smallest share of its `dailyLimit` goes first, because that allowance resets tonight. A provider without a `dailyLimit` goes after those. Remaining ties use priority. `dailyLimit` and `monthlyLimit` stay hard ceilings: `includedMonthly` never stops a send.
+
+Providers saved before `includedMonthly` existed keep their `costPerThousand`, including a `0` that was only the old default. Send `null` if you do not know the price.
+
+The price of a send is stored when the provider accepts it, so editing a price later does not change past sends. `GET /v1/savings?days=30` adds them up, for up to 200 days with today included:
+
+```json
+{
+  "currency": "USD",
+  "emails": 1200,
+  "freeEmails": 1000,
+  "unpricedEmails": 50,
+  "spent": 0.015,
+  "baseline": 0.15,
+  "baselineProvider": "postmark-main",
+  "saved": 0.135
+}
+```
+
+- `emails` counts recipients of accepted sends. `freeEmails` cost nothing. `unpricedEmails` had no known price, or were sent before prices were recorded. They are left out of the money.
+- `baseline` is what the priced emails would have cost at today's price through the provider with the lowest `priority` number, with its `includedMonthly` used once per month. It is `null` when that provider has no `costPerThousand`, and so is `saved`.
+- `saved` is `baseline` minus `spent`. It is negative when routing cost more.
 
 ## Webhooks in
 
@@ -113,7 +145,8 @@ Header `X-Sendpool-Signature` is `t=<unix>,v1=<hex>`. The hex is HMAC-SHA256 of 
 | GET | `/v1/meta` | Strategies and the provider catalog, including form fields |
 | GET | `/v1/overview` | Providers with quota, recent sends, routes, webhook endpoints |
 | GET | `/v1/stats?days=30` | Sent, failed, delivered, and bounced per provider per UTC day, up to 200 days. Empty days are left out |
-| GET, POST | `/v1/providers` | List or connect. Secrets are write-only. |
+| GET | `/v1/savings?days=30` | What sends cost against using only your first provider. See [Cost](#cost) |
+| GET, POST | `/v1/providers` | List or connect. Secrets are write-only. Takes `includedMonthly` and `costPerThousand`. |
 | PATCH, DELETE | `/v1/providers/:id` | Update or remove. An empty secret field keeps the saved value. |
 | GET, POST | `/v1/routes` | List or create |
 | PATCH, DELETE | `/v1/routes/:id` | Update or delete |
