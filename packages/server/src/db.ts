@@ -8,3 +8,16 @@ export type Db = {
 export function bind(params: unknown[] = []): unknown[] {
   return params.map((value) => (value === undefined ? null : value));
 }
+
+/** One statement per entry. Postgres and D1 cannot run the schema as one script. */
+export function statements(script: string): string[] {
+  return script
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) =>
+      part.split("\n").some((line) => {
+        const trimmed = line.trim();
+        return trimmed.length > 0 && !trimmed.startsWith("--");
+      }),
+    );
+}

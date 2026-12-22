@@ -35,7 +35,7 @@ Send a request id with `X-Request-Id` if you have one. Otherwise Sendpool genera
 
 `react` is rejected. Render React Email in your app and send `html`. `scheduled_at` is rejected. Sendpool sends immediately.
 
-`Idempotency-Key` stores the outcome. A repeat of a successful key returns the original id and does not call a provider again. A key that is still in flight returns 409. A failed key can be retried.
+`Idempotency-Key` stores the outcome. A repeat of a successful key returns the original id and does not call a provider again. That holds even if a recipient has been suppressed since. A key that is still in flight returns 409. A failed key can be retried.
 
 A success looks like:
 
@@ -72,7 +72,7 @@ Providers that are disabled, cooling down, or short of daily or monthly ceiling 
 
 Failover continues after HTTP 429, 408, 402, 5xx, a timeout, a quota error, or an authentication error (so one bad key does not block the route). It stops on a permanent 4xx such as a rejected sender. A timeout may already have been accepted by that provider. See `SECURITY.md`.
 
-Quota windows are UTC calendar days and UTC calendar months. Each recipient in To, Cc, and Bcc counts as one.
+Quota windows are UTC calendar days and UTC calendar months. Each recipient in To, Cc, and Bcc counts as one. Quota is held before the provider is called and given back if the attempt fails, so simultaneous sends cannot pass a ceiling together.
 
 ## Webhooks in
 

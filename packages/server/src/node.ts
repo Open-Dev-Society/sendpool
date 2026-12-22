@@ -10,7 +10,10 @@ import { openSqlite } from "./sqlite.ts";
 import { Store } from "./store.ts";
 import { VERSION } from "./version.ts";
 
+const here = dirname(fileURLToPath(import.meta.url));
 loadEnv();
+// `pnpm start` runs in packages/server, and the README puts .env in the repo root.
+loadEnv(resolve(here, "../../../.env"));
 
 const apiKey = process.env.SENDPOOL_API_KEY ?? "";
 const secret = process.env.SENDPOOL_SECRET ?? "";
@@ -35,7 +38,6 @@ const store = new Store(db, secret);
 await store.migrate();
 if (process.env.SENDPOOL_SEED_MOCK === "true") await seedMockProviders(store);
 
-const here = dirname(fileURLToPath(import.meta.url));
 const dist =
   process.env.SENDPOOL_DASHBOARD_DIST || resolve(here, "../../dashboard/dist");
 const app = createApp({

@@ -26,7 +26,10 @@ function boot(env: Env): Promise<ReturnType<typeof createApp>> {
       corsOrigin: env.SENDPOOL_CORS_ORIGIN,
       publicUrl: env.SENDPOOL_PUBLIC_URL,
     });
-  })();
+  })().catch((error: unknown) => {
+    booted = undefined;
+    throw error;
+  });
   return booted;
 }
 

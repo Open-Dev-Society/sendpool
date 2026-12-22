@@ -328,14 +328,71 @@ export class Store {
     );
   }
 
-  async addQuota(id: string, amount: number, now: Date): Promise<void> {
-    for (const period of [dayPeriod(now), monthPeriod(now)]) {
-      await this.db.run(
-        `INSERT INTO quota_counters (provider_id, period, used) VALUES (?, ?, ?)
-         ON CONFLICT (provider_id, period) DO UPDATE SET used = quota_counters.used + excluded.used`,
-        [id, period, amount],
-      );
+  /**
+   * Take quota before the provider is called, so simultaneous sends cannot pass
+   * a ceiling together. Returns why there is no room, or null once it is held.
+   */
+  async reserveQuota(
+    provider: Pick<PublicProvider, "id" | "dailyLimit" | "monthlyLimit">,
+    amount: number,
+    now: Date,
+  ): Promise<string | null> {
+    const day = dayPeriod(now);
+    if (!(await this.take(provider.id, day, amount, provider.dailyLimit)))
+      return "daily ceiling reached";
+    if (
+      !(await this.take(
+        provider.id,
+        monthPeriod(now),
+        amount,
+        provider.monthlyLimit,
+      ))
+    ) {
+      await this.giveBack(provider.id, day, amount);
+      return "monthly ceiling reached";
     }
+    return null;
+  }
+
+  async releaseQuota(id: string, amount: number, now: Date): Promise<void> {
+    await this.giveBack(id, dayPeriod(now), amount);
+    await this.giveBack(id, monthPeriod(now), amount);
+  }
+
+  private async take(
+    id: string,
+    period: string,
+    amount: number,
+    limit: number | null,
+  ): Promise<boolean> {
+    if (limit != null && amount > limit) return false;
+    const row = await this.db.get(
+      `INSERT INTO quota_counters (provider_id, period, used) VALUES (?, ?, ?)
+       ON CONFLICT (provider_id, period) DO UPDATE SET used = quota_counters.used + excluded.used
+       ${limit == null ? "" : "WHERE quota_counters.used + excluded.used <= ?"}
+       RETURNING used`,
+      limit == null ? [id, period, amount] : [id, period, amount, limit],
+    );
+    return row !== undefined;
+  }
+
+  private async giveBack(
+    id: string,
+    period: string,
+    amount: number,
+  ): Promise<void> {
+    await this.db.run(
+      "UPDATE quota_counters SET used = used - ? WHERE provider_id = ? AND period = ?",
+      [amount, id, period],
+    );
+  }
+
+  async sentByKey(idempotencyKey: string): Promise<StoredSend | undefined> {
+    const row = await this.db.get<SendRow>(
+      "SELECT * FROM sends WHERE idempotency_key = ? AND status = 'sent'",
+      [idempotencyKey],
+    );
+    return row ? toSend(row) : undefined;
   }
 
   async claimSend(input: {

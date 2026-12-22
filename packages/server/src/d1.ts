@@ -1,7 +1,6 @@
-import { type Db, bind } from "./db.ts";
+import { type Db, bind, statements } from "./db.ts";
 
 export type D1Like = {
-  exec(sql: string): Promise<unknown>;
   prepare(sql: string): {
     bind(...values: unknown[]): D1Statement;
   };
@@ -16,7 +15,9 @@ type D1Statement = {
 export function openD1(database: D1Like): Db {
   return {
     async exec(sql) {
-      await database.exec(sql);
+      // D1's own exec() treats every newline as the end of a statement.
+      for (const statement of statements(sql))
+        await database.prepare(statement).bind().run();
     },
     async get<T>(sql: string, params: unknown[] = []) {
       const row = await database

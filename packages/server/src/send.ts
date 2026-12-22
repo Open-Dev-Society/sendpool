@@ -40,6 +40,11 @@ export async function deliver(
   const recipients = allRecipients(input.email);
   const blocked = await runtime.store.suppressed(recipients);
   if (blocked.length > 0) {
+    // A repeat of an accepted send is a replay, even if it has bounced since.
+    const sent = input.idempotencyKey
+      ? await runtime.store.sentByKey(input.idempotencyKey)
+      : undefined;
+    if (sent) return { status: 200, body: sendBody(sent) };
     return outcome(
       422,
       "suppressed_recipient",
@@ -63,12 +68,13 @@ export async function deliver(
     strategy === "round-robin" && !explicit
       ? await runtime.store.getCursor(cursorKey)
       : 0;
+  const count = recipientCount(input.email);
   const plan = planRoute({
     strategy,
     preferred: input.options.provider,
     fallbacks: input.options.fallback,
     providers: runtime.store.snapshots(pool),
-    recipientCount: recipientCount(input.email),
+    recipientCount: count,
     roundRobinCursor,
     now,
   });
@@ -100,6 +106,8 @@ export async function deliver(
     });
   }
 
+  // Providers another send filled up after the plan was made. Skipped, not failed.
+  const filled = new Set<string>();
   const result = await executeRoute(plan.order, input.email, {
     async send(providerId) {
       const provider = await runtime.store.getProvider(providerId, now);
@@ -111,18 +119,32 @@ export async function deliver(
           "retryable",
         );
       const adapter = getAdapter(provider.kind);
-      return adapter.send(input.email, {
-        providerId,
-        secrets: provider.secrets,
-        config: provider.config,
-        fetch: runtime.fetch,
-        idempotencyKey: input.idempotencyKey ?? claimed.send.id,
-        now,
-      });
+      const full = await runtime.store.reserveQuota(provider, count, now);
+      if (full) {
+        filled.add(providerId);
+        plan.skipped.push({ id: providerId, reason: full });
+        throw new ProviderSendError(full, providerId, true, "retryable");
+      }
+      try {
+        return await adapter.send(input.email, {
+          providerId,
+          secrets: provider.secrets,
+          config: provider.config,
+          fetch: runtime.fetch,
+          idempotencyKey: input.idempotencyKey ?? claimed.send.id,
+          now,
+        });
+      } catch (error) {
+        await runtime.store.releaseQuota(providerId, count, now);
+        throw error;
+      }
     },
   });
+  const attempts = result.attempts.filter(
+    (attempt) => !filled.has(attempt.providerId),
+  );
 
-  for (const attempt of result.attempts) {
+  for (const attempt of attempts) {
     if (attempt.status !== "failed") continue;
     const until = cooldownUntil(
       attempt.kind ?? "permanent",
@@ -141,16 +163,11 @@ export async function deliver(
   if (!result.ok) {
     const message =
       result.error?.message ?? "No provider accepted the message.";
-    await runtime.store.failSend(
-      claimed.send.id,
-      message,
-      result.attempts,
-      now,
-    );
+    await runtime.store.failSend(claimed.send.id, message, attempts, now);
     const status = result.error && !result.error.retryable ? 422 : 503;
     const name = status === 422 ? "provider_rejected" : "service_unavailable";
     return outcome(status, name, message, {
-      attempts: publicAttempts(result.attempts),
+      attempts: publicAttempts(attempts),
       skipped: plan.skipped,
     });
   }
@@ -159,14 +176,9 @@ export async function deliver(
     providerId: result.providerId,
     providerMessageId: result.providerMessageId,
     messageIds: result.messageIds,
-    attempts: result.attempts,
+    attempts,
     now,
   });
-  await runtime.store.addQuota(
-    result.providerId,
-    recipientCount(input.email),
-    now,
-  );
   await runtime.store.noteSuccess(result.providerId, now);
   const accepted: NormalizedEvent = {
     type: "accepted",

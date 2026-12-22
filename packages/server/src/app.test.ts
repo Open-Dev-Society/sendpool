@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type AppDeps, createApp } from "./app.ts";
+import { openD1 } from "./d1.ts";
 import { SCHEMA } from "./schema.ts";
 import { seedMockProviders } from "./seed.ts";
 import { openSqlite } from "./sqlite.ts";
@@ -27,6 +29,28 @@ describe("sendpool http", () => {
       "utf8",
     ).trim();
     expect(file).toBe(SCHEMA.trim());
+  });
+
+  it("migrates D1 one statement at a time", async () => {
+    const database = new DatabaseSync(":memory:");
+    const d1 = openD1({
+      prepare: (sql) => ({
+        bind: (...values) => {
+          const query = database.prepare(sql);
+          const params = values as never[];
+          return {
+            first: async <T>() => (query.get(...params) as T) ?? null,
+            all: async <T>() => ({ results: query.all(...params) as T[] }),
+            run: async () => query.run(...params),
+          };
+        },
+      }),
+    });
+    const onD1 = new Store(d1, SECRET);
+    await onD1.migrate();
+    await seedMockProviders(onD1);
+    expect(await onD1.listProviders()).toHaveLength(2);
+    expect(await onD1.countSuppressions()).toBe(0);
   });
 
   it("requires the API key and reports health", async () => {
@@ -158,6 +182,69 @@ describe("sendpool http", () => {
       { "x-sendpool-provider": "mock-backup" },
     );
     expect(suppressed.status).toBe(422);
+  });
+
+  it("replays a sent idempotency key after the recipient is suppressed", async () => {
+    const app = testApp();
+    const headers = {
+      "idempotency-key": "bounced-1",
+      "x-sendpool-provider": "mock-backup",
+    };
+    const first = await send(app, { to: ["bounce@example.com"] }, headers);
+    expect(first.status).toBe(200);
+    const replay = await send(app, { to: ["bounce@example.com"] }, headers);
+    expect(replay.status).toBe(200);
+    expect(((await replay.json()) as { id: string }).id).toBe(
+      ((await first.json()) as { id: string }).id,
+    );
+  });
+
+  it("holds a ceiling under simultaneous sends and gives quota back on failure", async () => {
+    let fail = false;
+    const app = createApp({
+      store,
+      apiKey: API_KEY,
+      fetch: async () => {
+        await new Promise((done) => setTimeout(done, 5));
+        return fail
+          ? new Response("{}", { status: 422 })
+          : Response.json({ id: `re_${Math.random()}` });
+      },
+    });
+    await authed(app, "/v1/providers", {
+      method: "POST",
+      body: JSON.stringify({
+        id: "resend-main",
+        kind: "resend",
+        name: "Resend",
+        secrets: { apiKey: "re_test" },
+        dailyLimit: 10,
+        monthlyLimit: 3,
+      }),
+    });
+    const only = { "x-sendpool-provider": "resend-main" };
+    const usage = () => store.getProvider("resend-main");
+
+    fail = true;
+    expect((await send(app, {}, only)).status).toBe(422);
+    expect(await usage()).toMatchObject({ dailyUsed: 0, monthlyUsed: 0 });
+
+    fail = false;
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => send(app, {}, only)),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    const refused = results.find((r) => r.status === 503);
+    expect(await refused?.json()).toMatchObject({
+      attempts: [],
+      skipped: [{ id: "resend-main", reason: "monthly ceiling reached" }],
+    });
+    expect(await usage()).toMatchObject({
+      dailyUsed: 3,
+      monthlyUsed: 3,
+      cooldownUntil: null,
+      lastError: null,
+    });
   });
 
   it("sends a batch as independent messages", async () => {
