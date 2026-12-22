@@ -92,7 +92,11 @@ export const brandOf = (id: string): string => find(BRAND, id) ?? "#6b7280";
 export function Mark({ id, name }: { id: string; name: string }) {
   const mark = find(MARKS, id);
   if (!mark)
-    return <b aria-hidden="true">{(name.trim()[0] ?? "?").toUpperCase()}</b>;
+    return (
+      <span className="mark letter" aria-hidden="true">
+        {(name.trim()[0] ?? "?").toUpperCase()}
+      </span>
+    );
   return (
     <span className="mark" aria-hidden="true">
       <svg
