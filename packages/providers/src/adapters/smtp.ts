@@ -149,31 +149,61 @@ export const smtp: ProviderAdapter = {
 function dial(
   { host, port, security }: SmtpTarget,
   timeoutMs: number,
-  done: (error: Error | null, socket?: net.Socket) => void,
+  done: Dialled,
 ): void {
   const address = { host, port, autoSelectFamilyAttemptTimeout: 2_500 };
   const implicit = security === "tls";
-  const socket = implicit
-    ? tls.connect({
-        ...address,
-        servername: net.isIP(host) ? undefined : host,
-      })
-    : net.connect(address);
+  let socket: net.Socket;
+  try {
+    socket = implicit
+      ? tls.connect({
+          ...address,
+          servername: net.isIP(host) ? undefined : host,
+        })
+      : net.connect(address);
+  } catch (error) {
+    done(error as Error);
+    return;
+  }
+  // "secureConnect" comes only after the certificate has been verified.
+  whenReady(socket, implicit ? "secureConnect" : "connect", timeoutMs, done);
+}
+
+type Dialled = (error: Error | null, socket?: net.Socket) => void;
+
+/**
+ * Calls `done` exactly once: ready, failed or out of time. The timer reports by itself,
+ * because on Workers a socket destroyed while connecting emits nothing at all.
+ */
+export function whenReady(
+  socket: net.Socket,
+  ready: "connect" | "secureConnect",
+  timeoutMs: number,
+  done: Dialled,
+): void {
+  let settled = false;
+  const settle = (error: Error | null) => {
+    if (settled) {
+      // Connected after we gave up. Errors that late have nobody to go to.
+      if (!error) socket.destroy();
+      return;
+    }
+    settled = true;
+    clearTimeout(timer);
+    if (error) {
+      done(error);
+      socket.destroy();
+      return;
+    }
+    socket.off("error", settle);
+    done(null, socket);
+  };
   const timer = setTimeout(
-    () => socket.destroy(new Error(`Connecting to ${host} timed out.`)),
+    () => settle(new Error("Connecting to the SMTP server timed out.")),
     timeoutMs,
   );
-  const failed = (error: Error) => {
-    clearTimeout(timer);
-    done(error);
-  };
-  socket.once("error", failed);
-  // "secureConnect" comes only after the certificate has been verified.
-  socket.once(implicit ? "secureConnect" : "connect", () => {
-    clearTimeout(timer);
-    socket.off("error", failed);
-    done(null, socket);
-  });
+  socket.on("error", settle);
+  socket.once(ready, () => settle(null));
 }
 
 function message(email: OutboundEmail) {

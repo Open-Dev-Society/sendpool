@@ -353,7 +353,7 @@ export const catalog: CatalogEntry[] = [
     name: "SMTP",
     summary:
       "Any service with an SMTP login. Pick it by name, or enter your own host. No delivery events: bounces go to the From mailbox.",
-    docsUrl: "https://github.com/Open-Dev-Society",
+    docsUrl: "https://github.com/Open-Dev-Society/sendpool#any-smtp-service",
     secretFields: [
       {
         key: "apiKey",

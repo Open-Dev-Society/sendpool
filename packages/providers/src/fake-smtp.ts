@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
  *   RCPT unknown@  550 5.1.1    busy@  450 4.2.1    relay@  550 5.7.1
  *   MAIL blocked@  553 5.1.8    limited@  550 5.4.5
  *   Subject "spam"  554 5.6.0   "later"  451 4.3.0   "drop"  hangs up after the message
+ *   Subject "stall"  takes the message and never answers
  */
 export type FakeMessage = {
   user: string;
@@ -33,6 +34,8 @@ export type FakeOptions = {
   noStartTls?: boolean;
   /** Accept the connection and say nothing. */
   silent?: boolean;
+  /** Stop answering at this command. HANDSHAKE: agree to STARTTLS, then never do it. */
+  stallAt?: string;
   greeting?: string;
   port?: number;
 };
@@ -91,6 +94,7 @@ export async function fakeSmtp(
     let from = "";
     let to: string[] = [];
     let inData = false;
+    let stalled = false;
     let buffer = "";
     const say = (line: string) => socket.write(`${line}\r\n`);
 
@@ -100,6 +104,7 @@ export async function fakeSmtp(
         messages.push({ user, secure, from, to, raw: text });
         return socket.destroy();
       }
+      if (subject === "stall") return;
       if (subject === "spam") return say("554 5.6.0 Message looks like spam");
       if (subject === "later") return say("451 4.3.0 Try again later");
       messages.push({ user, secure, from, to, raw: text });
@@ -121,6 +126,8 @@ export async function fakeSmtp(
         return checkLogin(name, password);
       }
       const verb = line.split(" ")[0]?.toUpperCase();
+      stalled ||= verb === options.stallAt;
+      if (stalled) return;
       const local = /<([^@>]*)/.exec(line)?.[1] ?? "";
       const address = /<([^>]*)>/.exec(line)?.[1] ?? "";
       if (verb === "EHLO") {
@@ -134,6 +141,7 @@ export async function fakeSmtp(
       if (verb === "STARTTLS") {
         if (options.noStartTls) return say("502 5.5.1 Not implemented");
         say("220 2.0.0 Ready");
+        if (options.stallAt === "HANDSHAKE") return;
         raw.removeAllListeners("data");
         buffer = "";
         secure = true;

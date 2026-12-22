@@ -23,6 +23,7 @@ export {
   type CatalogEntry,
   type CatalogField,
 } from "./catalog.ts";
+export { smtpTarget } from "./adapters/smtp.ts";
 export type { SmtpService } from "./smtp-services.ts";
 export { deriveSigningKey, sha256Hex } from "./adapters/ses.ts";
 

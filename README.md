@@ -154,7 +154,7 @@ Mailbox providers are for one person's mail. Many cap daily sending, and Fastmai
 What to expect:
 
 - The connection is always encrypted and the certificate always checked. A server without TLS gets no login. For a private CA on Node, set `NODE_EXTRA_CA_CERTS`.
-- A 4xx reply, a refused login, or a server that does not answer moves on to the next provider. A 5xx about the sender, recipient or content stops, except for the account's own sending limit.
+- A 4xx reply, a refused login, or a server that does not answer (10 seconds to connect, 30 seconds of silence after that) moves on to the next provider. A 5xx about the sender, recipient or content stops, except for the account's own sending limit.
 - When a server takes some recipients and refuses others, the send counts as sent and does not fail over, so nobody gets it twice. Each refused address becomes a `bounced` event and is not retried. It is suppressed only when the server said the mailbox does not exist.
 - If the connection drops after the message went out, the server may have accepted it. Sendpool fails over, as it does after an HTTP timeout, and that can deliver the message twice.
 - Later bounces go to the From mailbox, not to Sendpool. Tags are not sent.
