@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 
 /* Icons share one 24px grid and one stroke, and take their colour from text. */
 const HUES = [28, 55, 150, 170, 205, 245, 275, 305, 345];
@@ -169,7 +170,14 @@ export function Menu({
     };
   }, [open]);
   return (
-    <div className="menu" ref={root}>
+    <div
+      className="menu"
+      ref={root}
+      onBlur={(event) => {
+        if (event.relatedTarget && !root.current?.contains(event.relatedTarget))
+          setOpen(false);
+      }}
+    >
       <button
         type="button"
         className={className}
@@ -188,6 +196,7 @@ export function Menu({
               className={item.danger ? "danger" : undefined}
               onClick={() => {
                 setOpen(false);
+                root.current?.querySelector("button")?.focus();
                 item.onSelect();
               }}
             >
@@ -217,8 +226,13 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      // The dialog leaves the page before it can hand focus back itself.
+      if (opener instanceof HTMLElement) opener.focus();
+    };
   }, []);
   return (
     <dialog
@@ -241,6 +255,27 @@ export function Dialog({
         {children}
       </div>
     </dialog>
+  );
+}
+
+/** Shown inside the open dialog when there is one, or it could not be reached. */
+export function Toast({
+  text,
+  bad,
+  onClose,
+}: { text: string; bad: boolean; onClose: () => void }) {
+  return createPortal(
+    <div
+      className={bad ? "toast bad" : "toast"}
+      role={bad ? "alert" : "status"}
+    >
+      <Icon name={bad ? "bell" : "check"} />
+      <span>{text}</span>
+      <button type="button" aria-label="Dismiss" onClick={onClose}>
+        <Icon name="x" />
+      </button>
+    </div>,
+    document.querySelector("dialog[open]") ?? document.body,
   );
 }
 
@@ -271,6 +306,13 @@ const compact = new Intl.NumberFormat("en", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+export const ago = (value: string) => {
+  const minutes = Math.round((Date.now() - Date.parse(value)) / 60_000);
+  if (minutes < 1) return "Now";
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  return `${Math.floor(minutes / 1440)}d ago`;
+};
 export const short = (value: number) => compact.format(value);
 export const full = (value: number) => value.toLocaleString("en");
 export const usd = (value: number) =>

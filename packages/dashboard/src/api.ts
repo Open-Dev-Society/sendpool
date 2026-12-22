@@ -77,6 +77,16 @@ export type CatalogField = {
   options?: { value: string; label: string }[];
 };
 
+export type SmtpService = {
+  id: string;
+  name: string;
+  category: string;
+  host?: string;
+  username: string;
+  docsUrl: string;
+  note?: string;
+};
+
 export type CatalogEntry = {
   id: string;
   name: string;
@@ -85,6 +95,7 @@ export type CatalogEntry = {
   secretFields: CatalogField[];
   configFields: CatalogField[];
   tosNote?: string;
+  services?: SmtpService[];
   preset?: {
     daily?: number;
     monthly?: number;
@@ -151,6 +162,12 @@ export function clearKey(): void {
   localStorage.removeItem(KEY);
 }
 
+export class KeyRejected extends Error {}
+
+/** What the provider's tile colour comes from: the service, not just "smtp". */
+export const seedOf = (provider: ProviderRecord): string =>
+  provider.config.service || provider.kind;
+
 export async function api<T>(
   path: string,
   init: { method?: string; body?: unknown } = {},
@@ -162,12 +179,14 @@ export async function api<T>(
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  const text = await response.text();
-  const data = text ? (JSON.parse(text) as { message?: string }) : {};
   if (response.status === 401) {
     clearKey();
-    throw new Error("That API key was rejected.");
+    throw new KeyRejected("That API key was rejected.");
   }
+  // A proxy in front of Sendpool can answer with an HTML error page.
+  const data = (await response.json().catch(() => ({}))) as {
+    message?: string;
+  };
   if (!response.ok)
     throw new Error(data.message || `Request failed (${response.status}).`);
   return data as T;

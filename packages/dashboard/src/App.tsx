@@ -1,25 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   type DailyStat,
+  KeyRejected,
   type Meta,
   type Overview,
-  type ProviderRecord,
   type Savings,
   api,
   clearKey,
   saveKey,
   savedKey,
 } from "./api.ts";
-import { totals } from "./charts.tsx";
-import { Console } from "./console.tsx";
 import { NewProvider } from "./forms.tsx";
+import { OverviewPage } from "./overview.tsx";
 import {
   RoutesPage,
   SendsPage,
   SuppressionsPage,
   WebhooksPage,
 } from "./pages.tsx";
-import { Avatar, Icon, Logo, Menu, Round, short } from "./ui.tsx";
+import { ProvidersPage } from "./providers.tsx";
+import { isCooling } from "./routing.ts";
+import { Icon, Logo, Menu, Toast } from "./ui.tsx";
 
 export type Data = {
   overview: Overview;
@@ -37,6 +38,7 @@ export type Shell = Data & {
 
 const PAGES = [
   ["", "Overview"],
+  ["providers", "Services"],
   ["sends", "Sends"],
   ["routes", "Routes"],
   ["suppressions", "Suppressions"],
@@ -47,29 +49,33 @@ const readPath = () => location.hash.replace(/^#\/?/, "");
 const go = (path: string) => {
   location.hash = `/${path}`;
 };
-
-export function isCooling(provider: ProviderRecord): boolean {
-  return (
-    provider.cooldownUntil != null &&
-    new Date(provider.cooldownUntil).getTime() > Date.now()
-  );
-}
+const messageOf = (err: unknown) =>
+  err instanceof Error ? err.message : "Request failed.";
 
 export function App() {
   const [key, setKey] = useState(savedKey);
   const [data, setData] = useState<Data | null>(null);
+  const [down, setDown] = useState("");
+  const [refused, setRefused] = useState("");
   const [path, setPath] = useState(readPath);
   const [connecting, setConnecting] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad: boolean } | null>(
     null,
   );
 
+  const signOut = useCallback((reason: string) => {
+    clearKey();
+    setData(null);
+    setKey("");
+    setRefused(reason);
+  }, []);
+
   const refresh = useCallback(async () => {
     const [overview, meta, stats, savings] = await Promise.all([
       api<Overview>("/v1/overview"),
       api<Meta>("/v1/meta"),
       api<{ data: DailyStat[] }>("/v1/stats?days=60"),
-      api<Savings>("/v1/savings?days=30").catch(() => null),
+      api<Savings>("/v1/savings?days=30"),
     ]);
     setData({ overview, meta, stats: stats.data, savings });
   }, []);
@@ -82,41 +88,53 @@ export function App() {
         setToast(done ? { text: done, bad: false } : null);
         return true;
       } catch (err) {
-        const text = err instanceof Error ? err.message : "Request failed.";
-        setToast({ text, bad: true });
+        if (err instanceof KeyRejected) signOut(err.message);
+        else setToast({ text: messageOf(err), bad: true });
         return false;
       }
     },
-    [refresh],
+    [refresh, signOut],
   );
 
+  const start = useCallback(() => {
+    setDown("");
+    refresh().catch((err: unknown) => {
+      if (err instanceof KeyRejected) signOut(err.message);
+      else setDown(messageOf(err));
+    });
+  }, [refresh, signOut]);
+
   useEffect(() => {
-    if (key)
-      refresh().catch((err: unknown) => {
-        setKey("");
-        setToast({
-          text: err instanceof Error ? err.message : "Can't reach Sendpool.",
-          bad: true,
-        });
-      });
-  }, [key, refresh]);
+    if (key) start();
+  }, [key, start]);
   useEffect(() => {
-    const change = () => setPath(readPath());
+    // Keeps the map live. A failed poll keeps the last numbers and tries again.
+    const timer = setInterval(() => {
+      if (savedKey() && !document.hidden) refresh().catch(() => undefined);
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+  useEffect(() => {
+    const change = () => {
+      setPath(readPath());
+      // An error belongs to the page it happened on; "connected" can follow along.
+      setToast((shown) => (shown?.bad ? null : shown));
+    };
     addEventListener("hashchange", change);
     return () => removeEventListener("hashchange", change);
   }, []);
   useEffect(() => {
-    if (!toast || toast.bad) return;
-    const timer = setTimeout(() => setToast(null), 3500);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.bad ? 10_000 : 3500);
     return () => clearTimeout(timer);
   }, [toast]);
 
   if (!key)
     return (
       <Login
-        error={toast?.bad ? toast.text : ""}
+        error={refused}
         onKey={(next) => {
-          setToast(null);
+          setRefused("");
           saveKey(next);
           setKey(next);
         }}
@@ -124,233 +142,142 @@ export function App() {
     );
   if (!data)
     return (
-      <div className="frame loading" aria-busy="true">
-        <Logo />
+      <div className="gate" aria-busy={!down}>
+        {down ? (
+          <div className="sheet">
+            <Logo />
+            <h1>Sendpool isn't answering</h1>
+            <p>{down} You are still signed in.</p>
+            <button type="button" className="primary" onClick={start}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <Logo />
+        )}
       </div>
     );
 
   const [page = "", argument = ""] = path.split("/").map(decodeURIComponent);
   const shell: Shell = { ...data, refresh, run, go };
   const { providers } = data.overview;
+  const connect = () => setConnecting(true);
   return (
-    <div className="frame">
-      <TopBar
+    <div className="app">
+      <Header
         {...shell}
-        onForget={() => {
-          clearKey();
-          setData(null);
-          setKey("");
-        }}
+        page={page === "p" ? "providers" : page}
+        onConnect={connect}
+        onForget={() => signOut("")}
       />
-      <div className="nav-row">
-        <Menu
-          label="All pages"
-          className="round big"
-          align="start"
-          trigger={<Icon name="grid" />}
-          items={PAGES.map(([id, name]) => ({
-            label: name,
-            onSelect: () => go(id),
-          }))}
-        />
-        <h1>Sendpool</h1>
-        <i className="rule" />
-        <nav>
-          <a href="#/" aria-current={page === "" ? "page" : undefined}>
-            Overview
-          </a>
-          <Menu
-            label="Providers"
-            className={page === "p" ? "tab on" : "tab"}
-            align="start"
-            trigger={
-              <>
-                Providers <Icon name="chevron" />
-              </>
-            }
-            items={[
-              ...providers.map((provider) => ({
-                label: provider.name,
-                hint: provider.kind,
-                onSelect: () => go(`p/${provider.id}`),
-              })),
-              {
-                label: "Connect a provider",
-                icon: "plus" as const,
-                onSelect: () => setConnecting(true),
-              },
-            ]}
-          />
-          {PAGES.slice(1).map(([id, name]) => (
-            <a
-              key={id}
-              href={`#/${id}`}
-              aria-current={page === id ? "page" : undefined}
-            >
-              {name}
-            </a>
-          ))}
-        </nav>
-        <a
-          className="stack"
-          href="#/sends"
-          title="Emails sent in the last 30 days"
-        >
-          {providers.slice(0, 4).map((provider) => (
-            <Avatar
-              key={provider.id}
-              name={provider.name}
-              seed={provider.kind}
-            />
-          ))}
-          <b>{short(totals(data.stats, 29).sent)}</b>
-        </a>
-      </div>
       <main>
         {page === "sends" ? (
-          <SendsPage key={argument} {...shell} provider={argument} />
+          <SendsPage {...shell} provider={argument} />
         ) : page === "routes" ? (
           <RoutesPage {...shell} />
         ) : page === "suppressions" ? (
           <SuppressionsPage {...shell} />
         ) : page === "webhooks" ? (
           <WebhooksPage {...shell} />
-        ) : (
-          <Console
+        ) : page === "p" || page === "providers" ? (
+          <ProvidersPage
             {...shell}
-            selected={providers.find((item) => item.id === argument) ?? null}
-            onConnect={() => setConnecting(true)}
+            selected={
+              providers.find((item) => item.id === argument) ??
+              providers[0] ??
+              null
+            }
+            onConnect={connect}
           />
+        ) : (
+          <OverviewPage {...shell} onConnect={connect} />
         )}
       </main>
       {connecting ? (
         <NewProvider {...shell} onClose={() => setConnecting(false)} />
       ) : null}
-      {toast ? (
-        <div
-          className={toast.bad ? "toast bad" : "toast"}
-          role={toast.bad ? "alert" : "status"}
-        >
-          <Icon name={toast.bad ? "bell" : "check"} />
-          <span>{toast.text}</span>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setToast(null)}
-          >
-            <Icon name="x" />
-          </button>
-        </div>
-      ) : null}
+      {toast ? <Toast {...toast} onClose={() => setToast(null)} /> : null}
     </div>
   );
 }
 
-/** Quotas follow the UTC day, so the bar shows how much of it has passed. */
-function TopBar({ overview, go, onForget }: Shell & { onForget: () => void }) {
+function Header({
+  overview,
+  page,
+  onConnect,
+  onForget,
+}: Shell & { page: string; onConnect: () => void; onForget: () => void }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-  const left = 1440 - minutes;
-  const ready = overview.providers.filter(
-    (provider) => provider.enabled && !isCooling(provider),
-  );
+  const left = 1440 - (now.getUTCHours() * 60 + now.getUTCMinutes());
   const issues = overview.providers.filter(
     (provider) => provider.lastError || isCooling(provider),
   );
-  const reset = `Daily limits reset at 00:00 UTC, in ${Math.floor(left / 60)}h ${left % 60}m`;
   return (
     <header className="top">
-      <a href="#/" className="mark" aria-label="Sendpool overview">
+      <a href="#/" className="brand">
         <Logo />
+        Sendpool
       </a>
-      <div className="day">
-        <strong>Ready now</strong>
-        <span className="chip">
-          <i>
-            <Icon name="calendar" />
-          </i>
-          {now.toLocaleDateString("en", {
-            month: "long",
-            day: "numeric",
-            timeZone: "UTC",
-          })}
-        </span>
-        <i className="rule" />
-        <div className="track" title={reset}>
-          <span className="sr">{reset}</span>
-          <div
-            className="elapsed"
-            style={{ width: `${Math.max(24, (minutes / 1440) * 100)}%` }}
+      <nav>
+        {PAGES.map(([id, name]) => (
+          <a
+            key={id}
+            href={`#/${id}`}
+            aria-current={page === id ? "page" : undefined}
           >
-            {ready.slice(0, 2).map((provider) => (
-              <Avatar
-                key={provider.id}
-                name={provider.name}
-                seed={provider.kind}
-              />
-            ))}
-            <b title={`${ready.length} ready`}>
-              {ready.length > 2 ? `${ready.length - 2}+` : ready.length}
-            </b>
-          </div>
-          <div
-            className="now"
-            style={{
-              left: `${Math.min(88, Math.max(24, (minutes / 1440) * 100))}%`,
-            }}
-          >
-            {now.toISOString().slice(11, 16)} UTC
-          </div>
-          <span className="reset">
-            <Icon name="clock" />
-          </span>
-        </div>
-        <Round
-          icon="arrow"
-          label="See recent sends"
-          outline
-          onClick={() => go("sends")}
+            {name}
+          </a>
+        ))}
+      </nav>
+      <span className="reset" title="Daily limits reset at 00:00 UTC">
+        <i
+          style={{
+            background: `conic-gradient(var(--ink) ${100 - (left / 1440) * 100}%, var(--edge) 0)`,
+          }}
         />
-      </div>
-      <div className="me">
-        <Menu
-          label={
-            issues.length
-              ? `${issues.length} provider ${issues.length === 1 ? "needs" : "need"} attention`
-              : "No provider problems"
-          }
-          className={issues.length ? "round big alert" : "round big"}
-          trigger={<Icon name="bell" />}
-          items={issues.map((provider) => ({
-            label: provider.name,
-            hint: isCooling(provider)
-              ? `Resting until ${new Date(provider.cooldownUntil ?? "").toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" })}. ${provider.lastError ?? ""}`
-              : (provider.lastError ?? ""),
-            onSelect: () => go(`p/${provider.id}`),
-          }))}
-        >
-          {issues.length === 0 ? <p>Every provider is healthy.</p> : null}
-        </Menu>
-        <Menu
-          label="Account"
-          className="round big person"
-          trigger={<Icon name="user" />}
-          items={[
-            {
-              label: "Forget API key",
-              icon: "power",
-              hint: "Signs out of this browser",
-              onSelect: onForget,
-            },
-          ]}
-        >
-          <p>Sendpool {overview.version}</p>
-        </Menu>
-      </div>
+        Limits reset in {left >= 60 ? `${Math.floor(left / 60)}h ` : ""}
+        {left % 60}m
+      </span>
+      <button type="button" className="primary dark" onClick={onConnect}>
+        <Icon name="plus" /> <span>Connect service</span>
+      </button>
+      <Menu
+        label={
+          issues.length
+            ? `${issues.length} ${issues.length === 1 ? "service needs" : "services need"} attention`
+            : "No service problems"
+        }
+        className={issues.length ? "round alert" : "round"}
+        trigger={<Icon name="bell" />}
+        items={issues.map((provider) => ({
+          label: provider.name,
+          hint: isCooling(provider)
+            ? `Resting until ${new Date(provider.cooldownUntil ?? "").toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" })}. ${provider.lastError ?? ""}`
+            : (provider.lastError ?? ""),
+          onSelect: () => go(`p/${encodeURIComponent(provider.id)}`),
+        }))}
+      >
+        {issues.length === 0 ? <p>Every service is healthy.</p> : null}
+      </Menu>
+      <Menu
+        label="Account"
+        className="round"
+        trigger={<Icon name="user" />}
+        items={[
+          {
+            label: "Forget API key",
+            icon: "power",
+            hint: "Signs out of this browser",
+            onSelect: onForget,
+          },
+        ]}
+      >
+        <p>Sendpool {overview.version}</p>
+      </Menu>
     </header>
   );
 }
@@ -359,14 +286,14 @@ function Login({
   error,
   onKey,
 }: { error: string; onKey: (key: string) => void }) {
-  const [value, setValue] = useState("");
-  const ready = value.trim().length > 0;
   return (
-    <div className="frame login">
+    <div className="gate">
       <form
+        className="sheet"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ready) onKey(value.trim());
+          const key = new FormData(event.currentTarget).get("key");
+          if (key?.toString().trim()) onKey(key.toString().trim());
         }}
       >
         <Logo />
@@ -378,11 +305,10 @@ function Login({
         <label>
           <span>API key</span>
           <input
+            name="key"
             type="password"
             autoComplete="current-password"
             required
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
           />
         </label>
         {error ? (
