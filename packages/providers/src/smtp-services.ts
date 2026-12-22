@@ -836,12 +836,6 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP login and password from your account.",
     docsUrl: "https://dashamail.ru/smtp/",
     asOf: AS_OF,
-    preset: {
-      monthly: 2000,
-      asOf: AS_OF,
-      source: "https://dashamail.ru/pricing/",
-      note: "Free plan for up to 100 contacts. SMTP is off until DashaMail support turns it on, and DashaMail can refuse the plan.",
-    },
   },
   {
     id: "engagelab-sg",
@@ -853,12 +847,6 @@ export const smtpServices: SmtpService[] = [
     username: "The API_USER, and its API_KEY.",
     docsUrl: "https://www.engagelab.com/docs/email/smtp/access-via-smtp",
     asOf: AS_OF,
-    preset: {
-      daily: 50,
-      asOf: AS_OF,
-      source: "https://www.engagelab.com/pricing",
-      note: "Free for registered accounts. The page gives no end date.",
-    },
   },
   {
     id: "engagelab-tr",
@@ -870,12 +858,6 @@ export const smtpServices: SmtpService[] = [
     username: "The API_USER, and its API_KEY.",
     docsUrl: "https://www.engagelab.com/docs/email/smtp/access-via-smtp",
     asOf: AS_OF,
-    preset: {
-      daily: 50,
-      asOf: AS_OF,
-      source: "https://www.engagelab.com/pricing",
-      note: "Free for registered accounts. The page gives no end date.",
-    },
   },
   {
     id: "envialosimple",
