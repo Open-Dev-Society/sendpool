@@ -3,11 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "TypeScript client for a self-hosted Sendpool router. Not published to npm yet.",
+  "description": "TypeScript client for a self-hosted Sendpool router.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Open-Dev-Society/sendpool.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/Open-Dev-Society/sendpool/tree/main/packages/sdk#readme",
+  "engines": {
+    "node": ">=18"
+  },
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
