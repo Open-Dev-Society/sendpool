@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { DigitField } from "./digits.tsx";
+import logo from "./logo.svg";
 
 /* Icons share one 24px grid and one stroke, and take their colour from text. */
 const PATHS = {
@@ -57,17 +58,9 @@ export function Icon({ name }: { name: IconName }) {
   );
 }
 
-/** An S with a pool in its lower curve. */
+/** An envelope whose flap holds a pool, drawn in the digits of the background. */
 export function Logo() {
-  return (
-    <svg className="logo" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        className="pool"
-        d="M5.734 15.478A3.722 4.022 0 0 0 9.272 20.75H14.728A3.722 4.022 0 0 0 18.266 15.478Z"
-      />
-      <path d="M21.575 7.435A6.453 6.453 0 0 0 15.197 0H8.803A6.453 6.453 0 0 0 8.803 12.906H14.728A3.522 3.822 0 0 1 14.728 20.55H9.272A3.522 3.822 0 0 1 5.944 15.478H2.108A7.272 7.272 0 0 0 9.272 24H14.728A7.272 7.272 0 0 0 14.728 9.456H8.803A2.703 3.003 0 0 1 8.803 3.45H15.197A2.703 3.003 0 0 1 17.751 7.435Z" />
-    </svg>
-  );
+  return <img className="logo" src={logo} alt="" width={44} height={33} />;
 }
 
 export function Round({

@@ -162,13 +162,8 @@ output {
 }
 .logo {
   flex: none;
-  width: 24px;
-  height: 24px;
-  margin-block: -2px;
-  fill: #fff;
-}
-.logo .pool {
-  fill: var(--pink);
+  /* Taller than its row, which keeps its height. */
+  margin: -7px 0 -6px -2px;
 }
 :focus-visible {
   outline: 2px solid var(--pink);
