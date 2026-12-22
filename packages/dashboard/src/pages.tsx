@@ -9,11 +9,13 @@ import {
   seedOf,
 } from "./api.ts";
 import { STRATEGY } from "./forms.tsx";
+import { Avatar } from "./logos.tsx";
 import {
-  Avatar,
   Bar,
   Dialog,
+  Empty,
   Field,
+  Ground,
   Icon,
   Menu,
   Round,
@@ -43,12 +45,12 @@ export function useList<T>(path: string, run: Shell["run"]) {
 
 function CouldNotLoad({ retry }: { retry: () => void }) {
   return (
-    <div className="empty">
+    <Empty>
       <p>Sendpool couldn't load this list.</p>
       <button type="button" className="primary" onClick={retry}>
         Try again
       </button>
-    </div>
+    </Empty>
   );
 }
 
@@ -155,17 +157,20 @@ export function SendsPage({
               ))}
             </tbody>
           </table>
+          <Ground />
         </div>
       ) : failed ? (
         <CouldNotLoad retry={() => run(load)} />
       ) : (
-        <p className="empty">
-          {sends === null
-            ? "Loading sends"
-            : sends.length === 0
-              ? "Nothing sent yet. Your first email will show up here."
-              : "No send matches that. This page covers the latest 200."}
-        </p>
+        <Empty>
+          <p>
+            {sends === null
+              ? "Loading sends"
+              : sends.length === 0
+                ? "Nothing sent yet. Your first email will show up here."
+                : "No send matches that. This page covers the latest 200."}
+          </p>
+        </Empty>
       )}
       {open ? <SendDetail send={open} onClose={() => setOpen(null)} /> : null}
     </>
@@ -197,8 +202,10 @@ export function Log({
               }
             >
               <time dateTime={send.created_at}>{ago(send.created_at)}</time>
-              <span className="cut">{send.subject}</span>
-              <span className="cut to">{send.to.join(", ")}</span>
+              <span>
+                <strong className="cut">{send.subject}</strong>
+                <small className="cut">{send.to.join(", ")}</small>
+              </span>
               <Path send={send} providers={providers} />
             </button>
           </li>
@@ -417,12 +424,13 @@ export function RoutesPage({ overview, meta, run }: Shell) {
               ))}
             </tbody>
           </table>
+          <Ground />
         </div>
       ) : null}
       {overview.routes.length === 0 ? (
-        <p className="empty">
-          No routes yet. Sendpool tries providers in priority order.
-        </p>
+        <Empty>
+          <p>No routes yet. Sendpool tries providers in priority order.</p>
+        </Empty>
       ) : null}
       {adding ? (
         <Dialog title="New route" onClose={() => setAdding(false)} size="wide">
@@ -576,13 +584,14 @@ export function SuppressionsPage({ run }: Shell) {
               ))}
             </tbody>
           </table>
+          <Ground />
         </div>
       ) : failed ? (
         <CouldNotLoad retry={() => run(load)} />
       ) : (
-        <p className="empty">
-          {rows ? "Nobody is blocked." : "Loading addresses"}
-        </p>
+        <Empty>
+          <p>{rows ? "Nobody is blocked." : "Loading addresses"}</p>
+        </Empty>
       )}
     </>
   );
@@ -673,9 +682,12 @@ export function WebhooksPage({ overview, run }: Shell) {
               ))}
             </tbody>
           </table>
+          <Ground />
         </div>
       ) : (
-        <p className="empty">No webhooks yet.</p>
+        <Empty>
+          <p>No webhooks yet.</p>
+        </Empty>
       )}
       {created ? (
         <Dialog

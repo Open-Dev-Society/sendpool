@@ -1,11 +1,12 @@
+import type { CSSProperties } from "react";
 import type { Shell } from "./App.tsx";
 import type { ProviderRecord } from "./api.ts";
-import { Legend, Split, VolumeChart, totals } from "./charts.tsx";
+import { Split, Volume, totals } from "./charts.tsx";
 import { STRATEGY, StrategyPicker } from "./forms.tsx";
 import { Log } from "./pages.tsx";
 import { nextInLine } from "./routing.ts";
 import { ServiceTable } from "./table.tsx";
-import { Bar, Figure, Icon, full, usd } from "./ui.tsx";
+import { Bar, Figure, Ground, Icon, full, usd } from "./ui.tsx";
 
 const ROWS = 6;
 
@@ -21,7 +22,11 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
   );
   const hidden = sorted.length - ROWS;
   return (
-    <>
+    <div
+      className="overview"
+      // The page tightens itself to fit this many rows without scrolling.
+      style={{ "--rows": Math.min(sorted.length, ROWS) } as CSSProperties}
+    >
       <Bar title="Overview">
         <Reset />
         <button type="button" className="primary" onClick={onConnect}>
@@ -46,7 +51,9 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
           {hidden > 0 ? (
             <a className="row more" href="#/providers">
               <span className="stop">
-                <i>+</i>
+                <i>
+                  <Icon name="plus" />
+                </i>
               </span>
               <span>
                 See {hidden} more {hidden === 1 ? "service" : "services"}
@@ -55,7 +62,9 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
           ) : (
             <button type="button" className="row more" onClick={onConnect}>
               <span className="stop">
-                <i>+</i>
+                <i>
+                  <Icon name="plus" />
+                </i>
               </span>
               <span>
                 {sorted.length === 0
@@ -67,16 +76,10 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
         </ServiceTable>
       </section>
       <div className="lower">
-        <section>
-          <header>
-            <h2>Volume</h2>
-            <Legend />
-          </header>
-          <VolumeChart stats={stats} />
-        </section>
+        <Volume stats={stats} />
         <Latest {...props} />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -160,7 +163,6 @@ function Figures({ overview, stats, savings }: Shell) {
       <Figure
         label={saved !== null && saved < 0 ? "Extra spent" : "Saved"}
         value={saved === null ? "–" : usd(Math.abs(saved))}
-        tone={saved !== null && saved > 0 ? "gain" : undefined}
       >
         {saved !== null ? (
           `Against using only ${base?.name ?? "one service"}`
@@ -183,7 +185,8 @@ function Latest({ overview, meta, run }: Shell) {
   -d '{"from":"you@your-domain.com","to":"you@example.com",
        "subject":"Hello","text":"It works"}'`;
   return (
-    <section>
+    <section className="latest">
+      <Ground />
       <header>
         <h2>Latest sends</h2>
         <a className="more-link" href="#/sends">

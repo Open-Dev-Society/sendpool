@@ -1,15 +1,17 @@
 import { useState } from "react";
 import type { Shell } from "./App.tsx";
 import { type ProviderRecord, type SendRecord, api, seedOf } from "./api.ts";
-import { Legend, Meter, VolumeChart, totals } from "./charts.tsx";
+import { Meter, Volume, totals } from "./charts.tsx";
 import { ProviderSettings, TestSend } from "./forms.tsx";
+import { Avatar } from "./logos.tsx";
 import { Log, useList } from "./pages.tsx";
 import { ServiceTable, stateOf } from "./table.tsx";
 import {
-  Avatar,
   Bar,
   Dialog,
+  Empty,
   Figure,
+  Ground,
   Icon,
   Menu,
   type MenuItem,
@@ -43,9 +45,12 @@ export function ServicesPage({
         </button>
       </Bar>
       {found.length ? (
-        <ServiceTable overview={overview} stats={stats} providers={found} />
+        <>
+          <ServiceTable overview={overview} stats={stats} providers={found} />
+          <Ground />
+        </>
       ) : (
-        <div className="empty">
+        <Empty>
           <h2>
             {overview.providers.length
               ? "No service matches that"
@@ -61,7 +66,7 @@ export function ServicesPage({
               Connect a service
             </button>
           )}
-        </div>
+        </Empty>
       )}
     </>
   );
@@ -192,14 +197,8 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
               limit={provider.monthlyLimit}
             />
           </section>
-          <section className="chart">
-            <header>
-              <h2>Volume</h2>
-              <Legend />
-            </header>
-            <VolumeChart stats={scoped} />
-          </section>
-          <section className="through">
+          <Volume stats={scoped} />
+          <section className="latest">
             <header>
               <h2>Latest through {provider.name}</h2>
               <a
@@ -216,13 +215,15 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
                 run={run}
               />
             ) : (
-              <p className="empty">
-                {failed
-                  ? "Sendpool couldn't load these sends."
-                  : rows
-                    ? "Nothing in the latest 200 sends."
-                    : "Loading sends"}
-              </p>
+              <Empty>
+                <p>
+                  {failed
+                    ? "Sendpool couldn't load these sends."
+                    : rows
+                      ? "Nothing in the latest 200 sends."
+                      : "Loading sends"}
+                </p>
+              </Empty>
             )}
           </section>
         </div>

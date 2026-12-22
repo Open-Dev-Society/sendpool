@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   type DailyStat,
   KeyRejected,
@@ -11,7 +17,9 @@ import {
   savedKey,
   seedOf,
 } from "./api.ts";
+import { DigitField } from "./digits.tsx";
 import { NewProvider } from "./forms.tsx";
+import { Avatar } from "./logos.tsx";
 import { OverviewPage } from "./overview.tsx";
 import {
   RoutesPage,
@@ -21,7 +29,7 @@ import {
 } from "./pages.tsx";
 import { ServicePage, ServicesPage } from "./providers.tsx";
 import { stateOf } from "./table.tsx";
-import { Avatar, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
+import { Field, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
 
 export type Data = {
   overview: Overview;
@@ -163,22 +171,26 @@ export function App() {
         }}
       />
     );
+  if (!data && !down)
+    return (
+      <div className="loading" aria-busy="true">
+        <Logo />
+      </div>
+    );
   if (!data)
     return (
-      <div className="gate" aria-busy={!down}>
-        {down ? (
-          <div className="card">
-            <Logo />
+      <Gate>
+        <div className="glass">
+          <Brand />
+          <div className="well">
             <h1>Sendpool isn't answering</h1>
             <p>{down} You are still signed in.</p>
             <button type="button" className="primary" onClick={start}>
               Try again
             </button>
           </div>
-        ) : (
-          <Logo />
-        )}
-      </div>
+        </div>
+      </Gate>
     );
 
   const [page = "", argument = ""] = path.split("/").map(decodeURIComponent);
@@ -186,7 +198,7 @@ export function App() {
   const selected = data.overview.providers.find((item) => item.id === argument);
   const connect = () => setConnecting(true);
   return (
-    <div className="app">
+    <div className={page ? "app" : "app home"}>
       <Side
         {...shell}
         page={page}
@@ -240,71 +252,87 @@ function Side({
   onForget: () => void;
 }) {
   const endpoint = meta.publicUrl ?? location.origin;
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
   return (
     <aside className="side">
-      <a href="#/" className="brand">
-        <Logo />
-        Sendpool
-      </a>
-      <nav aria-label="Pages">
-        {PAGES.map(([id, name, icon]) => (
-          <a
-            key={id}
-            href={`#/${id}`}
-            aria-current={page === id && !current ? "page" : undefined}
-          >
-            <Icon name={icon} />
-            {name}
-          </a>
-        ))}
-      </nav>
-      {overview.providers.length ? (
-        <nav className="connected" aria-label="Connected services">
-          <h2>Connected</h2>
-          {overview.providers.map((provider) => {
-            const [state, tone] = stateOf(provider);
-            return (
+      <DigitField glow="side" rim />
+      <div className="glass">
+        <Brand />
+        <div className="well">
+          <nav aria-label="Pages">
+            {PAGES.map(([id, name, icon]) => (
               <a
-                key={provider.id}
-                href={`#/p/${encodeURIComponent(provider.id)}`}
-                aria-current={current === provider.id ? "page" : undefined}
-                title={state}
+                key={id}
+                href={`#/${id}`}
+                aria-current={page === id && !current ? "page" : undefined}
               >
-                <Avatar name={provider.name} seed={seedOf(provider)} />
-                <span className="cut">{provider.name}</span>
-                <span className={`dot ${tone}`} />
-                <span className="sr">{state}</span>
+                <Icon name={icon} />
+                <span>{name}</span>
               </a>
-            );
-          })}
-        </nav>
-      ) : null}
-      {stale ? (
-        <output className="stale">
-          Not updating since {clock(stale)}. Still trying.
-        </output>
-      ) : null}
-      <footer>
-        <button
-          type="button"
-          className="endpoint"
-          title="Copy the API address"
-          onClick={() =>
-            run(
-              () => navigator.clipboard.writeText(endpoint),
-              "API address copied",
-            )
-          }
-        >
-          <span>
-            <small>API address</small>
-            <code>{endpoint.replace(/^https?:\/\//, "")}</code>
-          </span>
-          <Icon name="copy" />
-        </button>
+            ))}
+          </nav>
+          {overview.providers.length ? (
+            <nav className="connected" aria-label="Connected services">
+              <h2>Connected</h2>
+              <div>
+                {overview.providers.map((provider) => {
+                  const [state, tone] = stateOf(provider);
+                  return (
+                    <a
+                      key={provider.id}
+                      href={`#/p/${encodeURIComponent(provider.id)}`}
+                      aria-current={
+                        current === provider.id ? "page" : undefined
+                      }
+                      title={state}
+                    >
+                      <Avatar name={provider.name} seed={seedOf(provider)} />
+                      <span className="cut">{provider.name}</span>
+                      <span className={`dot ${tone}`} />
+                      <span className="sr">{state}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </nav>
+          ) : null}
+          {stale ? (
+            <output className="stale">
+              Not updating since {clock(stale)}. Still trying.
+            </output>
+          ) : null}
+        </div>
+      </div>
+      <footer className="glass">
+        <div className="well endpoint">
+          <div>
+            <output className={copied ? "copied" : undefined}>
+              {copied ? "Copied" : "API address"}
+            </output>
+            <p className="cut" title={endpoint}>
+              {endpoint.replace(/^https?:\/\//, "")}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="bare"
+            aria-label="Copy the API address"
+            onClick={async () => {
+              if (await run(() => navigator.clipboard.writeText(endpoint)))
+                setCopied(true);
+            }}
+          >
+            <Icon name={copied ? "check" : "copy"} />
+          </button>
+        </div>
         <Menu
           label="Account"
-          className="round"
+          className="well account"
           trigger={<Icon name="user" />}
           items={[
             {
@@ -322,46 +350,68 @@ function Side({
   );
 }
 
+function Brand() {
+  return (
+    <a href="#/" className="brand">
+      <Logo />
+      Sendpool
+    </a>
+  );
+}
+
+/** Everything before the app itself, on the full digit panel. */
+function Gate({ children }: { children: ReactNode }) {
+  return (
+    <div className="gate">
+      <div>
+        <DigitField glow="side" rim />
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Login({
   error,
   onKey,
 }: { error: string; onKey: (key: string) => void }) {
   return (
-    <div className="gate">
+    <Gate>
       <form
-        className="card"
+        className="glass"
         onSubmit={(event) => {
           event.preventDefault();
           const key = new FormData(event.currentTarget).get("key");
           if (key?.toString().trim()) onKey(key.toString().trim());
         }}
       >
-        <Logo />
-        <h1>Open the console</h1>
-        <p>
-          Use the same API key as your apps. It stays in this browser and is
-          only sent to your own Sendpool.
-        </p>
-        <label>
-          <span>API key</span>
-          <input
-            name="key"
-            type="password"
-            autoComplete="current-password"
-            required
-            // biome-ignore lint/a11y/noAutofocus: the only control on this screen
-            autoFocus
-          />
-        </label>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
+        <Brand />
+        <div className="well">
+          <h1>Open the console</h1>
+          <p>
+            Use the same API key as your apps. It stays in this browser and is
+            only sent to your own Sendpool.
           </p>
-        ) : null}
-        <button type="submit" className="primary">
-          Continue
-        </button>
+          <Field label="API key">
+            <input
+              name="key"
+              type="password"
+              autoComplete="current-password"
+              required
+              // biome-ignore lint/a11y/noAutofocus: the only control on this screen
+              autoFocus
+            />
+          </Field>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="primary">
+            Continue
+          </button>
+        </div>
       </form>
-    </div>
+    </Gate>
   );
 }

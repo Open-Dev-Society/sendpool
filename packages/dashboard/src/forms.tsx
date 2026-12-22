@@ -9,7 +9,8 @@ import {
   api,
   seedOf,
 } from "./api.ts";
-import { Avatar, Dialog, Field, Icon, numberOrNull, text } from "./ui.tsx";
+import { Avatar } from "./logos.tsx";
+import { Dialog, Field, Icon, numberOrNull, text } from "./ui.tsx";
 
 function providerBody(entry: CatalogEntry, data: FormData) {
   const pick = (fields: CatalogField[], group: string, keepEmpty: boolean) =>
@@ -210,7 +211,7 @@ export function ProviderSettings({
   provider,
 }: Shell & { provider: ProviderRecord }) {
   const entry = meta.providers.find((item) => item.id === provider.kind);
-  if (!entry) return <p className="empty">This provider type is not known.</p>;
+  if (!entry) return <p className="lede">This provider type is not known.</p>;
   return (
     <form
       id="settings"

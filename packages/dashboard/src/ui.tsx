@@ -6,36 +6,29 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { markFor } from "./marks.ts";
+import { DigitField } from "./digits.tsx";
 
 /* Icons share one 24px grid and one stroke, and take their colour from text. */
 const PATHS = {
-  arrow: "M6 18 18 6M9 6h9v9",
   back: "m14 6-6 6 6 6",
-  ban: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM6 6l12 12",
+  ban: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0ZM5.7 5.7L18.3 18.3",
   bell: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
-  calendar:
-    "M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4M8 14h.01M12 14h.01M16 14h.01",
-  check: "m5 12.5 4.5 4.5L19 7.5",
+  check: "M4 12.5L9.5 18L20 6.5",
   chevron: "m5 9 7 7 7-7",
-  clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M10 2.5h4",
-  copy: "M9 9h11v11H9zM15 9V4H4v11h5",
+  copy: "M3 3H15V15H3ZM9 15V21H21V9H15",
   download:
     "M12 4v11m-4.5-4L12 15.5 16.5 11M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16",
-  expand: "M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5",
-  hook: "M13 3 5.5 13.5H12L11 21l7.5-10.5H12z",
+  hook: "M13 2L4 14H11L10 22L20 9.5H13Z",
   mail: "M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5",
-  plus: "M12 5v14M5 12h14",
+  plus: "M12 5V19M5 12H19",
   power: "M12 3.5V12M7 6.5a8 8 0 1 0 10 0",
   refresh: "M5.5 8.5A8 8 0 1 0 12 5H8.5M11 2 8 5l3 3",
   route:
-    "M6 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 8.5V13a5 5 0 0 0 5 5h4.5M8.5 6H20m-3-3 3 3-3 3",
-  save: "M4.5 4.5h12l3 3v12h-15zM8 4.5v5h7v-5M7.5 19.5v-6h9v6",
-  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM17 17l3.5 3.5",
-  server: "M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M7.5 16.5h.01",
-  send: "m4 11.5 16-7-6.5 16-2.5-6.5zM11 14l4-4",
+    "M4 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM16 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM8 5H20M17 2L20 5L17 8M6 7V15Q6 19 10 19H16",
+  send: "M21 3L3 10L10.5 13.5L14 21ZM21 3L10.5 13.5",
+  server: "M3 4H21V11H3ZM3 13H21V20H3ZM7 7.5H11M7 16.5H11",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11.5h4M10.5 15h3",
-  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5",
+  user: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM4.5 20.5C5 12.8 19 12.8 19.5 20.5",
   x: "M6 6l12 12M18 6 6 18",
 } as const;
 
@@ -46,7 +39,7 @@ export function Icon({ name }: { name: IconName }) {
     name === "dots"
       ? [4.5, 12, 19.5].map((x) => [x, 12, 2.1])
       : name === "grid"
-        ? [7, 17].flatMap((x) => [7, 17].map((y) => [x, y, 2.6]))
+        ? [7, 17].flatMap((x) => [7, 17].map((y) => [x, y, 3]))
         : null;
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -64,31 +57,13 @@ export function Icon({ name }: { name: IconName }) {
 /** Many providers in, one route out. */
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 56 48" aria-hidden="true">
-      <path d="M8 8c16 0 14 16 40 16M8 24h40M8 40c16 0 14-16 40-16" />
-      <circle cx="8" cy="8" r="6.5" />
-      <circle cx="8" cy="24" r="6.5" />
-      <circle cx="8" cy="40" r="6.5" />
-      <circle cx="47" cy="24" r="8" />
+    <svg className="logo" viewBox="0 0 25 20" aria-hidden="true">
+      <path d="M4 3.5C10 3.5 11 10 20 10M4 10H20M4 16.5C10 16.5 11 10 20 10" />
+      <circle cx="3.5" cy="3.5" r="2.8" />
+      <circle cx="3.5" cy="10" r="2.8" />
+      <circle cx="3.5" cy="16.5" r="2.8" />
+      <circle className="out" cx="20.5" cy="10" r="3.7" />
     </svg>
-  );
-}
-
-/** The service's own mark where one is freely licensed, otherwise its initial. */
-export function Avatar({ name, seed }: { name: string; seed: string }) {
-  const mark = markFor(seed);
-  return (
-    <span className="tile" aria-hidden="true">
-      {mark ? (
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d={mark} />
-        </svg>
-      ) : seed === "smtp" ? (
-        <Icon name="mail" />
-      ) : (
-        (name.trim()[0] ?? "?").toUpperCase()
-      )}
-    </span>
   );
 }
 
@@ -96,17 +71,11 @@ export function Round({
   icon,
   label,
   onClick,
-  outline,
-}: {
-  icon: IconName;
-  label: string;
-  onClick?: () => void;
-  outline?: boolean;
-}) {
+}: { icon: IconName; label: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      className={outline ? "round outline" : "round"}
+      className="round"
       aria-label={label}
       title={label}
       onClick={onClick}
@@ -263,12 +232,12 @@ export function Dialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="dialog-body">
+      <div className="glass">
         <header>
           <h2>{title}</h2>
           <Round icon="x" label="Close" onClick={onClose} />
         </header>
-        {children}
+        <div className="well">{children}</div>
       </div>
     </dialog>
   );
@@ -332,19 +301,32 @@ export function Bar({
 export function Figure({
   label,
   value,
-  tone,
   children,
-}: {
-  label: string;
-  value: string;
-  tone?: string;
-  children?: ReactNode;
-}) {
+}: { label: string; value: string; children?: ReactNode }) {
   return (
     <div className="figure">
       <h3>{label}</h3>
-      <p className={tone ? `value ${tone}` : "value"}>{value}</p>
+      <p className={value === "–" ? "value none" : "value"}>{value}</p>
       <div className="note">{children}</div>
+    </div>
+  );
+}
+
+/** What a page says when it has nothing to list, over the digit field. */
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="empty">
+      <Ground />
+      {children}
+    </div>
+  );
+}
+
+/** Digits on the ground of a panel. In a page it takes the height that is left. */
+export function Ground() {
+  return (
+    <div className="ground" aria-hidden="true">
+      <DigitField glow="panel" />
     </div>
   );
 }

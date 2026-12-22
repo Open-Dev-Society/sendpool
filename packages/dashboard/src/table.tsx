@@ -7,8 +7,9 @@ import {
   seedOf,
 } from "./api.ts";
 import { Health, Meter, totals } from "./charts.tsx";
+import { Avatar } from "./logos.tsx";
 import { isCooling, nextInLine } from "./routing.ts";
-import { Avatar, clock, full } from "./ui.tsx";
+import { clock, full } from "./ui.tsx";
 
 export function stateOf(provider: ProviderRecord): [string, string] {
   if (!provider.enabled) return ["Off", "off"];
@@ -34,67 +35,69 @@ export function ServiceTable({
   const { strategy, order } = nextInLine(overview);
   const everything = totals(stats, 29).sent;
   return (
-    <div className={ranked ? "services ranked" : "services"}>
-      <div className="row head">
-        {ranked ? (
-          <span className="stop">
-            <i className="source" />
-          </span>
-        ) : null}
-        <span>{ranked ? <code>POST /emails</code> : "Service"}</span>
-        <span>30-day health</span>
-        <span>Free emails left</span>
-        <span>Daily limit</span>
-        <span className="end">Price now</span>
-        <span className="end">Sent, 30 days</span>
-      </div>
-      {providers.map((provider) => {
-        const mine = stats.filter((stat) => stat.provider === provider.id);
-        const { sent } = totals(mine, 29);
-        const position = order.indexOf(provider.id);
-        const first =
-          strategy === "round-robin" ? position >= 0 : position === 0;
-        const [state, tone] = stateOf(provider);
-        return (
-          <a
-            key={provider.id}
-            className={`row${first && ranked ? " first" : ""}${position < 0 ? " out" : ""}`}
-            href={`#/p/${encodeURIComponent(provider.id)}`}
-          >
-            {ranked ? (
-              <span className="stop">
-                <i>{position < 0 ? "–" : position + 1}</i>
+    <div className="scroller">
+      <div className={ranked ? "services ranked" : "services"}>
+        <div className="row head">
+          {ranked ? (
+            <span className="stop">
+              <i className="source" />
+            </span>
+          ) : null}
+          <span>{ranked ? <b>POST /emails</b> : "Service"}</span>
+          <span>30-day health</span>
+          <span>Free emails left</span>
+          <span>Daily limit</span>
+          <span className="end">Price now</span>
+          <span className="end">Sent, 30 days</span>
+        </div>
+        {providers.map((provider) => {
+          const mine = stats.filter((stat) => stat.provider === provider.id);
+          const { sent } = totals(mine, 29);
+          const position = order.indexOf(provider.id);
+          const first =
+            strategy === "round-robin" ? position >= 0 : position === 0;
+          const [state, tone] = stateOf(provider);
+          return (
+            <a
+              key={provider.id}
+              className={`row${first && ranked ? " first" : ""}${position < 0 ? " out" : ""}`}
+              href={`#/p/${encodeURIComponent(provider.id)}`}
+            >
+              {ranked ? (
+                <span className="stop">
+                  <i>{position < 0 ? "–" : position + 1}</i>
+                </span>
+              ) : null}
+              <span className="service">
+                <Avatar name={provider.name} seed={seedOf(provider)} />
+                <span>
+                  <strong>{provider.name}</strong>
+                  <small title={provider.lastError ?? undefined}>
+                    <span className={`dot ${tone}`} />
+                    {ranked && position < 0 && tone === "good"
+                      ? "Not in this route"
+                      : state}
+                  </small>
+                </span>
+                {first && ranked ? (
+                  <em>{strategy === "round-robin" ? "In rotation" : "Next"}</em>
+                ) : null}
               </span>
-            ) : null}
-            <span className="service">
-              <Avatar name={provider.name} seed={seedOf(provider)} />
-              <span>
-                <strong>{provider.name}</strong>
-                <small title={provider.lastError ?? undefined}>
-                  <span className={`dot ${tone}`} />
-                  {ranked && position < 0 && tone === "good"
-                    ? "Not in this route"
-                    : state}
+              <Health stats={mine} />
+              <Allowance provider={provider} />
+              <DailyLimit provider={provider} />
+              <Price provider={provider} />
+              <span className="end num">
+                {full(sent)}
+                <small>
+                  {everything ? Math.round((sent / everything) * 100) : 0}%
                 </small>
               </span>
-              {first && ranked ? (
-                <em>{strategy === "round-robin" ? "In rotation" : "Next"}</em>
-              ) : null}
-            </span>
-            <Health stats={mine} />
-            <Allowance provider={provider} />
-            <DailyLimit provider={provider} />
-            <Price provider={provider} />
-            <span className="end num">
-              {full(sent)}
-              <small>
-                {everything ? Math.round((sent / everything) * 100) : 0}%
-              </small>
-            </span>
-          </a>
-        );
-      })}
-      {children}
+            </a>
+          );
+        })}
+        {children}
+      </div>
     </div>
   );
 }
@@ -120,7 +123,7 @@ function DailyLimit({ provider }: { provider: ProviderRecord }) {
   return (
     <span className="quota">
       <span className="num">
-        {full(used)} <small>of {full(limit)} used</small>
+        {full(used)} <small>of {full(limit)}</small>
       </span>
       <Meter value={used} max={limit} tone="ink" />
     </span>
@@ -141,7 +144,7 @@ function Price({ provider }: { provider: ProviderRecord }) {
       ) : (
         <>
           ${(provider.costPerThousand ?? 0).toFixed(2)}
-          <small>/1,000</small>
+          <small>/1k</small>
         </>
       )}
     </span>
