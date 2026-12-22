@@ -1,0 +1,540 @@
+import { useEffect, useState } from "react";
+import type { Shell } from "./App.tsx";
+import {
+  type SendRecord,
+  type Suppression,
+  type WebhookRecord,
+  api,
+} from "./api.ts";
+import { STRATEGY } from "./forms.tsx";
+import { Dialog, Field, Icon, Menu, Round, text } from "./ui.tsx";
+
+const when = (value: string) =>
+  new Date(value).toLocaleString("en", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+export function SendsPage({
+  overview,
+  run,
+  provider,
+  go,
+}: Shell & { provider: string }) {
+  const [sends, setSends] = useState<SendRecord[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<SendRecord | null>(null);
+  const load = async () => {
+    const { data } = await api<{ data: SendRecord[] }>("/emails?limit=200");
+    setSends(data);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per visit
+  useEffect(() => {
+    run(load);
+  }, []);
+  const rows = (sends ?? []).filter(
+    (send) =>
+      (!provider || send.provider === provider) &&
+      `${send.subject} ${send.to.join(" ")} ${send.from} ${send.id}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <section className="sheet page">
+      <header>
+        <h2>Sends</h2>
+        <input
+          type="search"
+          aria-label="Search sends"
+          placeholder="Subject, address or id"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <select
+          aria-label="Provider"
+          value={provider}
+          onChange={(event) => go(`sends/${event.target.value}`)}
+        >
+          <option value="">Every provider</option>
+          {overview.providers.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        <Round
+          icon="refresh"
+          label="Refresh"
+          outline
+          onClick={() => run(load, "Up to date")}
+        />
+      </header>
+      {rows.length > 0 ? (
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>To</th>
+                <th>Provider</th>
+                <th>Status</th>
+                <th>Sent</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((send) => (
+                <tr key={send.id}>
+                  <td>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() =>
+                        run(async () =>
+                          setOpen(await api<SendRecord>(`/emails/${send.id}`)),
+                        )
+                      }
+                    >
+                      {send.subject}
+                    </button>
+                  </td>
+                  <td>{send.to.join(", ")}</td>
+                  <td>{send.provider ?? "None"}</td>
+                  <td>
+                    <Status value={send.status} />
+                  </td>
+                  <td>{when(send.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">
+          {sends === null
+            ? "Loading sends"
+            : sends.length === 0
+              ? "Nothing sent yet. Your first email will show up here."
+              : "No send matches that. This page covers the latest 200."}
+        </p>
+      )}
+      {open ? (
+        <Dialog title={open.subject} onClose={() => setOpen(null)}>
+          <p>
+            {open.from} to {open.to.join(", ")}
+          </p>
+          <h3>Route taken</h3>
+          <ol className="steps">
+            {open.attempts.map((attempt, index) => (
+              <li key={`${attempt.provider}-${index}`}>
+                <Status value={attempt.status} />
+                <span>
+                  <strong>{attempt.provider}</strong>
+                  <small>
+                    {attempt.error ?? `Accepted in ${attempt.duration_ms} ms`}
+                  </small>
+                </span>
+              </li>
+            ))}
+            {open.attempts.length === 0 ? (
+              <li>{open.error ?? "No provider was tried."}</li>
+            ) : null}
+          </ol>
+          {open.events?.length ? (
+            <>
+              <h3>Events</h3>
+              <ol className="steps">
+                {open.events.map((event) => (
+                  <li key={event.id}>
+                    <Status value={event.type} />
+                    <span>
+                      <strong>{event.email}</strong>
+                      <small>{event.reason ?? event.type}</small>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : null}
+          <p className="hint">{open.id}. Message bodies are never stored.</p>
+        </Dialog>
+      ) : null}
+    </section>
+  );
+}
+
+function Status({ value }: { value: string }) {
+  const bad = ["failed", "bounced", "complained"].includes(value);
+  const good = ["sent", "delivered", "opened", "clicked"].includes(value);
+  return (
+    <span className={`status ${bad ? "bad" : good ? "good" : ""}`}>
+      {value}
+    </span>
+  );
+}
+
+export function RoutesPage({ overview, meta, run }: Shell) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <section className="sheet page">
+      <header>
+        <h2>Routes</h2>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => setAdding(true)}
+        >
+          <Icon name="plus" /> New route
+        </button>
+      </header>
+      <p className="lede">
+        A tag or a sender domain picks the route. Everything else uses the
+        default. A provider named on the request always wins.
+      </p>
+      <div className="tiles">
+        {overview.routes.map((route) => (
+          <article className="card" key={route.id}>
+            <header>
+              <h3>{route.name}</h3>
+              <Menu
+                label={`${route.name} actions`}
+                className="round outline"
+                trigger={<Icon name="dots" />}
+                items={[
+                  {
+                    label: route.enabled ? "Turn off" : "Turn on",
+                    icon: "power",
+                    onSelect: () =>
+                      run(
+                        () =>
+                          api(`/v1/routes/${route.id}`, {
+                            method: "PATCH",
+                            body: { ...route, enabled: !route.enabled },
+                          }),
+                        "Route saved",
+                      ),
+                  },
+                  {
+                    label: "Delete",
+                    icon: "trash",
+                    danger: true,
+                    onSelect: () =>
+                      run(
+                        () =>
+                          api(`/v1/routes/${route.id}`, { method: "DELETE" }),
+                        `${route.name} deleted`,
+                      ),
+                  },
+                ]}
+              />
+            </header>
+            <span className="tags">
+              <b>{STRATEGY[route.strategy]?.[0] ?? route.strategy}</b>
+              <i>
+                {!route.enabled ? "Off" : route.isDefault ? "Default" : "On"}
+              </i>
+            </span>
+            <p>
+              {[
+                route.tag && `Tag “${route.tag}”`,
+                route.fromDomain && `From ${route.fromDomain}`,
+                route.providerIds?.length
+                  ? `Only ${route.providerIds.join(", ")}`
+                  : "Every provider that is on",
+              ]
+                .filter(Boolean)
+                .join(". ")}
+              .
+            </p>
+          </article>
+        ))}
+      </div>
+      {overview.routes.length === 0 ? (
+        <p className="empty">
+          No routes yet. Sendpool tries providers in priority order.
+        </p>
+      ) : null}
+      {adding ? (
+        <Dialog title="New route" onClose={() => setAdding(false)} wide>
+          <form
+            className="fields"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              const pool = data.getAll("pool").map(String);
+              const saved = await run(
+                () =>
+                  api("/v1/routes", {
+                    method: "POST",
+                    body: {
+                      name: text(data.get("name")),
+                      strategy: text(data.get("strategy")),
+                      tag: text(data.get("tag")) || null,
+                      fromDomain: text(data.get("fromDomain")) || null,
+                      providerIds: pool.length ? pool : null,
+                      isDefault: data.has("isDefault"),
+                    },
+                  }),
+                "Route added",
+              );
+              if (saved) setAdding(false);
+            }}
+          >
+            <Field label="Name">
+              <input name="name" required placeholder="Receipts" />
+            </Field>
+            <Field label="Picks by">
+              <select name="strategy" defaultValue="cost">
+                {meta.strategies.map((strategy) => (
+                  <option key={strategy.id} value={strategy.id}>
+                    {STRATEGY[strategy.id]?.[0] ?? strategy.id}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="When the tag is">
+              <input name="tag" placeholder="receipts" />
+            </Field>
+            <Field label="When the sender domain is">
+              <input name="fromDomain" placeholder="billing.example.com" />
+            </Field>
+            <fieldset className="full checks">
+              <legend>Only use these providers. Leave empty for all.</legend>
+              {overview.providers.map((provider) => (
+                <label key={provider.id}>
+                  <input type="checkbox" name="pool" value={provider.id} />
+                  <span>{provider.name}</span>
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="full checks">
+              <legend className="sr">Default</legend>
+              <label>
+                <input type="checkbox" name="isDefault" />
+                <span>Make this the default route</span>
+              </label>
+            </fieldset>
+            <button type="submit" className="primary full">
+              Add route
+            </button>
+          </form>
+        </Dialog>
+      ) : null}
+    </section>
+  );
+}
+
+export function SuppressionsPage({ run }: Shell) {
+  const [rows, setRows] = useState<Suppression[] | null>(null);
+  const load = async () => {
+    const { data } = await api<{ data: Suppression[] }>("/v1/suppressions");
+    setRows(data);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once per visit
+  useEffect(() => {
+    run(load);
+  }, []);
+  return (
+    <section className="sheet page">
+      <header>
+        <h2>Suppressions</h2>
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const email = text(new FormData(form).get("email"));
+            const saved = await run(async () => {
+              await api("/v1/suppressions", {
+                method: "POST",
+                body: { email, reason: "manual" },
+              });
+              await load();
+            }, `${email} is blocked`);
+            if (saved) form.reset();
+          }}
+        >
+          <input
+            name="email"
+            type="email"
+            required
+            aria-label="Address to block"
+            placeholder="person@example.com"
+          />
+          <button type="submit" className="primary">
+            <Icon name="plus" /> Block
+          </button>
+        </form>
+      </header>
+      <p className="lede">
+        A hard bounce, complaint or unsubscribe at one provider blocks that
+        address at all of them.
+      </p>
+      {rows?.length ? (
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                <th>Address</th>
+                <th>Why</th>
+                <th>Reported by</th>
+                <th>Since</th>
+                <th>
+                  <span className="sr">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.email}>
+                  <td>{row.email}</td>
+                  <td>
+                    <Status value={row.reason} /> {row.detail}
+                  </td>
+                  <td>{row.sourceProvider ?? "You"}</td>
+                  <td>{when(row.createdAt)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() =>
+                        run(async () => {
+                          await api(
+                            `/v1/suppressions/${encodeURIComponent(row.email)}`,
+                            { method: "DELETE" },
+                          );
+                          await load();
+                        }, `${row.email} can get email again`)
+                      }
+                    >
+                      Unblock
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">
+          {rows ? "Nobody is blocked." : "Loading addresses"}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function WebhooksPage({ overview, run }: Shell) {
+  const [created, setCreated] = useState<WebhookRecord | null>(null);
+  return (
+    <section className="sheet page">
+      <header>
+        <h2>Webhooks</h2>
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const url = text(new FormData(form).get("url"));
+            const saved = await run(async () => {
+              setCreated(
+                await api<WebhookRecord>("/v1/webhooks", {
+                  method: "POST",
+                  body: { url },
+                }),
+              );
+            }, "Webhook added");
+            if (saved) form.reset();
+          }}
+        >
+          <input
+            name="url"
+            type="url"
+            required
+            aria-label="Webhook URL"
+            placeholder="https://example.com/hooks/sendpool"
+          />
+          <button type="submit" className="primary">
+            <Icon name="plus" /> Add
+          </button>
+        </form>
+      </header>
+      <p className="lede">
+        Sendpool posts deliveries, bounces and complaints from every provider to
+        these URLs in one format.
+      </p>
+      {overview.webhooks.length ? (
+        <div className="table">
+          <table>
+            <thead>
+              <tr>
+                <th>URL</th>
+                <th>Signing secret</th>
+                <th>Last delivery</th>
+                <th>
+                  <span className="sr">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {overview.webhooks.map((hook) => (
+                <tr key={hook.id}>
+                  <td>{hook.url}</td>
+                  <td>{hook.secret}</td>
+                  <td>
+                    {hook.lastStatus === null ? (
+                      "Not used yet"
+                    ) : hook.lastError ? (
+                      <span className="status bad">{hook.lastError}</span>
+                    ) : (
+                      <span className="status good">{hook.lastStatus}</span>
+                    )}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() =>
+                        run(
+                          () =>
+                            api(`/v1/webhooks/${hook.id}`, {
+                              method: "DELETE",
+                            }),
+                          "Webhook removed",
+                        )
+                      }
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">No webhooks yet.</p>
+      )}
+      {created ? (
+        <Dialog
+          title="Copy the signing secret"
+          onClose={() => setCreated(null)}
+        >
+          <p>This is the only time it is shown in full.</p>
+          <code>{created.secret}</code>
+          <button
+            type="button"
+            className="primary"
+            onClick={() =>
+              run(
+                () => navigator.clipboard.writeText(created.secret),
+                "Secret copied",
+              )
+            }
+          >
+            <Icon name="copy" /> Copy secret
+          </button>
+        </Dialog>
+      ) : null}
+    </section>
+  );
+}

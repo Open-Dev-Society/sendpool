@@ -1,0 +1,265 @@
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+/* Icons share one 24px grid and one stroke, and take their colour from text. */
+const PATHS = {
+  arrow: "M6 18 18 6M9 6h9v9",
+  bell: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
+  calendar:
+    "M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4M8 14h.01M12 14h.01M16 14h.01",
+  check: "m5 12.5 4.5 4.5L19 7.5",
+  chevron: "m5 9 7 7 7-7",
+  clock: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M10 2.5h4",
+  copy: "M9 9h11v11H9zM15 9V4H4v11h5",
+  download:
+    "M12 4v11m-4.5-4L12 15.5 16.5 11M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16",
+  expand: "M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5",
+  mail: "M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5",
+  plus: "M12 5v14M5 12h14",
+  power: "M12 3.5V12M7 6.5a8 8 0 1 0 10 0",
+  refresh: "M5.5 8.5A8 8 0 1 0 12 5H8.5M11 2 8 5l3 3",
+  save: "M4.5 4.5h12l3 3v12h-15zM8 4.5v5h7v-5M7.5 19.5v-6h9v6",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM17 17l3.5 3.5",
+  send: "m4 11.5 16-7-6.5 16-2.5-6.5zM11 14l4-4",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11.5h4M10.5 15h3",
+  x: "M6 6l12 12M18 6 6 18",
+} as const;
+
+export type IconName = keyof typeof PATHS | "dots" | "grid";
+
+export function Icon({ name }: { name: IconName }) {
+  const dots =
+    name === "dots"
+      ? [4.5, 12, 19.5].map((x) => [x, 12, 2.1])
+      : name === "grid"
+        ? [7, 17].flatMap((x) => [7, 17].map((y) => [x, y, 2.6]))
+        : null;
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      {dots ? (
+        dots.map(([x, y, r]) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />
+        ))
+      ) : (
+        <path d={PATHS[name as keyof typeof PATHS]} />
+      )}
+    </svg>
+  );
+}
+
+/** Many providers in, one route out. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="0 0 56 48" aria-hidden="true">
+      <path d="M8 8c16 0 14 16 40 16M8 24h40M8 40c16 0 14-16 40-16" />
+      <circle cx="8" cy="8" r="6.5" />
+      <circle cx="8" cy="24" r="6.5" />
+      <circle cx="8" cy="40" r="6.5" />
+      <circle cx="47" cy="24" r="8" />
+    </svg>
+  );
+}
+
+/** A lettered tile. The colour comes from the provider, so it never changes. */
+export function Avatar({ name, seed }: { name: string; seed: string }) {
+  let hash = 7;
+  for (const char of seed) hash = (hash * 33 + char.charCodeAt(0)) % 3600;
+  return (
+    <span
+      className="avatar"
+      style={{ "--hue": hash % 360 } as CSSProperties}
+      aria-hidden="true"
+    >
+      <span>{(name.trim()[0] ?? "?").toUpperCase()}</span>
+    </span>
+  );
+}
+
+export function Round({
+  icon,
+  label,
+  onClick,
+  outline,
+}: {
+  icon: IconName;
+  label: string;
+  onClick?: () => void;
+  outline?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={outline ? "round outline" : "round"}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+export type MenuItem = {
+  label: string;
+  icon?: IconName;
+  hint?: string;
+  danger?: boolean;
+  onSelect: () => void;
+};
+
+export function Menu({
+  label,
+  className,
+  trigger,
+  items,
+  children,
+  align = "end",
+}: {
+  label: string;
+  className: string;
+  trigger: ReactNode;
+  items?: MenuItem[];
+  children?: ReactNode;
+  align?: "start" | "end";
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      root.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div className="menu" ref={root}>
+      <button
+        type="button"
+        className={className}
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {trigger}
+      </button>
+      <div className={`popover ${align}`} hidden={!open}>
+        {items?.map((item) => (
+          <button
+            type="button"
+            key={item.label}
+            className={item.danger ? "danger" : undefined}
+            onClick={() => {
+              setOpen(false);
+              item.onSelect();
+            }}
+          >
+            {item.icon ? <Icon name={item.icon} /> : null}
+            <span>{item.label}</span>
+            {item.hint ? <small>{item.hint}</small> : null}
+          </button>
+        ))}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Dialog({
+  title,
+  onClose,
+  children,
+  wide,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className={wide ? "wide" : undefined}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="dialog-body">
+        <header>
+          <h2>{title}</h2>
+          <Round icon="x" label="Close" onClick={onClose} />
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  full,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  full?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={full ? "field full" : "field"}>
+      {/* biome-ignore lint/a11y/noLabelWithoutControl: the control is always passed as children */}
+      <label>
+        <span>{label}</span>
+        {children}
+      </label>
+      {hint ? <p className="hint">{hint}</p> : null}
+    </div>
+  );
+}
+
+const compact = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+export const short = (value: number) => compact.format(value);
+export const full = (value: number) => value.toLocaleString("en");
+export const usd = (value: number) =>
+  value.toLocaleString("en", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: Math.abs(value) < 1 && value !== 0 ? 4 : 2,
+  });
+
+export function text(value: FormDataEntryValue | null): string {
+  return value?.toString().trim() ?? "";
+}
+export function numberOrNull(value: FormDataEntryValue | null): number | null {
+  const raw = text(value);
+  return raw ? Number(raw) : null;
+}
