@@ -39,7 +39,7 @@ Up to 100 messages, each routed on its own. **`sendBatch` resolves even when som
 const { data } = await sendpool.emails.sendBatch([first, second]);
 
 data.forEach((item, index) => {
-  if ("error" in item && item.error) console.error(index, item.error.message);
+  if (!("id" in item)) console.error(index, item.error.message);
 });
 ```
 
