@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 import type { Shell } from "./App.tsx";
 import type { ProviderRecord } from "./api.ts";
-import { Card } from "./cards.tsx";
+import { Reading } from "./cards.tsx";
 import { Volume, totals } from "./charts.tsx";
-import { STRATEGY, StrategyPicker } from "./forms.tsx";
+import { StrategyPicker } from "./forms.tsx";
 import { Log } from "./pages.tsx";
 import { nextInLine } from "./routing.ts";
 import { ServiceTable } from "./table.tsx";
@@ -13,7 +13,7 @@ const ROWS = 6;
 
 export function OverviewPage(props: Shell & { onConnect: () => void }) {
   const { overview, stats, onConnect } = props;
-  const { strategy, order } = nextInLine(overview);
+  const { order } = nextInLine(overview);
   const place = (provider: ProviderRecord) => {
     const index = order.indexOf(provider.id);
     return index < 0 ? Number.POSITIVE_INFINITY : index;
@@ -29,7 +29,6 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
       style={{ "--rows": Math.min(sorted.length, ROWS) } as CSSProperties}
     >
       <Bar title="Overview">
-        <Reset />
         <button type="button" className="primary" onClick={onConnect}>
           <Icon name="plus" /> Connect service
         </button>
@@ -37,10 +36,7 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
       <Figures {...props} />
       <section className="routing">
         <header>
-          <div>
-            <h2>Routing order</h2>
-            <p>{STRATEGY[strategy]?.[1]}</p>
-          </div>
+          <h2>Routing order</h2>
           <StrategyPicker {...props} />
         </header>
         <ServiceTable
@@ -69,8 +65,8 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
               </span>
               <span>
                 {sorted.length === 0
-                  ? "Connect your first email service"
-                  : "Add another fallback"}
+                  ? "Connect your first service"
+                  : "Connect another service"}
               </span>
             </button>
           )}
@@ -81,21 +77,6 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
         <Latest {...props} />
       </div>
     </div>
-  );
-}
-
-/** Daily limits reset at 00:00 UTC. The page refreshes often enough to keep this right. */
-function Reset() {
-  const now = new Date();
-  const left = 1440 - (now.getUTCHours() * 60 + now.getUTCMinutes());
-  return (
-    <span className="reset" title="Daily limits reset at 00:00 UTC">
-      Limits reset in{" "}
-      <b>
-        {left >= 60 ? `${Math.floor(left / 60)}h ` : ""}
-        {left % 60}m
-      </b>
-    </span>
   );
 }
 
@@ -130,51 +111,36 @@ function Figures({ overview, stats, savings }: Shell) {
     <a href={`#/p/${encodeURIComponent(provider.id)}`}>{words}</a>
   );
   return (
-    <section className="cards" aria-label="Totals">
-      <Card
-        icon="send"
+    <section className="readings" aria-label="Totals">
+      <Reading
         title="Delivered"
-        note="Last 30 days"
         value={month.sent ? `${(reached * 100).toFixed(1)}%` : "–"}
-        pair={[
-          ["Sent", full(month.sent)],
-          ["Failed tries", full(month.failed)],
-        ]}
         share={reached}
-        shareLabel={`${full(month.delivered)} of ${full(month.sent)} confirmed delivered, ${full(month.bounced)} bounced`}
-      />
-      <Card
-        icon="mail"
+      >
+        of {full(month.sent)} sent in 30 days
+      </Reading>
+      <Reading
         title="Free emails left"
-        note={
-          !free.length && first ? settings(first, "Add limits") : "This month"
-        }
-        value={left < 1e6 ? full(left) : short(left)}
-        pair={[
-          ["Used", full(included - left)],
-          ["Included", full(included)],
-        ]}
+        value={included ? (left < 1e6 ? full(left) : short(left)) : "–"}
         share={included ? left / included : 0}
-        shareLabel={`${full(left)} of ${full(included)} free emails left`}
-      />
-      <Card
-        icon="coin"
+      >
+        {included
+          ? `of ${full(included)} this month`
+          : first
+            ? settings(first, "Add free limits")
+            : "No services yet"}
+      </Reading>
+      <Reading
         title={saved !== null && saved < 0 ? "Extra spent" : "Saved"}
-        note={
-          saved === null && unpriced
-            ? settings(unpriced, "Add prices")
-            : base && saved !== null
-              ? `Against ${base.name}`
-              : "Last 30 days"
-        }
         value={saved === null ? "–" : usd(Math.abs(saved))}
-        pair={[
-          ["Spent", savings && priced ? usd(savings.spent) : "–"],
-          ["Sent free", savings ? full(savings.freeEmails) : "–"],
-        ]}
         share={cheap}
-        shareLabel={`${Math.round(cheap * 100)}% of priced emails went out free`}
-      />
+      >
+        {savings && saved !== null
+          ? `${usd(savings.spent)} spent, ${usd(savings.spent + saved)} with only ${base?.name ?? "one service"}`
+          : unpriced
+            ? settings(unpriced, "Add prices")
+            : "No priced emails yet"}
+      </Reading>
     </section>
   );
 }
@@ -197,7 +163,6 @@ function Latest({ overview, meta, run }: Shell) {
         <Log sends={overview.sends} providers={overview.providers} />
       ) : (
         <div className="first-send">
-          <p>Send your first email from anywhere that can make a request.</p>
           <pre>{snippet}</pre>
           <button
             type="button"

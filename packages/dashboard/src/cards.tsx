@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "./ui.tsx";
 
 // Five by seven dots, one string of five bits per row.
 const GLYPHS: Record<string, string> = {
@@ -40,55 +39,31 @@ function Dots({ value }: { value: string }) {
   return (
     <p className={value === "–" ? "dots none" : "dots"}>
       <span className="sr">{value}</span>
-      <span aria-hidden="true">{before}</span>
+      {before ? <span aria-hidden="true">{before}</span> : null}
       <svg viewBox={`-0.5 -0.5 ${Math.max(1, left - 1)} 7`} aria-hidden="true">
         {lamps}
       </svg>
-      <span aria-hidden="true">{after}</span>
+      {after ? <span aria-hidden="true">{after}</span> : null}
     </p>
   );
 }
 
 const TICKS = 48;
 
-/** One figure with depth: what it is made of below it, and its share in ticks. */
-export function Card({
-  icon,
+/** One figure on the panel: its share in ticks, and one line that explains it. */
+export function Reading({
   title,
-  note,
   value,
-  pair,
   share,
-  shareLabel,
-}: {
-  icon: IconName;
-  title: string;
-  note: ReactNode;
-  value: string;
-  pair: [string, string][];
-  share: number;
-  shareLabel: string;
-}) {
+  children,
+}: { title: string; value: string; share: number; children: ReactNode }) {
   const lit = share > 0 ? Math.max(1, Math.round(share * TICKS)) : 0;
   return (
-    <article className="card">
-      <header>
-        <span className="badge">
-          <Icon name={icon} />
-        </span>
-        <h2>{title}</h2>
-        <span className="pill">{note}</span>
-      </header>
+    <div className="reading">
+      <h2>{title}</h2>
       <Dots value={value} />
-      <dl>
-        {pair.map(([name, count]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="ticks" role="img" aria-label={shareLabel}>
+      <p>{children}</p>
+      <div className="ticks" aria-hidden="true">
         {Array.from({ length: TICKS }, (_, index) => (
           <i
             // biome-ignore lint/suspicious/noArrayIndexKey: a tick is its place
@@ -99,6 +74,6 @@ export function Card({
           />
         ))}
       </div>
-    </article>
+    </div>
   );
 }

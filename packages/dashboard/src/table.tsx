@@ -9,7 +9,7 @@ import {
 import { Health, Meter, totals } from "./charts.tsx";
 import { Avatar } from "./logos.tsx";
 import { isCooling, nextInLine } from "./routing.ts";
-import { clock, full, short } from "./ui.tsx";
+import { Icon, clock, full, short } from "./ui.tsx";
 
 export function stateOf(provider: ProviderRecord): [string, string] {
   if (!provider.enabled) return ["Off", "off"];
@@ -33,7 +33,6 @@ export function ServiceTable({
   children?: ReactNode;
 }) {
   const { strategy, order } = nextInLine(overview);
-  const everything = totals(stats, 29).sent;
   return (
     <div className="scroller">
       <div className={ranked ? "services ranked" : "services"}>
@@ -43,12 +42,13 @@ export function ServiceTable({
               <i className="source" />
             </span>
           ) : null}
-          <span>{ranked ? <b>POST /emails</b> : "Service"}</span>
+          <span>{ranked ? "Your app" : "Service"}</span>
           <span>30-day health</span>
-          <span>Free emails left</span>
-          <span>Daily limit</span>
+          <span>Free this month</span>
+          <span title="Resets at 00:00 UTC">Today</span>
           <span className="end">Price now</span>
-          <span className="end">Sent, 30 days</span>
+          <span className="end">Sent</span>
+          <span />
         </div>
         {providers.map((provider) => {
           const mine = stats.filter((stat) => stat.provider === provider.id);
@@ -57,6 +57,12 @@ export function ServiceTable({
           const first =
             strategy === "round-robin" ? position >= 0 : position === 0;
           const [state, tone] = stateOf(provider);
+          const note =
+            tone !== "good"
+              ? state
+              : ranked && position < 0
+                ? "Not in this route"
+                : null;
           return (
             <a
               key={provider.id}
@@ -72,30 +78,24 @@ export function ServiceTable({
                 <Avatar name={provider.name} seed={seedOf(provider)} />
                 <span>
                   <strong>{provider.name}</strong>
-                  <small title={provider.lastError ?? undefined}>
-                    <span className={`dot ${tone}`} />
-                    <span className="cut">
-                      {ranked && position < 0 && tone === "good"
-                        ? "Not in this route"
-                        : state}
-                    </span>
-                  </small>
+                  {note ? (
+                    <small title={provider.lastError ?? undefined}>
+                      <span className={`dot ${tone}`} />
+                      <span className="cut">{note}</span>
+                    </small>
+                  ) : null}
                 </span>
-                {first && ranked ? (
-                  <em>{strategy === "round-robin" ? "In rotation" : "Next"}</em>
-                ) : null}
+                {first && ranked ? <span className="sr">Next</span> : null}
               </span>
               {/* On a phone the head row is gone, so each figure carries its label. */}
               <Health stats={mine} />
               <Allowance provider={provider} />
               <DailyLimit provider={provider} />
               <Price provider={provider} />
-              <span className="end num" data-label="Sent, 30 days">
+              <span className="end num sent" data-label="Sent">
                 {full(sent)}
-                <small>
-                  {everything ? Math.round((sent / everything) * 100) : 0}%
-                </small>
               </span>
+              <Icon name="chevron" />
             </a>
           );
         })}
@@ -110,7 +110,7 @@ function Allowance({ provider }: { provider: ProviderRecord }) {
   if (included <= 0)
     return (
       <span className="quota none" data-label="Free left">
-        None entered
+        Not set
       </span>
     );
   const left = Math.max(0, included - provider.monthlyUsed);
@@ -129,12 +129,12 @@ function DailyLimit({ provider }: { provider: ProviderRecord }) {
   const { dailyLimit: limit, dailyUsed: used } = provider;
   if (limit === null)
     return (
-      <span className="quota none" data-label="Daily limit">
-        {full(used)} today, no limit
+      <span className="quota none" data-label="Today">
+        {full(used)}
       </span>
     );
   return (
-    <span className="quota" data-label="Daily limit">
+    <span className="quota" data-label="Today">
       <span className="num">
         {full(used)} <small>of {(limit < 100_000 ? full : short)(limit)}</small>
       </span>

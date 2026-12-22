@@ -48,13 +48,7 @@
   --coral: #f4605f;
   --coral-text: #fb9490;
   --coral-fill: #2a1414;
-  --glass: linear-gradient(
-    180deg,
-    #313235 0%,
-    #252628 24%,
-    #232425 88%,
-    #353639 100%
-  );
+  --glass: #292a2d;
   --sans: "Instrument Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
   --gutter: 24px;
@@ -124,8 +118,7 @@ a {
 }
 code,
 pre,
-.endpoint p,
-.row.head b {
+.endpoint p {
   font: 12px / 1.6 var(--mono);
   font-variant-ligatures: none;
 }
@@ -245,9 +238,7 @@ button[aria-disabled="true"] {
 .primary {
   border: 0;
   color: #141416;
-  background: linear-gradient(180deg, #fff 0%, #f6f6f7 45%, #d3d3d8 100%);
-  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgb(20 20 30 / 18%), 0 8px
-    18px rgb(0 0 0 / 50%);
+  background: #f4f4f5;
 }
 .destroy {
   border-color: rgb(from var(--coral) r g b / 55%);
@@ -591,13 +582,6 @@ main:focus {
   width: 14px;
   height: 14px;
 }
-.reset {
-  margin-right: 8px;
-  color: var(--dim);
-}
-.reset b {
-  color: #fff;
-}
 .lede {
   max-width: 150ch;
   padding: 16px var(--gutter);
@@ -652,16 +636,13 @@ main:focus {
 .dot.good,
 .status.good::before {
   background: var(--mint);
-  box-shadow: 0 0 8px rgb(from var(--mint) r g b / 50%);
 }
 .dot.warn {
   background: var(--amber);
-  box-shadow: 0 0 8px rgb(from var(--amber) r g b / 50%);
 }
 .dot.bad,
 .status.bad::before {
   background: var(--coral);
-  box-shadow: 0 0 8px rgb(from var(--coral) r g b / 50%);
 }
 .state,
 .status {
@@ -688,37 +669,30 @@ main:focus {
   white-space: normal;
 }
 
-/* Cards: light coming up through water, with the figure in lamps above it. */
-.cards {
-  display: grid;
-  gap: 12px;
-  flex: none;
-  padding: calc(16px - 4 * var(--tight));
-  border-bottom: 1px solid var(--line);
-}
-.card {
+/* The one deep thing on the page: light coming up through water, and the
+   figures in lamps above it. Everything around it is flat. */
+.readings {
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: calc(16px - 5 * var(--tight));
-  border-radius: 22px;
-  color: #fff;
+  display: grid;
+  gap: 32px 56px;
+  flex: none;
+  margin: calc(16px - 6 * var(--tight));
+  padding: calc(24px - 10 * var(--tight)) 28px;
+  border-radius: 20px;
   background: radial-gradient(
-      78% 30% at 50% 106%,
-      rgb(214 236 255 / 95%),
-      rgb(120 186 255 / 60%) 45%,
+      64% 34% at 50% 108%,
+      rgb(214 236 255 / 90%),
+      rgb(120 186 255 / 55%) 45%,
       transparent
-    ), radial-gradient(60% 80% at 0% 45%, rgb(150 180 215 / 20%), transparent),
-    radial-gradient(60% 80% at 100% 45%, rgb(150 180 215 / 20%), transparent),
+    ), radial-gradient(36% 80% at 0% 45%, rgb(150 180 215 / 18%), transparent),
+    radial-gradient(36% 80% at 100% 45%, rgb(150 180 215 / 18%), transparent),
     linear-gradient(180deg, #0b1119 0%, #0b2142 36%, #0c3d86 70%, #1c66cc 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 0 0 1px
-    rgb(255 255 255 / 9%), 0 18px 40px -18px rgb(43 127 228 / 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
   overflow: hidden;
 }
 /* Grain, so the light never bands. */
-.card::after {
+.readings::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -727,104 +701,48 @@ main:focus {
   mix-blend-mode: overlay;
   opacity: 0.35;
 }
-.card header {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-.card h2 {
-  flex: 1;
+.reading {
   min-width: 0;
+}
+.reading h2 {
   font-size: 15px;
   font-weight: 500;
 }
-.badge,
-.pill {
-  flex: none;
-  background: rgb(255 255 255 / 13%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
-}
-.badge {
-  display: grid;
-  place-items: center;
-  width: calc(34px - 6 * var(--tight));
-  height: calc(34px - 6 * var(--tight));
-  border-radius: 50%;
-}
-.badge .icon {
-  width: 15px;
-  height: 15px;
-}
-.pill {
-  max-width: 60%;
+.reading > p:not(.dots) {
   overflow: hidden;
-  padding: 5px 12px;
-  border-radius: 99px;
-  font-size: 12.5px;
-  line-height: 18px;
+  color: rgb(255 255 255 / 86%);
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pill:has(a) {
-  padding: 0;
-}
-.pill a {
-  display: block;
-  padding: 5px 12px;
-  border-radius: 99px;
-  text-decoration: none;
+.reading a {
+  text-underline-offset: 4px;
 }
 .dots {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
   gap: 9px;
-  margin: calc(12px - 9 * var(--tight)) 0 calc(8px - 6 * var(--tight));
+  margin: calc(14px - 6 * var(--tight)) 0 calc(12px - 6 * var(--tight));
   font-size: 22px;
   line-height: 20px;
 }
 .dots svg {
-  height: calc(54px - 14 * var(--tight));
-  max-width: 80%;
+  height: calc(56px - 16 * var(--tight));
+  max-width: 85%;
   fill: #fff;
-  filter: drop-shadow(0 0 7px rgb(190 224 255 / 45%));
 }
 .dots.none {
-  opacity: 0.55;
-}
-.card dl {
-  display: flex;
-  justify-content: space-between;
-}
-.card dl > div {
-  display: flex;
-  flex-direction: column-reverse;
-}
-.card dl > div + div {
-  text-align: right;
-}
-.card dt {
-  color: rgb(255 255 255 / 84%);
-  font-size: 12.5px;
-  line-height: 17px;
-}
-.card dd {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: -0.01em;
+  opacity: 0.5;
 }
 .ticks {
   display: flex;
-  align-items: stretch;
   justify-content: space-between;
-  height: calc(20px - 7 * var(--tight));
-  margin-top: calc(11px - 4 * var(--tight));
+  height: calc(20px - 6 * var(--tight));
+  margin-top: calc(14px - 5 * var(--tight));
 }
 .ticks i {
   width: 3px;
-  border-radius: 1.5px;
+  border-radius: 1px;
   background: rgb(255 255 255 / 20%);
 }
 .ticks .lit,
@@ -833,8 +751,6 @@ main:focus {
 }
 .ticks .now {
   width: 9px;
-  border-radius: 2px;
-  box-shadow: 0 0 10px rgb(255 255 255 / 70%);
 }
 
 /* Figures: hairlines are the list's own ground showing through its gaps. */
@@ -899,11 +815,6 @@ main:focus {
   padding: calc(18px - 6 * var(--tight)) var(--gutter)
     calc(8px - 4 * var(--tight));
 }
-.routing > header p {
-  color: var(--dim);
-  font-size: 12px;
-  line-height: 18px;
-}
 .segments {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -935,12 +846,12 @@ main:focus {
   scrollbar-width: none;
 }
 .services {
-  --cols: minmax(0, 1fr) 222px 122px 134px 72px 104px;
-  min-width: 1038px;
+  --cols: minmax(0, 1fr) 222px 122px 122px 72px 60px 14px;
+  min-width: 960px;
 }
 .services.ranked {
-  --cols: 36px minmax(0, 1fr) 222px 122px 134px 72px 104px;
-  min-width: 1090px;
+  --cols: 36px minmax(0, 1fr) 222px 122px 122px 72px 60px 14px;
+  min-width: 1010px;
 }
 .row {
   display: grid;
@@ -979,13 +890,10 @@ main:focus {
   font-size: 12.5px;
   font-weight: 400;
 }
-.row:not(.head) > .end:last-child {
+.row .sent {
   color: #fff;
   font-weight: 600;
   white-space: nowrap;
-}
-.row > .end:last-child small {
-  margin-left: 8px;
 }
 /* The line every email follows until a service accepts it. */
 .stop {
@@ -1042,7 +950,7 @@ main:focus {
 }
 .first .stop i {
   border-color: var(--accent);
-  color: #2a0617;
+  color: #06182c;
   background: var(--accent);
 }
 .out > :not(.stop, .service) {
@@ -1077,22 +985,15 @@ main:focus {
   display: flex;
   align-items: center;
   gap: 7px;
-  /* Room for the dot's glow inside the clipped line. */
-  margin-left: -8px;
-  padding-left: 8px;
   color: var(--cell);
   line-height: calc(17px - 1 * var(--tight));
 }
-.service em {
-  flex: none;
-  padding: 2px 7px;
-  border: 1px solid var(--accent-edge);
-  border-radius: 7px;
-  color: var(--accent-text);
-  background: var(--accent-fill);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
+/* Says the row opens, before anyone points at it. */
+.row > .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+  rotate: -90deg;
 }
 .health {
   display: flex;
@@ -1111,15 +1012,12 @@ main:focus {
 }
 .health .good {
   background: var(--mint);
-  box-shadow: 0 0 10px rgb(from var(--mint) r g b / 60%);
 }
 .health .warn {
   background: var(--amber);
-  box-shadow: 0 0 10px rgb(from var(--amber) r g b / 60%);
 }
 .health .bad {
   background: var(--coral);
-  box-shadow: 0 0 10px rgb(from var(--coral) r g b / 60%);
 }
 .health small {
   color: inherit;
@@ -1309,12 +1207,6 @@ main:focus {
 .bar-part {
   flex: none;
   height: max(5px, round(var(--size), 5px));
-  background: linear-gradient(
-    var(--tone),
-    color-mix(in srgb, var(--tone) 52%, var(--panel))
-  );
-}
-.bar-part.failed {
   background: var(--tone);
 }
 .tip {
@@ -1710,14 +1602,12 @@ figcaption {
 .took .glass,
 .good:not(.sent) > .to .glass {
   border-color: rgb(from var(--mint) r g b / 75%);
-  box-shadow: 0 0 56px -4px rgb(from var(--mint) r g b / 42%);
 }
 .good:not(.sent) > .to .well {
   color: var(--mint);
 }
 .bad:not(.failed) > .to .glass {
   border-color: rgb(from var(--coral) r g b / 75%);
-  box-shadow: 0 0 56px -4px rgb(from var(--coral) r g b / 42%);
 }
 .bad:not(.failed) > .to .well {
   color: var(--coral);
@@ -2402,7 +2292,7 @@ dialog .well:has(> .picker) > input {
   }
   .primary:hover,
   .primary[aria-disabled="true"]:hover {
-    background: linear-gradient(180deg, #fff 0%, #f6f6f7 45%, #d3d3d8 100%);
+    background: #f4f4f5;
     filter: brightness(0.93);
   }
   .destroy:hover {
@@ -2492,7 +2382,7 @@ dialog .well:has(> .picker) > input {
 }
 
 @media (min-width: 900px) {
-  .cards {
+  .readings {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -2527,7 +2417,7 @@ dialog .well:has(> .picker) > input {
 
 @media (min-width: 1280px) {
   .overview {
-    --tall: 806px;
+    --tall: 762px;
     --tight: clamp(
       0px,
       (var(--tall) + 62px * var(--rows) - 100dvh) /
@@ -2787,9 +2677,6 @@ dialog .well:has(> .picker) > input {
     white-space: normal;
   }
   .overview .bar h1 {
-    flex-basis: 100%;
-  }
-  .overview .reset {
     flex-basis: 100%;
   }
   .bar > input,

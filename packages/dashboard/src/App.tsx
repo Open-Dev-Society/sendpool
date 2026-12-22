@@ -346,8 +346,12 @@ function Side({
                     >
                       <Avatar name={provider.name} seed={seedOf(provider)} />
                       <span className="cut">{provider.name}</span>
-                      <span className={`dot ${tone}`} />
-                      <span className="sr">{state}</span>
+                      {tone === "good" ? null : (
+                        <>
+                          <span className={`dot ${tone}`} />
+                          <span className="sr">{state}</span>
+                        </>
+                      )}
                     </a>
                   );
                 })}
@@ -466,11 +470,7 @@ function Login({
       >
         <Brand />
         <div className="well">
-          <h1>Open the console</h1>
-          <p>
-            Use the same API key as your apps. It stays in this browser and is
-            only sent to your own Sendpool.
-          </p>
+          <h1>Sign in</h1>
           <Field label="API key">
             <input
               name="key"
@@ -487,7 +487,7 @@ function Login({
             </p>
           ) : null}
           <button type="submit" className="primary">
-            Continue
+            Sign in
           </button>
         </div>
       </form>
