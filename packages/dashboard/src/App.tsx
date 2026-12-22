@@ -204,7 +204,8 @@ export function App() {
   const selected = data.overview.providers.find((item) => item.id === argument);
   const connect = () => setConnecting(true);
   return (
-    <div className={page ? "app" : "app home"}>
+    <div className="app">
+      <TopBar stale={stale} />
       <Side
         {...shell}
         page={page}
@@ -264,11 +265,42 @@ function Side({
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
+  const side = useRef<HTMLElement>(null);
+  const close = () => {
+    if (side.current?.matches(":popover-open")) side.current.hidePopover();
+  };
+  useEffect(() => {
+    // Turned sideways or resized, the menu is a column again.
+    const wide = matchMedia("(min-width: 1024px)");
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  });
   return (
-    <aside className="side">
+    // Below 1024px this is a menu that slides in; above it, the popover never opens.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: only follows the links inside, which take keys
+    <aside
+      ref={side}
+      id="menu"
+      className="side"
+      popover="auto"
+      onClick={(event) => {
+        if ((event.target as Element).closest("a")) close();
+      }}
+    >
       <DigitField glow="side" rim />
       <div className="glass">
-        <Brand />
+        <header>
+          <Brand />
+          <button
+            type="button"
+            className="bare"
+            aria-label="Close menu"
+            popoverTarget="menu"
+            popoverTargetAction="hide"
+          >
+            <Icon name="x" />
+          </button>
+        </header>
         <div className="well">
           <nav aria-label="Pages">
             {PAGES.map(([id, name, icon]) => (
@@ -353,6 +385,29 @@ function Side({
         </Menu>
       </footer>
     </aside>
+  );
+}
+
+/** Phones and tablets: the name, and the button that brings the menu in. */
+function TopBar({ stale }: { stale: string }) {
+  return (
+    <div className="topbar">
+      <div>
+        <DigitField glow="side" rim />
+        <div className="glass">
+          <Brand />
+          {stale ? <span className="late">Not updating</span> : null}
+          <button
+            type="button"
+            className="bare"
+            aria-label="Open menu"
+            popoverTarget="menu"
+          >
+            <Icon name="menu" />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

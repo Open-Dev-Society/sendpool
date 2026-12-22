@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 const CELL = 7;
-export const GLYPHS = "0123456789AB";
+const GLYPHS = "0123456789AB";
 const LEVELS = 24;
 const FPS = 12;
 type Glow = { x: number; y: number; rx: number; ry: number; k: number };

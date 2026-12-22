@@ -367,6 +367,7 @@ input[type="checkbox"]:checked {
   padding: 12px;
 }
 .side,
+.topbar > div,
 .gate > div {
   position: relative;
   isolation: isolate;
@@ -379,10 +380,23 @@ input[type="checkbox"]:checked {
 .side {
   /* Its menus open over the panel beside it. */
   z-index: 5;
+  /* It is a popover for phones: undo what the browser gives one. */
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  color: inherit;
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
   padding: 16px;
+}
+.side > .glass > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .side > .glass:not(footer) {
   display: flex;
@@ -1151,32 +1165,28 @@ main:focus {
 .day {
   position: relative;
 }
-/* A quiet day prints its zero. */
-.zero {
+/* A column of lamps on one grid, lit up to the day's count. */
+.lamps {
   position: absolute;
-  inset: auto 0 5px;
-  color: #8a5a6d;
-  font-size: 8px;
-  line-height: 8px;
-  text-align: center;
+  inset: 0 0 1px auto;
+  width: min(17px, 100% - 3px);
+  background: rgb(255 255 255 / 4%);
+  mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 5px);
 }
 .bar-part {
+  --from: round(var(--start), 5px);
   position: absolute;
-  right: 0;
-  width: min(17px, 100% - 1px);
-  min-height: 2px;
-  padding-left: 2px;
-  border-top: 2px solid var(--tone);
-  border-radius: 3px 3px 0 0;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 18%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 25%, transparent);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  line-height: 8px;
-  text-align: center;
-  overflow: hidden;
+  inset: auto 0 var(--from);
+  height: max(5px, round(var(--end), 5px) - var(--from));
+  background: linear-gradient(
+    var(--tone),
+    color-mix(in srgb, var(--tone) 52%, #0d0d0f)
+  );
+}
+/* Even one failure in a busy day keeps a lamp. */
+.bar-part.failed {
+  z-index: 1;
+  background: var(--tone);
 }
 .tip {
   position: absolute;
@@ -2139,6 +2149,10 @@ dialog .well:has(> .picker) > input {
 
 /* The app fills the window. The panel scrolls, the page never does. */
 @media (min-width: 1024px) {
+  .topbar,
+  .side > .glass > header > .bare {
+    display: none;
+  }
   .app {
     grid-template: minmax(0, 1fr) / 252px minmax(0, 1fr);
     height: 100dvh;
@@ -2230,33 +2244,67 @@ dialog .well:has(> .picker) > input {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
-  .home .side {
-    gap: 90px;
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: -12px -12px -14px;
+    padding: 12px 12px 14px;
+    background: linear-gradient(var(--bg) 80%, transparent);
   }
-  .connected > div {
-    max-height: 325px;
-  }
-  /* Past the Overview, the panel folds to one row so the page comes first. */
-  .app:not(.home) .side {
+  .topbar > div {
+    display: block;
     padding: 12px;
   }
-  .app:not(.home) :is(.connected, .side footer) {
+  .topbar .glass {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .topbar .brand {
+    flex: 1;
+    padding-block: 9px;
+  }
+  .topbar .bare .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .late {
+    color: var(--amber);
+    font-size: 12px;
+  }
+  .side {
+    position: fixed;
+    inset: 12px auto 12px 12px;
+    width: min(300px, 100vw - 76px);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 70%);
+    translate: calc(-100% - 24px);
+    transition: translate 260ms cubic-bezier(0.2, 0, 0, 1), overlay 260ms
+      allow-discrete, display 260ms allow-discrete;
+  }
+  .side:not(:popover-open) {
     display: none;
   }
-  .app:not(.home) .side nav:not(.connected) {
-    display: flex;
-    justify-content: space-between;
+  .side:popover-open {
+    translate: 0;
+    animation: slide 260ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .side::backdrop {
+    background: rgb(4 3 5 / 74%);
+    opacity: 0;
+    transition: opacity 260ms, overlay 260ms allow-discrete, display 260ms
+      allow-discrete;
+  }
+  .side:popover-open::backdrop {
+    opacity: 1;
+    animation: fade 260ms;
+  }
+  html:has(.side:popover-open) {
+    overflow: hidden;
   }
 }
 
 @media (max-width: 767px) {
-  .app:not(.home) .side nav a:not([aria-current]) span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   /* A finger needs 40px. */
   .side nav a,
   .segments button,
@@ -2350,19 +2398,6 @@ dialog .well:has(> .picker) > input {
   .picker ul,
   .route {
     grid-template-columns: minmax(0, 1fr);
-  }
-  /* Six equal icons. The page's name is the heading right below. */
-  .app:not(.home) .side nav a {
-    flex: 1;
-    justify-content: center;
-    padding: 0;
-  }
-  .app:not(.home) .side nav a span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   /* Names that differ only at their end are shown in full. */
   .picker button {
@@ -2511,6 +2546,17 @@ dialog .well:has(> .picker) > input {
     content: attr(data-label);
     flex: none;
     color: var(--dim);
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: calc(-100% - 24px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 
