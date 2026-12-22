@@ -367,7 +367,7 @@ export const smtpServices: SmtpService[] = [
       monthly: 3000,
       asOf: AS_OF,
       source: "https://lettr.com/pricing/",
-      note: "Free plan for transactional email.",
+      note: "Free plan for transactional email, with one sending domain.",
     },
   },
   {
@@ -726,6 +726,13 @@ export const smtpServices: SmtpService[] = [
       "https://docs.oracle.com/en-us/iaas/Content/Email/Tasks/configuresmtpconnection.htm",
     asOf: AS_OF,
     note: "The console shows your region's public endpoint under SMTP sending information.",
+    preset: {
+      monthly: 3000,
+      asOf: AS_OF,
+      source:
+        "https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm",
+      note: "Always Free allowance. Accounts still on the free trial can send only 200 in 24 hours.",
+    },
   },
   {
     id: "scaleway-tem",
@@ -829,6 +836,12 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP login and password from your account.",
     docsUrl: "https://dashamail.ru/smtp/",
     asOf: AS_OF,
+    preset: {
+      monthly: 2000,
+      asOf: AS_OF,
+      source: "https://dashamail.ru/pricing/",
+      note: "Free plan for up to 100 contacts. SMTP is off until DashaMail support turns it on, and DashaMail can refuse the plan.",
+    },
   },
   {
     id: "engagelab-sg",
@@ -840,6 +853,12 @@ export const smtpServices: SmtpService[] = [
     username: "The API_USER, and its API_KEY.",
     docsUrl: "https://www.engagelab.com/docs/email/smtp/access-via-smtp",
     asOf: AS_OF,
+    preset: {
+      daily: 50,
+      asOf: AS_OF,
+      source: "https://www.engagelab.com/pricing",
+      note: "Free for registered accounts. The page gives no end date.",
+    },
   },
   {
     id: "engagelab-tr",
@@ -851,6 +870,12 @@ export const smtpServices: SmtpService[] = [
     username: "The API_USER, and its API_KEY.",
     docsUrl: "https://www.engagelab.com/docs/email/smtp/access-via-smtp",
     asOf: AS_OF,
+    preset: {
+      daily: 50,
+      asOf: AS_OF,
+      source: "https://www.engagelab.com/pricing",
+      note: "Free for registered accounts. The page gives no end date.",
+    },
   },
   {
     id: "envialosimple",
