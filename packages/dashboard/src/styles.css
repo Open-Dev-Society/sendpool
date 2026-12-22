@@ -64,6 +64,8 @@
   background: var(--bg);
   color-scheme: dark;
   font: 13px / 1.5 var(--mono);
+  /* Addresses and ids are read letter by letter. */
+  font-variant-ligatures: none;
   scrollbar-color: #3a3a40 transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -122,6 +124,7 @@ a {
 code,
 pre {
   font: 12px / 1.6 var(--mono);
+  font-variant-ligatures: none;
 }
 i,
 em {
@@ -308,9 +311,8 @@ select {
 }
 input:not([type="checkbox"]):focus,
 select:focus {
-  border-color: var(--pink-edge);
   outline: 2px solid var(--pink);
-  outline-offset: 2px;
+  outline-offset: -1px;
 }
 input:not([type="checkbox"]):focus:not(:focus-visible),
 select:focus:not(:focus-visible) {
@@ -375,6 +377,8 @@ input[type="checkbox"]:checked {
   background: #0b0208;
 }
 .side {
+  /* Its menus open over the panel beside it. */
+  z-index: 5;
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
@@ -587,7 +591,7 @@ main:focus {
   color: #fff;
 }
 .lede {
-  max-width: 88ch;
+  max-width: 150ch;
   padding: 16px var(--gutter);
   color: var(--dim);
 }
@@ -611,6 +615,19 @@ main:focus {
 .tile svg {
   width: 56%;
   height: 56%;
+}
+.tile img {
+  display: block;
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+}
+.tile .fill {
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  margin: -1px;
+  border-radius: inherit;
+  object-fit: cover;
 }
 .connected .tile {
   --size: 23px;
@@ -1319,6 +1336,12 @@ figcaption {
   border-color: rgb(255 111 91 / 55%);
   color: var(--coral-text);
   background: var(--coral-fill);
+}
+.missed .tile .fill {
+  /* Leaves the coral edge showing. */
+  width: 100%;
+  height: 100%;
+  margin: 0;
 }
 .missed:not(:last-child)::after {
   content: "";
@@ -2144,6 +2167,13 @@ dialog .well:has(> .picker) > input {
   .overview:has(.split) {
     --tall: 676px;
   }
+  /* A long service name can't stretch the row. */
+  .overview .note:not(:has(.split)) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .overview .figures {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -2186,6 +2216,9 @@ dialog .well:has(> .picker) > input {
 }
 
 @media (max-width: 1023px) {
+  th:first-child {
+    width: 26%;
+  }
   .app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
@@ -2203,7 +2236,7 @@ dialog .well:has(> .picker) > input {
   .app:not(.home) :is(.connected, .side footer) {
     display: none;
   }
-  .app:not(.home) .side nav {
+  .app:not(.home) .side nav:not(.connected) {
     display: flex;
     justify-content: space-between;
   }
@@ -2226,8 +2259,12 @@ dialog .well:has(> .picker) > input {
     font-size: 16px;
   }
   .bar h1 {
-    flex: 1 0 auto;
     max-width: 100%;
+  }
+  .bar .state {
+    flex: 1;
+    margin: 0;
+    white-space: normal;
   }
   .overview .bar h1 {
     flex-basis: 100%;
@@ -2286,6 +2323,9 @@ dialog .well:has(> .picker) > input {
   td .link {
     text-align: left;
     white-space: normal;
+  }
+  td:not(:first-child, [data-label]) {
+    justify-content: flex-end;
   }
   td[data-label]::before {
     content: attr(data-label);

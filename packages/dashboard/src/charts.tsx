@@ -183,7 +183,7 @@ export function Health({ stats }: { stats: DailyStat[] }) {
   const { sent, failed } = totals(stats, 29);
   const rate = sent + failed ? (sent / (sent + failed)) * 100 : null;
   const label =
-    rate === null ? "No traffic" : `${rate.toFixed(rate === 100 ? 0 : 1)}%`;
+    rate === null ? "None" : `${rate.toFixed(rate === 100 ? 0 : 1)}%`;
   return (
     <span
       className="health"

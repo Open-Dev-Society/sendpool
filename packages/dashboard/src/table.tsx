@@ -9,7 +9,7 @@ import {
 import { Health, Meter, totals } from "./charts.tsx";
 import { Avatar } from "./logos.tsx";
 import { isCooling, nextInLine } from "./routing.ts";
-import { clock, full } from "./ui.tsx";
+import { clock, full, short } from "./ui.tsx";
 
 export function stateOf(provider: ProviderRecord): [string, string] {
   if (!provider.enabled) return ["Off", "off"];
@@ -74,9 +74,11 @@ export function ServiceTable({
                   <strong>{provider.name}</strong>
                   <small title={provider.lastError ?? undefined}>
                     <span className={`dot ${tone}`} />
-                    {ranked && position < 0 && tone === "good"
-                      ? "Not in this route"
-                      : state}
+                    <span className="cut">
+                      {ranked && position < 0 && tone === "good"
+                        ? "Not in this route"
+                        : state}
+                    </span>
                   </small>
                 </span>
                 {first && ranked ? (
@@ -109,7 +111,8 @@ function Allowance({ provider }: { provider: ProviderRecord }) {
   return (
     <span className="quota">
       <span className="num">
-        {full(left)} <small>of {full(included)}</small>
+        {full(left)}{" "}
+        <small>of {(included < 100_000 ? full : short)(included)}</small>
       </span>
       <Meter value={left} max={included} tone="free" />
     </span>
@@ -123,7 +126,7 @@ function DailyLimit({ provider }: { provider: ProviderRecord }) {
   return (
     <span className="quota">
       <span className="num">
-        {full(used)} <small>of {full(limit)}</small>
+        {full(used)} <small>of {(limit < 100_000 ? full : short)(limit)}</small>
       </span>
       <Meter value={used} max={limit} tone="ink" />
     </span>

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import manifest from "./logos/manifest.json";
 import { Icon } from "./ui.tsx";
 
 /**
@@ -112,14 +113,38 @@ function markFor(id: string) {
   return key ? MARKS[key] : undefined;
 }
 
+/** Logo files. A "mark" sits inside the tile, a "fill" is the whole tile. */
+type LogoFile = { file: string; kind: "mark" | "fill"; ids?: string[] };
+const FILES = import.meta.glob<string>("./logos/*.{svg,webp}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+const LOGOS = new Map<string, { src: string; kind: LogoFile["kind"] }>();
+for (const [key, logo] of Object.entries<LogoFile>(manifest)) {
+  const src = FILES[`./logos/${logo.file}`];
+  if (src)
+    for (const id of [key, ...(logo.ids ?? [])])
+      LOGOS.set(id, { src, kind: logo.kind });
+}
+
 /** The service's own mark where one is freely licensed, otherwise its initial. `seed` is seedOf(provider). */
 export function Avatar({ name, seed }: { name: string; seed: string }) {
   // Gradient ids must differ between copies, or hiding one blanks the others.
   const unique = useId();
+  const logo = LOGOS.get(seed);
   const mark = markFor(seed);
   return (
     <span className="tile" aria-hidden="true">
-      {Array.isArray(mark) ? (
+      {logo ? (
+        <img
+          className={logo.kind}
+          src={logo.src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+      ) : Array.isArray(mark) ? (
         <svg
           viewBox={mark[0]}
           role="presentation"
@@ -136,6 +161,8 @@ export function Avatar({ name, seed }: { name: string; seed: string }) {
         </svg>
       ) : seed === "smtp" ? (
         <Icon name="mail" />
+      ) : seed === "mock" ? (
+        <Icon name="flask" />
       ) : (
         (name.trim()[0] ?? "?").toUpperCase()
       )}

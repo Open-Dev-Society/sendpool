@@ -10,6 +10,7 @@ const TYPES: Record<string, string> = {
   ".map": "application/json",
   ".woff2": "font/woff2",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
 };
 

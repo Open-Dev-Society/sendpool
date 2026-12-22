@@ -19,5 +19,7 @@ export default defineConfig({
     target: "es2022",
     outDir: "dist",
     sourcemap: true,
+    // Over a hundred logos: load the few in view, not all of them in the script.
+    assetsInlineLimit: (file) => (file.includes("/logos/") ? false : undefined),
   },
 });

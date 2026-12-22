@@ -42,6 +42,8 @@ export function DigitField({
     let left = 0;
     let top = 0;
     let time = 0;
+    // The level each cell shows, so a frame repaints only what changed.
+    let shown = new Int8Array(0);
 
     const ink = () => {
       atlas.width = size * LEVELS;
@@ -60,8 +62,13 @@ export function DigitField({
       }
     };
 
-    const draw = () => {
+    const repaint = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      shown = new Int8Array(cols * rows).fill(-1);
+      draw();
+    };
+
+    const draw = () => {
       const now = GLOWS[glow].map((g, i) => ({
         ...g,
         x: g.x + 0.05 * Math.sin(time * 0.31 + i * 2.1),
@@ -91,19 +98,16 @@ export function DigitField({
             const e = ((wu - g.x) / g.rx) ** 2 + ((ww - g.y) / g.ry) ** 2;
             if (e < 7) v += g.k * Math.exp(-e * 0.8);
           }
-          if (v < 0.02) continue;
-          const level = Math.min(LEVELS - 1, Math.floor(v * LEVELS));
-          ctx.drawImage(
-            atlas,
-            level * size,
-            0,
-            size,
-            size,
-            left + c * size,
-            top + r * size,
-            size,
-            size,
-          );
+          const level =
+            v < 0.02 ? -1 : Math.min(LEVELS - 1, Math.floor(v * LEVELS));
+          const cell = r * cols + c;
+          if (level === shown[cell]) continue;
+          shown[cell] = level;
+          const x = left + c * size;
+          const y = top + r * size;
+          ctx.clearRect(x, y, size, size);
+          if (level >= 0)
+            ctx.drawImage(atlas, level * size, 0, size, size, x, y, size, size);
         }
       }
     };
@@ -115,7 +119,7 @@ export function DigitField({
       rows = Math.floor(canvas.height / size);
       left = Math.floor((canvas.width - cols * size) / 2);
       top = Math.floor((canvas.height - rows * size) / 2);
-      draw();
+      repaint();
     };
 
     let gone = false;
@@ -125,7 +129,7 @@ export function DigitField({
       .then(() => {
         if (gone) return;
         ink();
-        draw();
+        repaint();
       })
       .catch(() => undefined);
 
