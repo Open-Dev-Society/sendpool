@@ -16,7 +16,7 @@ Include what you ran, the version, and whether the bug leaks a provider key, dou
 - The API and the dashboard require `Authorization: Bearer <SENDPOOL_API_KEY>`.
 - Message bodies are not written to the database. Sends store addresses, the subject, the provider, and the attempt log.
 - Outbound webhooks are signed `t=<unix>,v1=<hex hmac-sha256 of "${t}.${body}">` with the endpoint secret.
-- Inbound Resend webhooks can be checked with Svix. Inbound Mailgun webhooks can be checked with the signing key. Other providers use a shared secret you set on the provider (`X-Sendpool-Webhook-Secret`, `Authorization: Bearer`, or HTTP basic auth). If you leave the webhook secret empty, Sendpool accepts the POST. Set a secret.
+- Inbound webhooks are checked with the service's own signature for Resend, SendGrid, Mailgun, MailerSend, Mailtrap, Elastic Email (signed webhooks), Mandrill and ZeptoMail. Brevo, Postmark, SES (through SNS), SMTP2GO, Mailjet, SparkPost and Plunk don't sign, or sign in a way that doesn't prove the event is yours, so they use a shared secret (`X-Sendpool-Webhook-Secret`, `Authorization: Bearer`, or HTTP basic auth). If you leave the webhook secret empty, Sendpool accepts the POST, and anyone who knows the URL can suppress an address. Set a secret.
 
 ## What v1 does not do
 
