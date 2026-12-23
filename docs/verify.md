@@ -33,7 +33,7 @@ This is quick, but a verified domain is better for real email. Without one, more
 
 Sendpool shows the full name of each record, such as `send.example.com`. Many DNS sites add the domain by themselves. There, enter only the part before it: `send`. For the domain itself, enter `@`.
 
-On Cloudflare, set CNAME records to **DNS only**.
+On Cloudflare, switch the proxy off for CNAME records, so they say "DNS only".
 
 ## How long it takes
 

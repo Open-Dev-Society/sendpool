@@ -58,7 +58,9 @@ A service that failed rests, so the next emails skip it:
 
 Sendpool waits 10 seconds for an answer. Over SMTP it waits 10 seconds to connect, then up to 30 seconds for each reply.
 
-**An email can arrive twice.** If a service takes too long to answer, it may still have accepted the email. Sendpool can't know, so it sends it through the next one. This is rare. If a double email would do harm, name one service and no others: see [Choose the service yourself](send.md#choose-the-service-yourself).
+## An email can arrive twice
+
+If a service takes too long to answer, it may still have accepted the email. Sendpool can't know, so it sends it through the next one. This is rare. If a double email would do harm, name one service and no others: see [Choose the service yourself](send.md#choose-the-service-yourself).
 
 ## Different rules for different email
 

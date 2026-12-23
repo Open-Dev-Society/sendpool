@@ -14,15 +14,14 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), or [Node.js]
    cp .env.example .env
    ```
 
-2. Change these three lines in `.env`:
+2. Change these two lines in `.env`:
 
    ```bash
    SENDPOOL_API_KEY=choose-a-long-password
-   SENDPOOL_SECRET=paste-the-output-of-openssl-rand-hex-32
-   SENDPOOL_SEED_MOCK=false
+   SENDPOOL_SECRET=choose-a-longer-one
    ```
 
-   You sign in with `SENDPOOL_API_KEY`. `SENDPOOL_SECRET` encrypts the keys of your services: keep a copy, because they can't be read without it.
+   You sign in with `SENDPOOL_API_KEY`. `SENDPOOL_SECRET` encrypts the keys of your services: keep a copy, because they can't be read without it. `openssl rand -hex 32` makes a good one.
 
 3. Start it with Docker:
 
@@ -74,6 +73,6 @@ Next, choose [how Sendpool picks a service](routing.md) and [send from your code
 
 ## Try it without an account
 
-Leave `SENDPOOL_SEED_MOCK=true` and Sendpool starts with two test services. **Mock primary** always fails and **Mock backup** always accepts, so you can watch one take over from the other.
+A new Sendpool has two test services. **Mock primary** always fails and **Mock backup** always accepts, so you can send the email above and watch one take over from the other in **Sends**.
 
-Test services never deliver anything. Before you send real email, set `SENDPOOL_SEED_MOCK=false`, restart, and remove both: open each one, then its menu, then **Remove service**.
+Test services never deliver anything. They take no more email once a real service is connected and on. To remove one, open it, then its menu, and press **Remove service**.

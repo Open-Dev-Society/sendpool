@@ -31,6 +31,8 @@ Things to know about SMTP:
 - For a server with a private certificate, start Sendpool with `NODE_EXTRA_CA_CERTS` set to your CA file.
 - On [Cloudflare Workers](hosting.md#cloudflare-workers), port 25 is blocked.
 
+Two services don't work. Loops only sends templates stored at Loops, not an email you write. Outlook.com only accepts a login method that Sendpool doesn't have.
+
 ## Free or paid
 
 On **Free plan**, emails count as free and stop at the plan's limits. On **Paid plan**, enter your **Price per 1,000 emails**, so Sendpool can [compare it](routing.md#prices).

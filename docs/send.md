@@ -74,7 +74,7 @@ Sending works. Scheduled email, `react` and Resend's other features don't: rende
 
 Give each email its own `Idempotency-Key`, such as the order number. If your app repeats the request, Sendpool answers with the first result and sends nothing. If the first try failed, the same key tries again.
 
-This covers your own retries. It doesn't cover [a service that answers too late](routing.md#when-a-service-fails).
+This covers your own retries. It doesn't cover [a service that answers too late](routing.md#an-email-can-arrive-twice).
 
 ## Choose the service yourself
 

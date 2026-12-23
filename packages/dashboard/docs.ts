@@ -19,7 +19,8 @@ export function hrefOf(link: string, page: string): string {
 export function convert(markdown: string, page: string): DocSource {
   // Raw HTML is off, so it comes out as text.
   const md = new MarkdownIt({ html: false });
-  const tokens = md.parse(markdown, {});
+  // Notes to whoever edits the file are not for readers.
+  const tokens = md.parse(markdown.replace(/^<!--.*?-->\s*/s, ""), {});
   const doc: DocSource = { title: page, sections: [], html: "" };
 
   for (const [index, token] of tokens.entries()) {
