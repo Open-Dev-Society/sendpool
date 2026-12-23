@@ -156,6 +156,7 @@ function Fields({
   const control = (field: CatalogField) => (
     <Field
       link={login && field.key === "apiSecret" ? getKey : undefined}
+      hint={login && field.key === "apiSecret" ? service?.keyPath : undefined}
       key={field.key}
       label={(login && field.key === "apiSecret" && login[1]) || field.label}
       full
@@ -243,7 +244,12 @@ function Fields({
       {login ? (
         <input type="hidden" name="secret.apiKey" value={login[0]} />
       ) : main ? (
-        <Field label={main.label} hint={service?.username} link={getKey} full>
+        <Field
+          label={main.label}
+          hint={service?.username ?? (provider ? undefined : entry.keyPath)}
+          link={getKey}
+          full
+        >
           <Secret field={main} saved={Boolean(provider)} value={pasted} />
         </Field>
       ) : null}
@@ -496,11 +502,7 @@ export function NewProvider({
         <input
           type="search"
           aria-label="Search services or paste an API key"
-          placeholder={
-            meta.providers.some((entry) => entry.keyPrefix)
-              ? "Search or paste an API key"
-              : "Search"
-          }
+          placeholder="Search or paste an API key"
           autoComplete="off"
           spellCheck={false}
           value={query}

@@ -94,6 +94,7 @@ export type SmtpService = {
   docsUrl: string;
   /** Where a person creates this login. */
   keyUrl?: string;
+  keyPath?: string;
   note?: string;
   preset?: { daily?: number; monthly?: number; note: string };
 };
@@ -105,6 +106,8 @@ export type CatalogEntry = {
   docsUrl: string;
   /** Where a person creates this key. */
   keyUrl?: string;
+  /** The way there, when keyUrl can only open the front page. */
+  keyPath?: string;
   /** How every key of this service starts. */
   keyPrefix?: string;
   secretFields: CatalogField[];
