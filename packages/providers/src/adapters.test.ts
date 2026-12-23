@@ -24,6 +24,7 @@ import { smtp2go } from "./adapters/smtp2go.ts";
 import { sparkpost } from "./adapters/sparkpost.ts";
 import { zeptomail } from "./adapters/zeptomail.ts";
 import { catalog, listAdapters } from "./index.ts";
+import { smtpServices } from "./smtp-services.ts";
 import { hmacBase64, verifyMailgun, verifySvix } from "./webhook.ts";
 
 const email: OutboundEmail = {
@@ -77,7 +78,9 @@ describe("catalog", () => {
 
   it("links every key page and never has two services claim one key", () => {
     const direct = catalog.filter(({ id }) => id !== "smtp" && id !== "mock");
-    for (const { keyUrl } of direct) expect(keyUrl).toMatch(/^https:\/\//);
+    const free = smtpServices.filter(({ preset }) => preset);
+    for (const { keyUrl } of [...direct, ...free])
+      expect(keyUrl).toMatch(/^https:\/\//);
     const prefixes = direct.flatMap(({ keyPrefix }) => keyPrefix ?? []);
     for (const prefix of prefixes)
       expect(prefixes.filter((other) => other.startsWith(prefix))).toEqual([
