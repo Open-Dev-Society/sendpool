@@ -66,7 +66,7 @@
   margin-top: 32px;
   font-size: 15px;
 }
-.reading-page :is(p, ul, ol, .code, .table) {
+.reading-page :is(p, ul, ol, .code, .wide) {
   margin-top: 14px;
 }
 .reading-page :is(h2, h3) + * {
@@ -105,13 +105,18 @@
   font-size: 0.86em;
 }
 .reading-page .code {
-  position: relative;
-}
-.reading-page pre {
-  padding: 14px 84px 14px 16px;
-  border-radius: 12px;
+  display: flex;
+  align-items: flex-start;
+  padding: 8px;
+  border-radius: 14px;
   background: var(--sunk);
   box-shadow: var(--sunk-rim);
+}
+.reading-page pre {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 12px 5px 8px;
+  border-radius: 8px;
   overflow-x: auto;
 }
 .reading-page pre code {
@@ -120,43 +125,51 @@
   font-size: 13px;
 }
 .reading-page .code button {
-  position: absolute;
-  top: 8px;
-  right: 8px;
   width: 66px;
   height: 32px;
   padding: 0;
   border-radius: 9px;
   font-size: 13px;
 }
-.reading-page .table {
+/* The app turns tables into rows and cards. #plain matches nothing, it only
+   outranks those rules, so these stay ordinary tables on every screen. */
+.reading-page .wide {
   overflow-x: auto;
 }
-.reading-page table {
-  width: 100%;
-  border-collapse: collapse;
+:is(.reading-page, #plain) table {
+  display: table;
   table-layout: auto;
 }
-.reading-page :is(th, td) {
+:is(.reading-page, #plain) thead {
+  display: table-header-group;
+}
+:is(.reading-page, #plain) tbody {
+  display: table-row-group;
+}
+:is(.reading-page, #plain) tr {
+  display: table-row;
+  background: none;
+}
+:is(.reading-page, #plain) :is(th, td) {
   position: static;
+  display: table-cell;
+  width: auto;
   height: auto;
-  padding: 9px 16px 9px 0;
-  border: 0;
+  padding: 9px 20px 9px 0;
   border-bottom: 1px solid var(--line);
   color: inherit;
   background: none;
   font-size: 14px;
+  font-weight: 400;
   line-height: 1.5;
   text-align: left;
   vertical-align: top;
   white-space: normal;
+  /* A path stays whole: the table scrolls instead. */
+  overflow-wrap: normal;
 }
-.reading-page th {
+:is(.reading-page, #plain) th {
   color: var(--dim);
-  font-weight: 500;
-}
-.reading-page tbody tr:hover {
-  background: none;
 }
 
 .turn {

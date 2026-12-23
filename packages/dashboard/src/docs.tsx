@@ -259,11 +259,11 @@ const Article = memo(({ doc }: { doc: Doc }) => {
   };
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: only its links and buttons, which take keys
-    <article onClick={onClick}>
-      <h1>{doc.title}</h1>
-      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: made by docs.ts from this repo's own files, with raw HTML off */}
-      <div dangerouslySetInnerHTML={{ __html: doc.html }} />
-    </article>
+    <article
+      onClick={onClick}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: made by docs.ts from this repo's own files, with raw HTML off
+      dangerouslySetInnerHTML={{ __html: doc.html }}
+    />
   );
 });
 
@@ -280,8 +280,8 @@ function search(docs: Doc[], words: string): Hit[] {
     ),
   ].filter(({ title }) => title.toLowerCase().includes(words));
   const first = (hit: Hit) => hit.title.toLowerCase().startsWith(words);
-  return [
-    ...hits.filter(first),
-    ...hits.filter((hit) => !first(hit)),
-  ].slice(0, 12);
+  return [...hits.filter(first), ...hits.filter((hit) => !first(hit))].slice(
+    0,
+    12,
+  );
 }

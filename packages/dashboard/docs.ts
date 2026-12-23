@@ -51,7 +51,7 @@ export function convert(markdown: string, page: string): DocSource {
       all[index]?.content.trimEnd() ?? "",
     )}</code></pre><button type="button">Copy</button></div>`;
   // Wide tables scroll by themselves, not the page.
-  md.renderer.rules.table_open = () => '<div class="table"><table>';
+  md.renderer.rules.table_open = () => '<div class="wide"><table>';
   md.renderer.rules.table_close = () => "</table></div>";
   doc.html = md.renderer.render(tokens, md.options, {});
   return doc;

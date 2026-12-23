@@ -1,16 +1,5 @@
 /** Every page in docs/, in reading order. A test compares it with the folder. */
-export const PAGES = [
-  "start",
-  "connect",
-  "verify",
-  "routing",
-  "delivery",
-  "send",
-  "hosting",
-  "trouble",
-  "services",
-  "api",
-] as const;
+export const PAGES = ["start", "connect", "verify", "api"] as const;
 
 export type DocPage = (typeof PAGES)[number];
 
