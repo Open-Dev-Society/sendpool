@@ -616,6 +616,28 @@ describe("sendpool http", () => {
     expect(anonymous.status).toBe(401);
   });
 
+  it("never calls the global fetch as a method, which Workers refuse", async () => {
+    const real = globalThis.fetch;
+    let self: unknown = "not called";
+    globalThis.fetch = async function (this: unknown) {
+      self = this;
+      return Response.json({ data: [] });
+    } as typeof fetch;
+    try {
+      await authed(
+        createApp({ store, apiKey: API_KEY }),
+        "/v1/providers/check",
+        {
+          method: "POST",
+          body: JSON.stringify({ kind: "resend", secrets: { apiKey: "re_x" } }),
+        },
+      );
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(self).toBeUndefined();
+  });
+
   it("sends a batch as independent messages", async () => {
     const app = testApp();
     const response = await authed(app, "/emails/batch", {

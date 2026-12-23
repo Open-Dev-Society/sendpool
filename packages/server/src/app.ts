@@ -59,7 +59,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
   const app = new Hono<{ Variables: Variables }>();
   const runtime = (): Runtime => ({
     store: deps.store,
-    fetch: deps.fetch ?? fetch,
+    // Wrapped because Workers refuse a fetch that is called as another object's method.
+    fetch: deps.fetch ?? ((...args) => fetch(...args)),
     now: deps.now ?? (() => new Date()),
   });
 
