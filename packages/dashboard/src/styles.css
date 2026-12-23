@@ -3150,6 +3150,9 @@ dialog .well:has(> .picker) > input {
   gap: 6px;
   font-size: 13px;
 }
+.records .hint {
+  margin: 0;
+}
 .records strong .icon {
   color: var(--mint);
 }

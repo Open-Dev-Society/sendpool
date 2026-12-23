@@ -92,12 +92,17 @@ export const zeptomail: ProviderAdapter = {
       await hmacBase64("SHA-256", secret, input.rawBody),
     );
   },
+  /** https://www.zoho.com/cpaas/help/webhooks.html */
   parseWebhook(input) {
     const body = asRecord(parseJson(input.rawBody));
     const list = (value: unknown) =>
       (Array.isArray(value) ? value : []).map(asRecord);
     return list(body.event_message).flatMap((message) => {
-      const firstTo = list(asRecord(message.email_info).to)[0];
+      // The same webhook can carry SMS, WhatsApp and voice, such as "sms_delivered".
+      if (!message.email_info) return [];
+      const to = list(asRecord(message.email_info).to);
+      // Naming the first of several could suppress someone whose email arrived.
+      const only = to.length === 1 ? asRecord(to[0]?.email_address) : {};
       return list(message.event_data).flatMap((data) => {
         const type = eventType(asString(data.object) ?? "");
         if (!type) return [];
@@ -107,7 +112,7 @@ export const zeptomail: ProviderAdapter = {
             email:
               asString(details.bounced_recipient) ??
               asString(details.fblFrom) ??
-              asString(asRecord(firstTo?.email_address).address),
+              asString(only.address),
             reason:
               asString(details.clicked_link) ??
               asString(details.diagnostic_message) ??
@@ -126,7 +131,7 @@ function eventType(name: string): NormalizedEvent["type"] | undefined {
   if (name === "email_open") return "opened";
   if (name === "email_link_click") return "clicked";
   if (name === "fbl_complaint") return "complained";
-  // NOTE(unverified): the docs describe a delivered event but show no sample of its name.
+  // NOTE(unverified): the docs describe a delivered event but never say what it is called.
   if (/deliver/i.test(name)) return "delivered";
   return undefined;
 }

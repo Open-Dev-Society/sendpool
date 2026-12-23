@@ -5,6 +5,8 @@ import { Field, Icon, text } from "./ui.tsx";
 type Domain = {
   name: string;
   verified: boolean;
+  /** What the service waits for besides DNS. */
+  note?: string;
   records: {
     type: string;
     name: string;
@@ -151,9 +153,19 @@ export function Verify({
               {record.priority === undefined ? null : (
                 <Copy label="Priority" value={String(record.priority)} />
               )}
+              {!record.ok &&
+              record.name === domain.name &&
+              /^v=spf1\b/i.test(record.value) ? (
+                // Two SPF records on one name break both, and the email that already works.
+                <p className="hint">
+                  If {domain.name} already has a record that starts with v=spf1,
+                  add the new part to it. A second one stops both.
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>
+        {domain.note ? <p className="notice">{domain.note}</p> : null}
         {trouble}
         <div className="actions full">
           {skip}

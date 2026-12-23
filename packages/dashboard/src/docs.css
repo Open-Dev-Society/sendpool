@@ -1,0 +1,219 @@
+/* The docs: the app's own shell with one column to read. */
+.docs .lists > .well {
+  gap: 10px;
+}
+.docs .side nav {
+  flex: 1;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.docs .side nav > div {
+  display: grid;
+  gap: 1px;
+}
+.docs .side nav a:focus-visible {
+  outline-offset: -2px;
+}
+.docs .side .part {
+  height: 32px;
+  padding-left: 22px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.docs .side .hit {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  height: 48px;
+}
+.docs .side nav p {
+  padding: 8px 10px;
+  color: var(--dim);
+}
+
+.reading-page {
+  width: 100%;
+  max-width: calc(68ch + 48px);
+  margin-inline: auto;
+  padding: 48px 24px 64px;
+  color: #d5d7dc;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+.reading-page h1 {
+  color: #fff;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.reading-page h2,
+.reading-page h3 {
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  scroll-margin-top: 24px;
+}
+.reading-page h2 {
+  margin-top: 44px;
+  font-size: 19px;
+}
+.reading-page h3 {
+  margin-top: 32px;
+  font-size: 15px;
+}
+.reading-page :is(p, ul, ol, .code, .wide) {
+  margin-top: 14px;
+}
+.reading-page :is(h2, h3) + * {
+  margin-top: 10px;
+}
+.reading-page :is(ul, ol) {
+  padding-left: 24px;
+}
+.reading-page ul {
+  list-style: disc;
+}
+.reading-page ol {
+  list-style: decimal;
+}
+.reading-page li {
+  padding-left: 4px;
+}
+.reading-page li + li {
+  margin-top: 6px;
+}
+.reading-page li::marker {
+  color: var(--dim);
+}
+.reading-page strong {
+  color: #fff;
+}
+.reading-page article a {
+  color: var(--accent-text);
+  text-decoration-color: rgb(165 207 255 / 40%);
+  text-underline-offset: 3px;
+}
+.reading-page code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 8%);
+  font-size: 0.86em;
+}
+.reading-page .code {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--sunk);
+  box-shadow: var(--sunk-rim);
+}
+.reading-page pre {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 12px 5px 8px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.reading-page pre code {
+  padding: 0;
+  background: none;
+  font-size: 13px;
+}
+.reading-page .code button {
+  width: 66px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+  font-size: 13px;
+}
+/* The app turns tables into rows and cards. #plain matches nothing, it only
+   outranks those rules, so these stay ordinary tables on every screen. */
+.reading-page .wide {
+  overflow-x: auto;
+}
+:is(.reading-page, #plain) table {
+  display: table;
+  table-layout: auto;
+}
+:is(.reading-page, #plain) thead {
+  display: table-header-group;
+}
+:is(.reading-page, #plain) tbody {
+  display: table-row-group;
+}
+:is(.reading-page, #plain) tr {
+  display: table-row;
+  background: none;
+}
+:is(.reading-page, #plain) :is(th, td) {
+  position: static;
+  display: table-cell;
+  width: auto;
+  height: auto;
+  padding: 9px 20px 9px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  background: none;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  /* A path stays whole: the table scrolls instead. */
+  overflow-wrap: normal;
+}
+:is(.reading-page, #plain) th {
+  color: var(--dim);
+}
+
+.turn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 56px;
+}
+.turn a {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #fff;
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.turn small {
+  font-weight: 400;
+}
+.turn .next-page {
+  grid-column: 2;
+  text-align: right;
+}
+
+@media (hover: hover) {
+  .turn a:hover {
+    background: var(--hover);
+  }
+}
+@media (max-width: 1023px) {
+  .reading-page {
+    padding: 28px 18px 40px;
+  }
+  .reading-page h1 {
+    font-size: 25px;
+  }
+  .reading-page :is(h2, h3) {
+    scroll-margin-top: 0;
+  }
+  .docs .side .part {
+    height: 40px;
+  }
+}

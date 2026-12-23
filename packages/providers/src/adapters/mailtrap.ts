@@ -7,7 +7,10 @@ import {
   asRecord,
   asString,
   event,
+  eventMap,
   parseJson,
+  unixTime,
+  verifyHmacHex,
   verifySharedSecret,
 } from "../webhook.ts";
 import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
@@ -17,7 +20,6 @@ import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
  * Transactional stream: POST https://send.api.mailtrap.io/api/send
  * The docs page also names an Api-Token header; the published curl example uses Authorization: Bearer.
  * This adapter sends Bearer. Set baseUrl to https://bulk.api.mailtrap.io to use the bulk stream.
- * NOTE(unverified): webhook event names follow Mailtrap's sending webhooks and were not replayed live.
  */
 export const mailtrap: ProviderAdapter = {
   id: "mailtrap",
@@ -126,62 +128,55 @@ export const mailtrap: ProviderAdapter = {
       }),
     };
   },
-  verifyWebhook(input, ctx) {
-    return verifySharedSecret(input, ctx.secrets.webhookSecret);
+  /**
+   * https://docs.mailtrap.io/general/webhooks : every request carries the hex HMAC of its body.
+   * The page also offers a password in the URL, so either proves the secret.
+   */
+  async verifyWebhook(input, ctx) {
+    const secret = ctx.secrets.webhookSecret;
+    if (secret && (await verifyHmacHex(input, "mailtrap-signature", secret)))
+      return true;
+    return verifySharedSecret(input, secret);
   },
+  /** The body is { "events": [...] }, or one event a line with the JSON Lines format. */
   parseWebhook(input) {
-    const body = asRecord(parseJson(input.rawBody));
-    const items = Array.isArray(body.events)
-      ? body.events
-      : Array.isArray(parseJson(input.rawBody))
-        ? (parseJson(input.rawBody) as unknown[])
-        : [body];
-    const events = [];
-    for (const item of items) {
-      const record = asRecord(item);
+    const whole = asRecord(parseJson(input.rawBody)).events;
+    const items = Array.isArray(whole)
+      ? whole
+      : input.rawBody.split("\n").map(parseJson);
+    return items.map(asRecord).flatMap((record) => {
       const name = asString(record.event);
-      const email = asString(record.email);
-      const providerMessageId = asString(record.message_id);
+      const type = mailtrapEvents.get(name);
+      if (!type) return [];
       const reason = asString(record.reason) ?? asString(record.response);
-      if (name === "delivery" || name === "delivered")
-        events.push(
-          event("delivered", { providerMessageId, email, suppress: false }),
-        );
-      else if (
-        name === "bounce" ||
-        name === "reject" ||
-        name === "suspension"
-      ) {
-        events.push(event("bounced", { providerMessageId, email, reason }));
-      } else if (name === "soft_bounce")
-        events.push(
-          event("deferred", {
-            providerMessageId,
-            email,
-            reason,
-            suppress: false,
-          }),
-        );
-      else if (name === "spam" || name === "complaint")
-        events.push(event("complained", { providerMessageId, email, reason }));
-      else if (name === "unsubscribe")
-        events.push(
-          event("unsubscribed", { providerMessageId, email, reason }),
-        );
-      else if (name === "open")
-        events.push(
-          event("opened", { providerMessageId, email, suppress: false }),
-        );
-      else if (name === "click")
-        events.push(
-          event("clicked", {
-            providerMessageId,
-            email,
-            reason: asString(record.url),
-            suppress: false,
-          }),
-        );
-    }
-    return events;
+      return [
+        event(type, {
+          providerMessageId: asString(record.message_id),
+          email: asString(record.email),
+          reason: reason ?? asString(record.url),
+          occurredAt: unixTime(record.timestamp),
+          // Suspended: the account is over its limit. Rejected: often the account too.
+          suppress:
+            name === "suspension" || name === "reject"
+              ? /^recipient in suppression list/i.test(reason ?? "")
+              : undefined,
+        }),
+      ];
+    });
   },
 };
+
+/** The API that registers a webhook says soft_bounce and spam_complaint for the same events. */
+const mailtrapEvents = eventMap({
+  delivery: "delivered",
+  "soft bounce": "deferred",
+  soft_bounce: "deferred",
+  bounce: "bounced",
+  suspension: "bounced",
+  reject: "bounced",
+  spam: "complained",
+  spam_complaint: "complained",
+  unsubscribe: "unsubscribed",
+  open: "opened",
+  click: "clicked",
+});

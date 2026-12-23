@@ -23,11 +23,6 @@ export function asString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-export function firstString(value: unknown): string | undefined {
-  if (Array.isArray(value)) return asString(value[0]);
-  return asString(value);
-}
-
 export function parseJson(raw: string): unknown {
   try {
     return JSON.parse(raw) as unknown;
@@ -71,11 +66,6 @@ export function event(
     reason: fields.reason,
     occurredAt: fields.occurredAt,
   };
-}
-
-export function isSoft(value: string | undefined): boolean {
-  if (!value) return false;
-  return /soft|transient|temporary|defer|mailbox full|timeout/i.test(value);
 }
 
 export async function verifySharedSecret(
@@ -147,6 +137,30 @@ export async function verifySvix(
   });
 }
 
+export async function hmacHex(secret: string, text: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    utf8(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return hex(await crypto.subtle.sign("HMAC", key, utf8(text)));
+}
+
+/** For services that sign the raw body with the webhook's own secret and send the hex of it. */
+export async function verifyHmacHex(
+  input: WebhookInput,
+  header: string,
+  secret: string,
+): Promise<boolean> {
+  const given = input.headers[header]?.trim().toLowerCase();
+  return (
+    !!given &&
+    timingSafeEqualString(given, await hmacHex(secret, input.rawBody))
+  );
+}
+
 /** SendGrid's "verification key": a P-256 public key as base64 SPKI. */
 export function isSendgridKey(secret: string | undefined): secret is string {
   return secret?.trim().startsWith("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD") ?? false;
@@ -212,16 +226,7 @@ export async function verifyMailgun(
   const token = asString(signature.token);
   const given = [signature.signature, signature["parent-signature"]];
   if (!timestamp || !token) return false;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    utf8(signingKey),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const mac = hex(
-    await crypto.subtle.sign("HMAC", key, utf8(`${timestamp}${token}`)),
-  );
+  const mac = await hmacHex(signingKey, `${timestamp}${token}`);
   return given.some(
     (value) => typeof value === "string" && timingSafeEqualString(value, mac),
   );

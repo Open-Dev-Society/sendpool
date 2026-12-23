@@ -18,6 +18,7 @@ import {
   seedOf,
 } from "./api.ts";
 import { DigitField } from "./digits.tsx";
+import { Docs } from "./docs.tsx";
 import { NewProvider } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import { OverviewPage } from "./overview.tsx";
@@ -167,6 +168,8 @@ export function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Before signing in too: the docs also say which key to use.
+  if (path.split("/")[0] === "docs") return <Docs path={path} />;
   if (!key)
     return (
       <Login

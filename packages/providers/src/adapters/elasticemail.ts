@@ -2,6 +2,7 @@ import {
   type ProviderAdapter,
   ProviderSendError,
   base64ToBytes,
+  timingSafeEqualString,
 } from "@opendevsociety/sendpool-core";
 import { parseAddress } from "@opendevsociety/sendpool-core";
 import { compact, endpoint, requestJson } from "../http.ts";
@@ -9,7 +10,8 @@ import {
   asRecord,
   asString,
   event,
-  isSoft,
+  eventMap,
+  hmacHex,
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
@@ -18,9 +20,6 @@ import { extra, plan, probe, requireKey, verified } from "./shared.ts";
 /**
  * https://elasticemail.com/developers/api-documentation/rest-api
  * POST https://api.elasticemail.com/v4/emails/transactional with header x-elasticemail-apikey.
- * NOTE(unverified): webhook status strings vary between Elastic Email v2 and v4. The parser below
- * follows the status names on the current REST docs (Sent, Opened, Clicked, Unsubscribed, Complaint, Error)
- * and was not replayed from a live account. "Sent" is ignored because it is acceptance, not delivery.
  */
 export const elasticemail: ProviderAdapter = {
   id: "elasticemail",
@@ -124,51 +123,86 @@ export const elasticemail: ProviderAdapter = {
       plan: plan({ daily: asRecord(asRecord(account).Sending).DailySendLimit }),
     };
   },
-  verifyWebhook(input, ctx) {
-    return verifySharedSecret(input, ctx.secrets.webhookSecret);
-  },
-  parseWebhook(input) {
-    const body = asRecord(parseJson(input.rawBody));
-    const status = (
-      asString(body.status) ??
-      asString(body.Status) ??
-      ""
-    ).toLowerCase();
-    const email = asString(body.to) ?? asString(body.To);
-    const providerMessageId =
-      asString(body.messageid) ??
-      asString(body.MessageID) ??
-      asString(body.transaction);
-    const reason =
-      asString(body.category) ??
-      asString(body.Category) ??
-      asString(body.message);
-    if (status === "opened")
-      return [
-        event("opened", { providerMessageId, email, reason, suppress: false }),
-      ];
-    if (status === "clicked")
-      return [
-        event("clicked", { providerMessageId, email, reason, suppress: false }),
-      ];
-    if (status === "unsubscribed")
-      return [event("unsubscribed", { providerMessageId, email, reason })];
-    if (status === "complaint" || status === "abusereport")
-      return [event("complained", { providerMessageId, email, reason })];
-    if (status === "bounce" || status === "error" || status === "failed") {
-      const soft = isSoft(reason);
-      return [
-        event(soft ? "deferred" : "bounced", {
-          providerMessageId,
-          email,
-          reason,
-          suppress: !soft,
-        }),
-      ];
+  /**
+   * https://docs.elasticemail.com/docs/webhooks/secure-webhooks
+   * Signed webhooks need a PRO plan. The others can only carry a token in their URL.
+   */
+  async verifyWebhook(input, ctx) {
+    const secret = ctx.secrets.webhookSecret;
+    if (!secret) return true;
+    const url = input.url ?? "";
+    const signature = input.headers["x-elasticemail-signature"];
+    if (signature) {
+      const timestamp = input.headers["x-elasticemail-timestamp"] ?? "";
+      const age = (ctx.now ?? new Date()).getTime() / 1000 - Number(timestamp);
+      if (!timestamp || !(Math.abs(age) <= 300)) return false;
+      const expected = await hmacHex(
+        secret,
+        [timestamp, input.method ?? "POST", url, input.rawBody].join("\n"),
+      );
+      return signature
+        .split(",")
+        .some((part) => timingSafeEqualString(part.trim(), `v1=${expected}`));
     }
-    return [];
+    const token = query(url).get("token");
+    if (token && timingSafeEqualString(token, secret)) return true;
+    return verifySharedSecret(input, secret);
+  },
+  /**
+   * https://docs.elasticemail.com/docs/webhooks/event-types
+   * The same fields as a JSON body or, by default, in the query of a GET. The test event says
+   * "opened" where real ones say "Opened", so the case matters.
+   */
+  parseWebhook(input) {
+    const body = asRecord(
+      parseJson(input.rawBody) ?? Object.fromEntries(query(input.url ?? "")),
+    );
+    const category = asString(body.category) ?? "";
+    let type = elasticEvents.get(asString(body.status));
+    if (!type) return [];
+    if (type === "bounced" && passing.has(category)) type = "deferred";
+    return [
+      event(type, {
+        providerMessageId: asString(body.messageid),
+        email: asString(body.to),
+        reason:
+          type === "bounced" || type === "deferred"
+            ? category
+            : asString(body.target),
+        // `date` comes without a time zone, so it is left out.
+        suppress: type === "bounced" ? category === "NoMailbox" : undefined,
+      }),
+    ];
   },
 };
+
+/** "Sent" means the receiving server accepted it. */
+const elasticEvents = eventMap({
+  Sent: "delivered",
+  Error: "bounced",
+  AbuseReport: "complained",
+  Unsubscribed: "unsubscribed",
+  Opened: "opened",
+  Clicked: "clicked",
+});
+
+/**
+ * https://docs.elasticemail.com/docs/webhooks/events/error : the categories that pass. Of the
+ * others only NoMailbox is surely about the address; the rest are about the message or sender.
+ */
+const passing = new Set([
+  "GreyListed",
+  "Throttled",
+  "AccountProblem",
+  "Timeout",
+  "ConnectionProblem",
+  "ConnectionTerminated",
+]);
+
+function query(url: string): URLSearchParams {
+  const at = url.indexOf("?");
+  return new URLSearchParams(at < 0 ? "" : url.slice(at + 1));
+}
 
 function safeSize(content: string): number {
   try {

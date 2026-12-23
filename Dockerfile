@@ -3,6 +3,8 @@ RUN corepack enable && corepack prepare pnpm@10.33.4 --activate
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
+# The dashboard shows these pages.
+COPY docs ./docs
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @opendevsociety/sendpool-dashboard build
 ENV NODE_ENV=production
