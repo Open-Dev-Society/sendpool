@@ -295,8 +295,7 @@ export function Log({
   providers,
 }: {
   sends: SendRecord[];
-  /** Left out where every row went through the same service. */
-  providers?: ProviderRecord[];
+  providers: ProviderRecord[];
 }) {
   return (
     <ul className="log">
@@ -308,7 +307,7 @@ export function Log({
               <strong className="cut">{send.subject}</strong>
               <small className="cut">{send.to.join(", ")}</small>
             </span>
-            {providers ? <Path send={send} providers={providers} /> : null}
+            <Path send={send} providers={providers} />
             <Icon name="chevron" />
           </a>
         </li>
@@ -345,6 +344,9 @@ function Path({
           </span>
         );
       })}
+      {send.attempts.length && send.status === "failed" ? (
+        <Flag status="failed" />
+      ) : null}
     </span>
   );
 }

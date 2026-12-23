@@ -225,7 +225,7 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
               </a>
             </header>
             {recent.length ? (
-              <Log sends={recent} />
+              <Log sends={recent} providers={props.overview.providers} />
             ) : rows || failed ? (
               <Empty>
                 <p>
