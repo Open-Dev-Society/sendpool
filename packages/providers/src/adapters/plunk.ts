@@ -1,4 +1,5 @@
 import {
+  type EventType,
   type ProviderAdapter,
   ProviderSendError,
 } from "@opendevsociety/sendpool-core";
@@ -17,7 +18,7 @@ import { people, probe, requireKey } from "./shared.ts";
  * Base URL https://next-api.useplunk.com — the docs moved off api.useplunk.com.
  * `body` is HTML. Plunk derives the text part. A plain-text-only message is sent as the body.
  * NOTE(unverified): attachment object keys follow the docs' description (base64 content) and were
- * not copied from a full schema sample. Webhook event names were not replayed live.
+ * not copied from a full schema sample.
  */
 export const plunk: ProviderAdapter = {
   id: "plunk",
@@ -121,39 +122,45 @@ export const plunk: ProviderAdapter = {
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://docs.useplunk.com/webhook-events
+   * A workflow step sends these, and the default payload doesn't name the event. Each kind has
+   * a field no other has, so that field tells them apart.
+   */
   parseWebhook(input) {
     const body = asRecord(parseJson(input.rawBody));
-    const nested = asRecord(body.event);
-    const name =
-      asString(body.event) ??
-      asString(body.type) ??
-      asString(nested.type) ??
-      asString(nested.event);
-    const data = Object.keys(asRecord(body.data)).length
-      ? asRecord(body.data)
-      : nested;
-    const email =
-      asString(data.email) ?? asString(asRecord(data.contact).email);
-    const providerMessageId =
-      asString(data.emailId) ??
-      asString(data.email_id) ??
-      asString(nested.emailId);
-    const reason = asString(data.reason);
-    if (!name) return [];
-    if (name === "email.delivered" || name === "email.delivery")
-      return [
-        event("delivered", { providerMessageId, email, suppress: false }),
-      ];
-    if (name === "email.open" || name === "email.opened")
-      return [event("opened", { providerMessageId, email, suppress: false })];
-    if (name === "email.click" || name === "email.clicked")
-      return [event("clicked", { providerMessageId, email, suppress: false })];
-    if (name === "email.bounce" || name === "email.bounced")
-      return [event("bounced", { providerMessageId, email, reason })];
-    if (name === "email.complained" || name === "email.spam")
-      return [event("complained", { providerMessageId, email, reason })];
-    if (name === "email.unsubscribed" || name === "contact.unsubscribed")
-      return [event("unsubscribed", { providerMessageId, email, reason })];
+    const contact = asRecord(body.contact);
+    const data = asRecord(body.event);
+    const bounce = asString(data.bounceType);
+    const refused = data.suppressedByProvider === true;
+    const send = (type: EventType, at?: unknown, suppress?: boolean) => [
+      event(type, {
+        providerMessageId: asString(data.emailId),
+        email: asString(contact.email),
+        reason:
+          bounce ??
+          asString(data.complaintFeedbackType) ??
+          asString(data.link) ??
+          asString(data.reason),
+        occurredAt: asString(at),
+        suppress,
+      }),
+    ];
+    if (bounce === "Transient" && !refused) return send("deferred");
+    if (bounce || refused || data.bouncedAt)
+      return send("bounced", data.bouncedAt, refused || bounce === "Permanent");
+    if (data.complainedAt) return send("complained", data.complainedAt);
+    if (data.clickedAt) return send("clicked", data.clickedAt);
+    if (data.openedAt) return send("opened", data.openedAt);
+    if (data.deliveredAt) return send("delivered", data.deliveredAt);
+    // contact.unsubscribed carries nothing, or only the reason "bounce" or "complaint".
+    const fields = Object.keys(data);
+    if (
+      contact.subscribed === false &&
+      fields.every((field) => field === "reason") &&
+      body.event
+    )
+      return send("unsubscribed");
     return [];
   },
 };

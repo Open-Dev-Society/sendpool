@@ -1145,5 +1145,527 @@
         ]
       }
     }
+  },
+  "mailersend": {
+    "source": "https://developers.mailersend.com/api/v1/account/webhooks",
+    "webhook.test": {
+      "type": "webhook.test",
+      "message": "This is a ping test message",
+      "created_at": "2026-03-27T07:24:20.577080Z"
+    },
+    "activity.delivered": {
+      "api_version": "2026-10",
+      "type": "activity.delivered",
+      "created_at": "2025-08-05T21:23:56.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc9156",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "delivered",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": []
+      }
+    },
+    "activity.soft_bounced": {
+      "api_version": "2026-10",
+      "type": "activity.soft_bounced",
+      "created_at": "2025-08-05T21:24:02.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc9157",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "soft_bounced",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": {
+          "bounce_reason": "Mailbox full",
+          "bounce_code": 452,
+          "bounce_type": "soft"
+        }
+      }
+    },
+    "activity.hard_bounced": {
+      "api_version": "2026-10",
+      "type": "activity.hard_bounced",
+      "created_at": "2025-08-05T21:24:02.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc9158",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "hard_bounced",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": {
+          "bounce_reason": "Host or domain name not found",
+          "bounce_code": 550,
+          "bounce_type": "hard"
+        }
+      }
+    },
+    "activity.deferred": {
+      "api_version": "2026-10",
+      "type": "activity.deferred",
+      "created_at": "2025-08-05T21:23:58.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc9159",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "deferred",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": []
+      }
+    },
+    "activity.clicked": {
+      "api_version": "2026-10",
+      "type": "activity.clicked",
+      "created_at": "2025-08-05T21:31:45.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc915b",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "clicked",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": {
+          "ip": "104.28.42.26",
+          "country": "US",
+          "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+          "device_type": "desktop",
+          "browser": "Chrome",
+          "url": "https://www.mailersend.com"
+        }
+      }
+    },
+    "activity.unsubscribed": {
+      "api_version": "2026-10",
+      "type": "activity.unsubscribed",
+      "created_at": "2025-08-05T21:35:20.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc915c",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "unsubscribed",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": {
+          "unsubscribe_reason": "NO_LONGER_WANT"
+        }
+      }
+    },
+    "activity.spam_complaint": {
+      "api_version": "2026-10",
+      "type": "activity.spam_complaint",
+      "created_at": "2025-08-05T21:36:40.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc915d",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "spam_complaints",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": []
+      }
+    },
+    "activity.suppressed": {
+      "api_version": "2026-10",
+      "type": "activity.suppressed",
+      "created_at": "2025-08-05T21:23:54.000000Z",
+      "data": {
+        "id": "6892766a5b66e2daf3dc915f",
+        "domain_id": "yv69oxl5kl785kw2",
+        "message_id": "6892766ae78995a317577aa1",
+        "email_id": "6892766a8d52ba62543d5e71",
+        "type": "suppressed",
+        "subject": "Test email",
+        "recipient": "test@mailersend.com",
+        "tags": ["test", "test2"],
+        "meta": {
+          "suppression_reason": "on_hold"
+        }
+      }
+    }
+  },
+  "mailtrap": {
+    "source": "https://docs.mailtrap.io/general/webhooks",
+    "delivery": {
+      "events": [
+        {
+          "event": "delivery",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "category": "Password reset",
+          "custom_variables": {
+            "user_id": "123"
+          },
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "bounce": {
+      "events": [
+        {
+          "event": "bounce",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "response": "[CS01] Message rejected due to local policy",
+          "response_code": 555,
+          "bounce_category": "spam",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "soft bounce": {
+      "events": [
+        {
+          "event": "soft bounce",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "response": "4.7.1 Temporary error, please retry",
+          "response_code": 451,
+          "bounce_category": "greylisting",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "spam": {
+      "events": [
+        {
+          "event": "spam",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "suspension": {
+      "events": [
+        {
+          "event": "suspension",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "reason": "Your account has reached its daily sending limit.",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "reject": {
+      "events": [
+        {
+          "event": "reject",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "reason": "Recipient in suppression list. Reason: unsubscription",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "open": {
+      "events": [
+        {
+          "event": "open",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "ip": "127.138.158.185",
+          "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "click": {
+      "events": [
+        {
+          "event": "click",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "ip": "142.86.27.2",
+          "user_agent": "Mozilla/5.0 (Windows NT x.y; Win64; x64)",
+          "url": "https://mailtrap.io/email-api",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "unsubscribe": {
+      "events": [
+        {
+          "event": "unsubscribe",
+          "timestamp": 1728669700,
+          "sending_stream": "transactional",
+          "message_id": "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+          "email": "receiver@example.com",
+          "event_id": "bede7236-2284-43d6-a953-1fdcafd0fdbc",
+          "sending_domain_name": "examplesender.com"
+        }
+      ]
+    },
+    "activity_log.user.login": {
+      "events": [
+        {
+          "event": "activity_log.user.login",
+          "description": "logged in with SSO",
+          "actor": {
+            "id": 1,
+            "type": "user",
+            "name": "John Doe"
+          },
+          "timestamp": 1735830138
+        }
+      ]
+    },
+    "activity_log.user.updated": {
+      "events": [
+        {
+          "event": "activity_log.user.updated",
+          "description": "updated the user profile",
+          "actor": {
+            "id": 1,
+            "type": "user",
+            "name": "John Doe"
+          },
+          "resource": {
+            "id": "1",
+            "type": "user",
+            "name": "John Doe"
+          },
+          "changes": {
+            "name": {
+              "from": "John",
+              "to": "John Doe"
+            }
+          },
+          "timestamp": 1735830138
+        }
+      ]
+    }
+  },
+  "mailjet": {
+    "source": "https://dev.mailjet.com/docs/email-api/webhooks/event-types",
+    "sent": {
+      "event": "sent",
+      "time": 1433333949,
+      "MessageID": 19421777835146490,
+      "Message_GUID": "1ab23cd4-e567-8901-2345-6789f0gh1i2j",
+      "email": "api@mailjet.com",
+      "mj_campaign_id": 7257,
+      "mj_contact_id": 4,
+      "customcampaign": "",
+      "mj_message_id": "19421777835146490",
+      "smtp_reply": "sent (250 2.0.0 OK 1433333948 fa5si855896wjc.199 - gsmtp)",
+      "CustomID": "helloworld",
+      "Payload": ""
+    },
+    "click": {
+      "event": "click",
+      "time": 1433334653,
+      "MessageID": 19421777836302490,
+      "Message_GUID": "1ab23cd4-e567-8901-2345-6789f0gh1i2j",
+      "email": "api@mailjet.com",
+      "mj_campaign_id": 7272,
+      "mj_contact_id": 4,
+      "customcampaign": "",
+      "CustomID": "helloworld",
+      "Payload": "",
+      "url": "https://mailjet.com",
+      "ip": "127.0.0.1",
+      "geo": "FR",
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_0) AppleWebKit/537.36"
+    },
+    "bounce": {
+      "event": "bounce",
+      "time": 1430812195,
+      "MessageID": 13792286917004336,
+      "Message_GUID": "1ab23cd4-e567-8901-2345-6789f0gh1i2j",
+      "email": "bounce@mailjet.com",
+      "mj_campaign_id": 0,
+      "mj_contact_id": 0,
+      "customcampaign": "",
+      "CustomID": "helloworld",
+      "Payload": "",
+      "blocked": false,
+      "hard_bounce": true,
+      "error_related_to": "recipient",
+      "error": "user unknown",
+      "comment": "Host or domain name not found. Name service error for name=lbjsnrftlsiuvbsren.com type=A: Host not found"
+    },
+    "blocked": {
+      "event": "blocked",
+      "time": 1430812195,
+      "MessageID": 13792286917004336,
+      "Message_GUID": "1ab23cd4-e567-8901-2345-6789f0gh1i2j",
+      "email": "bounce@mailjet.com",
+      "mj_campaign_id": 0,
+      "mj_contact_id": 0,
+      "customcampaign": "",
+      "CustomID": "helloworld",
+      "Payload": "",
+      "error_related_to": "recipient",
+      "error": "user unknown"
+    },
+    "spam": {
+      "event": "spam",
+      "time": 1430812195,
+      "MessageID": 13792286917004336,
+      "Message_GUID": "1ab23cd4-e567-8901-2345-6789f0gh1i2j",
+      "email": "bounce@mailjet.com",
+      "mj_campaign_id": 0,
+      "mj_contact_id": 0,
+      "customcampaign": "",
+      "CustomID": "helloworld",
+      "Payload": "",
+      "source": "JMRPP"
+    },
+    "unsub": {
+      "event": "unsub",
+      "time": 1433334941,
+      "MessageID": 20547674933128000,
+      "Message_GUID": "1ab23cd4-e567-8901-2345-6789f0gh1i2j",
+      "email": "api@mailjet.com",
+      "mj_campaign_id": 7276,
+      "mj_contact_id": 126,
+      "customcampaign": "",
+      "CustomID": "helloworld",
+      "Payload": "",
+      "mj_list_id": 1,
+      "ip": "127.0.0.1",
+      "geo": "FR",
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/42.0.2311.135 Safari/537.36"
+    }
+  },
+  "plunk": {
+    "source": "https://docs.useplunk.com/webhook-events",
+    "default payload": {
+      "contact": {
+        "email": "user@example.com",
+        "subscribed": true,
+        "data": {
+          "name": "John",
+          "plan": "pro"
+        }
+      },
+      "workflow": {
+        "id": "wf_abc123",
+        "name": "Bounce Notifications"
+      },
+      "execution": {
+        "id": "exec_xyz789",
+        "startedAt": "2025-01-15T10:30:00.000Z"
+      },
+      "event": {
+        "subject": "Welcome to Plunk",
+        "from": "hello@example.com",
+        "fromName": "Plunk Team",
+        "messageId": "ses-message-id",
+        "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+        "templateId": null,
+        "campaignId": "camp_abc123",
+        "sourceType": "CAMPAIGN",
+        "bounceType": "Permanent",
+        "bouncedAt": "2025-01-15T10:30:00.000Z"
+      }
+    },
+    "delivery": {
+      "subject": "Welcome to Plunk",
+      "from": "hello@example.com",
+      "fromName": "Plunk Team",
+      "messageId": "ses-message-id",
+      "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+      "templateId": null,
+      "campaignId": "camp_abc123",
+      "sourceType": "CAMPAIGN",
+      "deliveredAt": "2025-01-15T10:30:05.000Z"
+    },
+    "click": {
+      "subject": "Welcome to Plunk",
+      "from": "hello@example.com",
+      "fromName": "Plunk Team",
+      "messageId": "ses-message-id",
+      "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+      "templateId": null,
+      "campaignId": null,
+      "sourceType": "TRANSACTIONAL",
+      "link": "https://example.com/pricing",
+      "clickedAt": "2025-01-15T11:05:00.000Z",
+      "clicks": 1,
+      "isFirstClick": true
+    },
+    "complaint": {
+      "subject": "Welcome to Plunk",
+      "from": "hello@example.com",
+      "fromName": "Plunk Team",
+      "messageId": "ses-message-id",
+      "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+      "templateId": null,
+      "campaignId": null,
+      "sourceType": "TRANSACTIONAL",
+      "complainedAt": "2025-01-15T10:35:00.000Z",
+      "complaintFeedbackType": "abuse",
+      "complaintSubType": null,
+      "userAgent": "Microsoft Junk Mail Reporting Program",
+      "feedbackId": "feedback-id",
+      "arrivalDate": "2025-01-15T10:34:12.000Z"
+    },
+    "permanent bounce": {
+      "subject": "Welcome to Plunk",
+      "from": "hello@example.com",
+      "fromName": "Plunk Team",
+      "messageId": "ses-message-id",
+      "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+      "templateId": null,
+      "campaignId": null,
+      "sourceType": "TRANSACTIONAL",
+      "bounceType": "Permanent",
+      "bouncedAt": "2025-01-15T10:31:00.000Z"
+    },
+    "transient bounce": {
+      "subject": "Welcome to Plunk",
+      "from": "hello@example.com",
+      "fromName": "Plunk Team",
+      "messageId": "ses-message-id",
+      "emailId": "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+      "templateId": null,
+      "campaignId": null,
+      "sourceType": "TRANSACTIONAL",
+      "bounceType": "Transient",
+      "transientBounce": true
+    }
   }
 }

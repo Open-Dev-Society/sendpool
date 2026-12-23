@@ -7,8 +7,9 @@ import {
   asRecord,
   asString,
   event,
-  isSoft,
+  eventMap,
   parseJson,
+  unixTime,
   verifySharedSecret,
 } from "../webhook.ts";
 import { people, probe, verified } from "./shared.ts";
@@ -94,8 +95,11 @@ export const mailjet: ProviderAdapter = {
         422,
       );
     }
-    const to = Array.isArray(message.To) ? asRecord(message.To[0]) : {};
-    const messageId = asString(to.MessageUUID) ?? asString(to.MessageID);
+    // Every recipient has its own MessageID, and webhooks name only that one, never MessageUUID.
+    const messageIds = [message.To, message.Cc, message.Bcc]
+      .flatMap((list) => (Array.isArray(list) ? list : []))
+      .flatMap((item) => mailjetId(asRecord(item)) ?? []);
+    const messageId = messageIds[0];
     if (!messageId)
       throw new ProviderSendError(
         "Mailjet did not return a message id.",
@@ -103,7 +107,7 @@ export const mailjet: ProviderAdapter = {
         false,
         "permanent",
       );
-    return { providerMessageId: messageId };
+    return { providerMessageId: messageId, messageIds };
   },
   /**
    * https://dev.mailjet.com/openapi/openapi-mailjet/sender-addresses-and-domains/get_v3_sender
@@ -134,76 +138,65 @@ export const mailjet: ProviderAdapter = {
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://dev.mailjet.com/docs/email-api/webhooks/event-types
+   * One event, or an array of them when "Group events" is on.
+   */
   parseWebhook(input) {
-    const parsed = parseJson(input.rawBody);
-    const items = Array.isArray(parsed) ? parsed : [parsed];
-    const events = [];
-    for (const item of items) {
+    // MessageID is a number too big for JSON.parse to keep exactly, so it is read as text.
+    const parsed = parseJson(
+      input.rawBody.replace(/("MessageID"\s*:\s*)(\d+)/g, '$1"$2"'),
+    );
+    return (Array.isArray(parsed) ? parsed : [parsed]).flatMap((item) => {
       const body = asRecord(item);
       const name = asString(body.event);
-      const email = asString(body.email);
-      const providerMessageId =
-        asString(body.MessageID) ?? asString(body.Message_GUID);
-      const reason =
-        asString(body.error) ?? asString(body.comment) ?? asString(body.url);
-      const occurredAt = body.time
-        ? new Date(Number(body.time) * 1000).toISOString()
-        : undefined;
-      if (name === "sent")
-        events.push(
-          event("delivered", {
-            providerMessageId,
-            email,
-            occurredAt,
-            suppress: false,
-          }),
-        );
-      else if (name === "bounce" || name === "blocked") {
-        const soft =
-          isSoft(reason) ||
-          (name === "blocked" && isSoft(asString(body.error_related_to)));
-        events.push(
-          event(soft ? "deferred" : "bounced", {
-            providerMessageId,
-            email,
-            reason,
-            occurredAt,
-            suppress: !soft,
-          }),
-        );
-      } else if (name === "spam")
-        events.push(
-          event("complained", { providerMessageId, email, reason, occurredAt }),
-        );
-      else if (name === "unsub")
-        events.push(
-          event("unsubscribed", {
-            providerMessageId,
-            email,
-            reason,
-            occurredAt,
-          }),
-        );
-      else if (name === "open")
-        events.push(
-          event("opened", {
-            providerMessageId,
-            email,
-            occurredAt,
-            suppress: false,
-          }),
-        );
-      else if (name === "click")
-        events.push(
-          event("clicked", {
-            providerMessageId,
-            email,
-            reason,
-            occurredAt,
-            suppress: false,
-          }),
-        );
-    }
-    return events;
+      let type = mailjetEvents.get(name);
+      if (!type) return [];
+      if (name === "bounce" && body.hard_bounce !== true) type = "deferred";
+      const error = asString(body.error);
+      return [
+        event(type, {
+          providerMessageId: asString(body.MessageID),
+          email: asString(body.email),
+          reason:
+            [error, asString(body.comment)].filter(Boolean).join(": ") ||
+            asString(body.url),
+          occurredAt: unixTime(body.time),
+          suppress:
+            name === "blocked" ? goneAddress.has(error ?? "") : undefined,
+        }),
+      ];
+    });
   },
 };
+
+const mailjetEvents = eventMap({
+  sent: "delivered",
+  bounce: "bounced",
+  blocked: "bounced",
+  spam: "complained",
+  unsub: "unsubscribed",
+  open: "opened",
+  click: "clicked",
+});
+
+/**
+ * https://dev.mailjet.com/docs/email-api/webhooks/values-for-errors
+ * What makes a "blocked" event about the address. The rest is about the content, the sender,
+ * Mailjet itself, or something that passes.
+ */
+const goneAddress = new Set([
+  "user unknown",
+  "mailbox inactive",
+  "blacklisted",
+  "spam reporter",
+  "invalid domain",
+]);
+
+/** MessageHref ends in the same id as MessageID, but as text, so with every digit. */
+function mailjetId(recipient: Record<string, unknown>): string | undefined {
+  return (
+    /\/message\/(\d+)$/.exec(asString(recipient.MessageHref) ?? "")?.[1] ??
+    asString(recipient.MessageID)
+  );
+}
