@@ -12,7 +12,7 @@ import {
   parseJson,
   verifySvix,
 } from "../webhook.ts";
-import { probe, requireKey, verified } from "./shared.ts";
+import { plan, probe, requireKey, verified } from "./shared.ts";
 
 /** https://resend.com/docs/api-reference/emails/send-email */
 export const resend: ProviderAdapter = {
@@ -63,9 +63,11 @@ export const resend: ProviderAdapter = {
    * https://resend.com/docs/api-reference/domains/list-domains
    * https://resend.com/docs/api-reference/errors : a wrong key is "API key is invalid" with
    * 400 or 401. A sending-only key gets 401 "restricted to only send emails".
+   * https://resend.com/docs/api-reference/rate-limit : every account's usage this month is in
+   * one header, and only free plans get the daily one. Both are usage, not limits.
    */
   async check(ctx) {
-    const { json } = await probe(
+    const { json, headers } = await probe(
       ctx,
       {
         url: endpoint(
@@ -83,6 +85,13 @@ export const resend: ProviderAdapter = {
         "name",
         ({ status }) => status === "verified",
       ),
+      plan: plan({
+        free: headers.has("x-resend-daily-quota")
+          ? true
+          : headers.has("x-resend-monthly-quota")
+            ? false
+            : undefined,
+      }),
     };
   },
   async verifyWebhook(input, ctx) {

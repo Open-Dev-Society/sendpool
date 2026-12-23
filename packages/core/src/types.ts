@@ -116,6 +116,14 @@ export type WebhookInput = {
   headers: Record<string, string>;
 };
 
+/** What the service itself says about the account's plan. Nothing here is worked out or guessed. */
+export type AccountPlan = {
+  free?: boolean;
+  /** Emails the account may send a month, and a day. */
+  monthly?: number;
+  daily?: number;
+};
+
 export type ProviderAdapter = {
   id: string;
   send(
@@ -128,7 +136,9 @@ export type ProviderAdapter = {
    * tell, such as a valid key that may send but not read. Left out when a service has no such
    * call. `domains`: the domains or sender addresses this account has verified, if it says.
    */
-  check?(ctx: ProviderCallContext): Promise<{ domains?: string[] }>;
+  check?(
+    ctx: ProviderCallContext,
+  ): Promise<{ domains?: string[]; plan?: AccountPlan }>;
   parseWebhook(
     input: WebhookInput,
     ctx: ProviderCallContext,

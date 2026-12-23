@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, probe, requireKey, verified } from "./shared.ts";
+import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
 /** https://developers.brevo.com/reference/sendtransacemail */
 export const brevo: ProviderAdapter = {
@@ -87,25 +87,30 @@ export const brevo: ProviderAdapter = {
    * doesn't know, with another message.
    */
   async check(ctx) {
-    const { json } = await probe(
-      ctx,
-      {
-        url: endpoint(
-          ctx.config.baseUrl,
-          "https://api.brevo.com",
-          "/v3/senders/domains",
-        ),
-        headers: { "api-key": requireKey(ctx), accept: "application/json" },
-      },
-      ({ message }) => /key not found/i.test(message),
+    const headers = { "api-key": requireKey(ctx), accept: "application/json" };
+    const url = (path: string) =>
+      endpoint(ctx.config.baseUrl, "https://api.brevo.com", path);
+    const [{ json }, account] = await Promise.all([
+      probe(ctx, { url: url("/v3/senders/domains"), headers }, ({ message }) =>
+        /key not found/i.test(message),
+      ),
+      extra(ctx, { url: url("/v3/account"), headers }),
+    ]);
+    // https://developers.brevo.com/reference/get-account : `credits` is what is left, not a limit.
+    const { plan: plans } = asRecord(account);
+    const types = (Array.isArray(plans) ? plans : []).map(
+      (item) => asRecord(item).type,
     );
+    const paid = types.includes("subscription") || types.includes("payAsYouGo");
     return {
       domains: verified(
         asRecord(json).domains,
         "domain_name",
-        ({ verified, authenticated }) =>
-          verified === true && authenticated === true,
+        (domain) => domain.verified === true && domain.authenticated === true,
       ),
+      plan: plan({
+        free: paid ? false : types.includes("free") ? true : undefined,
+      }),
     };
   },
   verifyWebhook(input, ctx) {

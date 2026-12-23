@@ -260,14 +260,14 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
     const adapter = getAdapter(kind);
     if (!adapter.check) return c.json(unknown);
     try {
-      const { domains = [] } = await adapter.check({
+      const { domains = [], plan } = await adapter.check({
         providerId: savedId ?? kind,
         secrets: { ...secrets, apiKey: secrets.apiKey ?? "" },
         config,
         fetch: runtime().fetch,
         now: runtime().now(),
       });
-      return c.json({ status: "ok", domains: [...new Set(domains)] });
+      return c.json({ status: "ok", domains: [...new Set(domains)], plan });
     } catch (err) {
       if (err instanceof ProviderSendError && err.kind === "auth")
         return error(c, 422, "validation_error", rejection(kind, config));

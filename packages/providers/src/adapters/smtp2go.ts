@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { probe, requireKey, verified } from "./shared.ts";
+import { extra, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://developers.smtp2go.com/reference/send-standard-email
@@ -105,10 +105,8 @@ export const smtp2go: ProviderAdapter = {
     );
     const allowed = asRecord(json).data;
     if (!Array.isArray(allowed) || !allowed.includes("/domain/view")) return {};
-    const list = await probe(ctx, call("/v3/domain/view")).catch(
-      () => undefined,
-    );
-    const { domains } = asRecord(asRecord(list?.json).data);
+    const list = await extra(ctx, call("/v3/domain/view"));
+    const { domains } = asRecord(asRecord(list).data);
     return {
       domains: verified(
         Array.isArray(domains)

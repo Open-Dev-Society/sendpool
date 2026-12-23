@@ -1,5 +1,8 @@
 import tls from "node:tls";
-import type { ProviderCallContext } from "@opendevsociety/sendpool-core";
+import type {
+  AccountPlan,
+  ProviderCallContext,
+} from "@opendevsociety/sendpool-core";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   type FakeOptions,
@@ -9,7 +12,7 @@ import {
 } from "./fake-smtp.ts";
 import { getAdapter, listAdapters } from "./index.ts";
 
-type Answer = [status: number, body: unknown];
+type Answer = [status: number, body: unknown, headers?: Record<string, string>];
 type Case = {
   id: string;
   config?: Record<string, string>;
@@ -17,6 +20,8 @@ type Case = {
   calls: string[];
   good: Answer[];
   domains?: string[];
+  /** Other answers about the plan, laid over `good`, and what they mean. */
+  plans?: [answers: Answer[], plan: AccountPlan | undefined][];
   /** What the service really answered to a fake key on 23 December 2026. */
   bad: Answer;
   /** The docs don't let a wrong key be told from a limited one, so it is never "wrong". */
@@ -41,6 +46,22 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [
+            200,
+            { data: [] },
+            { "x-resend-daily-quota": "0", "x-resend-monthly-quota": "7" },
+          ],
+        ],
+        { free: true },
+      ],
+      [
+        [[200, { data: [] }, { "x-resend-monthly-quota": "7" }]],
+        { free: false },
+      ],
+    ],
     bad: [
       400,
       {
@@ -61,7 +82,10 @@ const CASES: Case[] = [
   },
   {
     id: "brevo",
-    calls: ["GET https://api.brevo.com/v3/senders/domains"],
+    calls: [
+      "GET https://api.brevo.com/v3/senders/domains",
+      "GET https://api.brevo.com/v3/account",
+    ],
     good: [
       [
         200,
@@ -78,6 +102,45 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              plan: [
+                { credits: 250, creditsType: "sendLimit", type: "free" },
+                { credits: 15, creditsType: "sendLimit", type: "sms" },
+              ],
+            },
+          ],
+        ],
+        { free: true },
+      ],
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              plan: [
+                { credits: 9000, type: "subscription" },
+                { credits: 0, type: "free" },
+              ],
+            },
+          ],
+        ],
+        { free: false },
+      ],
+      [
+        [
+          [200, {}],
+          [200, { plan: [{ credits: 15, type: "sms" }] }],
+        ],
+        undefined,
+      ],
+    ],
     bad: [401, { message: "Key not found", code: "unauthorized" }],
     restricted: [
       [403, { message: "Permission denied", code: "permission_denied" }],
@@ -178,6 +241,8 @@ const CASES: Case[] = [
     calls: [
       "GET https://api.sendgrid.com/v3/scopes",
       "GET https://api.sendgrid.com/v3/whitelabel/domains",
+      "GET https://api.sendgrid.com/v3/user/account",
+      "GET https://api.sendgrid.com/v3/user/credits",
     ],
     good: [
       [200, { scopes: ["mail.send", "whitelabel.read"] }],
@@ -190,6 +255,32 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, { scopes: [] }],
+          [200, { reputation: 100, type: "free" }],
+          [200, { remain: 90, total: 100, reset_frequency: "daily" }],
+        ],
+        { free: true, daily: 100 },
+      ],
+      [
+        [
+          [200, { scopes: [] }],
+          [200, { reputation: 100, type: "paid" }],
+          [200, { remain: 200, total: 50000, reset_frequency: "monthly" }],
+        ],
+        { free: false, monthly: 50000 },
+      ],
+      [
+        [
+          [200, { scopes: [] }],
+          [403, {}],
+          [200, { total: 100, reset_frequency: "weekly" }],
+        ],
+        undefined,
+      ],
+    ],
     bad: [401, { errors: [{ field: null, message: "unauthorized" }] }],
     restricted: [
       [200, { scopes: ["mail.send"] }],
@@ -447,11 +538,11 @@ function run(item: Case, answers: Answer[]) {
     config: item.config ?? {},
     now: new Date("2026-12-23T12:00:00.000Z"),
     fetch: async (url, init) => {
-      const [status, body] = answers[calls.length] ?? [500, {}];
+      const [status, body, headers] = answers[calls.length] ?? [500, {}];
       calls.push(`${init?.method} ${url}`);
       return new Response(
         typeof body === "string" ? body : JSON.stringify(body),
-        { status },
+        { status, headers },
       );
     },
   };
@@ -463,6 +554,14 @@ describe.each(CASES)("$id check", (item) => {
     const { calls, result } = run(item, item.good);
     expect((await result)?.domains).toEqual(item.domains);
     expect(calls).toEqual(item.calls);
+  });
+
+  it("reports the plan only as far as the service states it", async () => {
+    for (const [answers, plan] of item.plans ?? [])
+      expect((await run(item, answers).result)?.plan).toEqual(plan);
+    // The key works, but nothing else could be read.
+    const [first] = item.good as [Answer];
+    expect((await run(item, [first]).result)?.plan).toBeUndefined();
   });
 
   it("calls a refused key wrong", async () => {

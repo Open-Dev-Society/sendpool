@@ -111,10 +111,11 @@ The price of a send is stored when the provider accepts it, so editing a price l
 `POST /v1/providers/check` takes the same body as `POST /v1/providers` (`name` can be left out) and saves nothing. It makes one read-only call to the service, or for SMTP logs in and quits. No email is sent. A body of just `{ "id": "resend" }` checks a saved provider with its stored key.
 
 ```json
-{ "status": "ok", "domains": ["example.com"] }
+{ "status": "ok", "domains": ["example.com"], "plan": { "free": true, "daily": 100 } }
 ```
 
 - `ok`: the service accepted the key. `domains` holds the domains or sender addresses it says are verified, and is empty when it doesn't say.
+- `plan`: what the service itself says about the account, left out when it says nothing. `free` is true or false, and `monthly` and `daily` are the account's sending limits. Each one is only there if the service states it.
 - `unknown`: Sendpool couldn't tell. The service has no read-only call, the key may send but not read (normal for sending-only keys), or the service didn't answer. ZeptoMail is always `unknown`. Mailgun and SparkPost answer `ok` or `unknown` but never 422, because they give a wrong key and a limited key the same answer.
 - HTTP 422 with a message such as `Resend says this API key is wrong.`: the service refused the key. Invalid settings also answer 422, as they do on save.
 

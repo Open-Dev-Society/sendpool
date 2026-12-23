@@ -22,6 +22,7 @@ export { marginalPrice, toMicros } from "./price.ts";
 export {
   ProviderSendError,
   STRATEGIES,
+  type AccountPlan,
   type Attempt,
   type EmailAttachment,
   type EmailTag,

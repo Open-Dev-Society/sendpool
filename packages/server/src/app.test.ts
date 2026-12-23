@@ -569,6 +569,13 @@ describe("sendpool http", () => {
     expect(await check(body)).toEqual(ok);
 
     answer = () =>
+      Response.json({ data: [] }, { headers: { "x-resend-daily-quota": "0" } });
+    expect(await check(body)).toEqual([
+      200,
+      { status: "ok", domains: [], plan: { free: true } },
+    ]);
+
+    answer = () =>
       Response.json(
         { message: "API key is invalid re_secret" },
         { status: 400 },

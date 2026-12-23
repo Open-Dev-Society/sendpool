@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, probe, requireKey, verified } from "./shared.ts";
+import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send
@@ -101,14 +101,25 @@ export const sendgrid: ProviderAdapter = {
       endpoint(ctx.config.baseUrl, "https://api.sendgrid.com", path);
     const { json } = await probe(ctx, { url: url("/v3/scopes"), headers });
     const { scopes } = asRecord(json);
-    if (!Array.isArray(scopes) || !scopes.includes("whitelabel.read"))
-      return {};
-    const list = await probe(ctx, {
-      url: url("/v3/whitelabel/domains"),
-      headers,
-    }).catch(() => undefined);
+    const read = (path: string) => extra(ctx, { url: url(path), headers });
+    // https://www.twilio.com/docs/sendgrid/api-reference/users-api/get-a-users-account-information
+    // https://www.twilio.com/docs/sendgrid/api-reference/users-api/retrieve-your-credit-balance
+    const [domains, account, credits] = await Promise.all([
+      Array.isArray(scopes) && scopes.includes("whitelabel.read")
+        ? read("/v3/whitelabel/domains")
+        : undefined,
+      read("/v3/user/account"),
+      read("/v3/user/credits"),
+    ]);
+    const { type } = asRecord(account);
+    const { total, reset_frequency } = asRecord(credits);
     return {
-      domains: verified(list?.json, "domain", ({ valid }) => valid === true),
+      domains: verified(domains, "domain", ({ valid }) => valid === true),
+      plan: plan({
+        free: type === "free" ? true : type === "paid" ? false : undefined,
+        monthly: reset_frequency === "monthly" ? total : undefined,
+        daily: reset_frequency === "daily" ? total : undefined,
+      }),
     };
   },
   verifyWebhook(input, ctx) {
