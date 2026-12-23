@@ -6,9 +6,11 @@ import { compact, endpoint, requestJson } from "../http.ts";
 import {
   asRecord,
   asString,
+  bareId,
   event,
-  isSoft,
+  eventMap,
   parseJson,
+  unixTime,
   verifySharedSecret,
 } from "../webhook.ts";
 import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
@@ -71,7 +73,7 @@ export const brevo: ProviderAdapter = {
       fetch: ctx.fetch,
       timeoutMs: ctx.timeoutMs,
     });
-    const messageId = asString(asRecord(result.json).messageId);
+    const messageId = bareId(asRecord(result.json).messageId);
     if (!messageId)
       throw new ProviderSendError(
         "Brevo did not return a messageId.",
@@ -116,76 +118,42 @@ export const brevo: ProviderAdapter = {
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://developers.brevo.com/docs/transactional-webhooks
+   * The payload says hard_bounce where the call that registers a webhook says hardBounce, so
+   * both are read. The Message-ID comes with angle brackets on one docs page and without on
+   * another. "blocked" means Brevo refused an address that hard bounced, complained or
+   * unsubscribed before: https://help.brevo.com/hc/en-us/articles/115000188150
+   */
   parseWebhook(input) {
     const body = asRecord(parseJson(input.rawBody));
-    const name = asString(body.event);
-    const email = asString(body.email);
-    const providerMessageId =
-      asString(body["message-id"]) ?? asString(body.messageId);
-    const reason = asString(body.reason);
-    const occurredAt = body.ts_event
-      ? new Date(Number(body.ts_event) * 1000).toISOString()
-      : asString(body.date);
-    const soft = name === "softBounce" || name === "deferred" || isSoft(reason);
-    if (name === "delivered" || name === "request") {
-      if (name === "request") return [];
-      return [
-        event("delivered", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    }
-    if (name === "opened" || name === "uniqueOpened")
-      return [
-        event("opened", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "click")
-      return [
-        event("clicked", {
-          providerMessageId,
-          email,
-          reason: asString(body.link),
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "hardBounce" || name === "softBounce" || name === "blocked") {
-      return [
-        event(soft ? "deferred" : "bounced", {
-          providerMessageId,
-          email,
-          reason,
-          occurredAt,
-          suppress: name === "hardBounce" || name === "blocked",
-        }),
-      ];
-    }
-    if (name === "complaint" || name === "spam")
-      return [
-        event("complained", { providerMessageId, email, reason, occurredAt }),
-      ];
-    if (name === "unsubscribed")
-      return [
-        event("unsubscribed", { providerMessageId, email, reason, occurredAt }),
-      ];
-    if (name === "deferred")
-      return [
-        event("deferred", {
-          providerMessageId,
-          email,
-          reason,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    return [];
+    const type = brevoEvents.get(asString(body.event));
+    if (!type) return [];
+    return [
+      event(type, {
+        providerMessageId: bareId(body["message-id"]),
+        email: asString(body.email),
+        reason: asString(body.reason) ?? asString(body.link),
+        occurredAt: unixTime(body.ts_event),
+      }),
+    ];
   },
 };
+
+const brevoEvents = eventMap({
+  delivered: "delivered",
+  opened: "opened",
+  unique_opened: "opened",
+  uniqueOpened: "opened",
+  click: "clicked",
+  deferred: "deferred",
+  soft_bounce: "deferred",
+  softBounce: "deferred",
+  hard_bounce: "bounced",
+  hardBounce: "bounced",
+  invalid_email: "bounced",
+  invalid: "bounced",
+  blocked: "bounced",
+  spam: "complained",
+  unsubscribed: "unsubscribed",
+});
