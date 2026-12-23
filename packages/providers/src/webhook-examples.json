@@ -1,0 +1,1149 @@
+{
+  "resend": {
+    "source": "https://resend.com/docs/webhooks/event-types",
+    "delivered": {
+      "type": "email.delivered",
+      "created_at": "2026-02-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-02-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "message_id": "<111-222-333@email.example.com>",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    },
+    "bounced": {
+      "type": "email.bounced",
+      "created_at": "2026-11-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-11-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "message_id": "<111-222-333@email.example.com>",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "bounce": {
+          "message": "The recipient's email address is on the suppression list because it has a recent history of producing hard bounces.",
+          "subType": "Suppressed",
+          "type": "Permanent"
+        },
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    },
+    "complained": {
+      "type": "email.complained",
+      "created_at": "2026-02-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-02-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "message_id": "<111-222-333@email.example.com>",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    },
+    "delivery-delayed": {
+      "type": "email.delivery_delayed",
+      "created_at": "2026-02-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-02-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "message_id": "<111-222-333@email.example.com>",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    },
+    "failed": {
+      "type": "email.failed",
+      "created_at": "2026-11-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-11-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "failed": {
+          "reason": "reached_daily_quota"
+        },
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    },
+    "suppressed": {
+      "type": "email.suppressed",
+      "created_at": "2026-11-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-11-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "suppressed": {
+          "message": "Resend has suppressed sending to this address because it is on the account-level suppression list. This does not count toward your bounce rate metric",
+          "type": "OnAccountSuppressionList"
+        },
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    },
+    "clicked": {
+      "type": "email.clicked",
+      "created_at": "2026-11-22T23:41:12.126Z",
+      "data": {
+        "broadcast_id": "8b146471-e88e-4322-86af-016cd36fd216",
+        "created_at": "2026-11-22T23:41:11.894Z",
+        "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+        "message_id": "<111-222-333@email.example.com>",
+        "from": "Acme <onboarding@resend.dev>",
+        "to": ["delivered@resend.dev"],
+        "click": {
+          "ipAddress": "122.115.53.11",
+          "link": "https://resend.com",
+          "timestamp": "2026-11-24T05:00:57.163Z",
+          "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.1 Safari/605.1.15"
+        },
+        "subject": "Sending this example",
+        "template_id": "43f68331-0622-4e15-8202-246a0388854b",
+        "tags": {
+          "category": "confirm_email"
+        }
+      }
+    }
+  },
+  "sendgrid": {
+    "source": "https://www.twilio.com/docs/sendgrid/for-developers/tracking-events/event",
+    "hard bounce": [
+      {
+        "email": "alex@example.com",
+        "timestamp": 1513299569,
+        "smtp-id": "<14c5d75ce93.dfd.64b469@ismtpd-555>",
+        "bounce_classification": "Invalid Address",
+        "event": "bounce",
+        "category": "cat facts",
+        "sg_event_id": "6g4ZI7SA-xmRDv57GoPIPw==",
+        "sg_message_id": "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0",
+        "reason": "500 unknown recipient",
+        "status": "5.0.0",
+        "type": "bounce"
+      }
+    ],
+    "soft bounce": [
+      {
+        "email": "alex@example.com",
+        "timestamp": 1513299569,
+        "smtp-id": "<14c5d75ce93.dfd.64b469@ismtpd-555>",
+        "bounce_classification": "Invalid Address",
+        "event": "bounce",
+        "category": "cat facts",
+        "sg_event_id": "6g4ZI7SA-xmRDv57GoPIPw==",
+        "sg_message_id": "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0",
+        "reason": "500 unknown recipient",
+        "status": "5.0.0",
+        "type": "blocked"
+      }
+    ],
+    "delivered": [
+      {
+        "email": "alex@example.com",
+        "timestamp": 1513299569,
+        "smtp-id": "<14c5d75ce93.dfd.64b469@ismtpd-555>",
+        "event": "delivered",
+        "category": "cat facts",
+        "sg_event_id": "rWVYmVk90MjZJ9iohOBa3w==",
+        "sg_message_id": "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0",
+        "response": "250 OK"
+      }
+    ],
+    "deferred": [
+      {
+        "email": "alex@example.com",
+        "domain": "example.com",
+        "from": "test@example.com",
+        "timestamp": 1513299569,
+        "smtp-id": "<14c5d75ce93.dfd.64b469@ismtpd-555>",
+        "event": "deferred",
+        "category": "cat facts",
+        "sg_event_id": "t7LEShmowp86DTdUW8M-GQ==",
+        "sg_message_id": " 14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0",
+        "response": "400 try again later",
+        "attempt": "5"
+      }
+    ],
+    "dropped": [
+      {
+        "email": "alex@example.com",
+        "timestamp": 1513299569,
+        "smtp-id": "<14c5d75ce93.dfd.64b469@ismtpd-555>",
+        "event": "dropped",
+        "category": "cat facts",
+        "sg_event_id": "zmzJhfJgAfUSOW80yEbPyw==",
+        "sg_message_id": "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0",
+        "reason": "Bounced Address",
+        "status": "5.0.0"
+      }
+    ],
+    "complaint": [
+      {
+        "email": "alex@example.com",
+        "timestamp": 1513299569,
+        "smtp-id": "<14c5d75ce93.dfd.64b469@ismtpd-555>",
+        "event": "spamreport",
+        "sg_event_id": "37nvH5QBz858KGVYCM4uOA==",
+        "sg_message_id": "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0"
+      }
+    ],
+    "unsubscribe": [
+      {
+        "email": "alex@example.com",
+        "timestamp": 1513299569,
+        "event": "unsubscribe",
+        "category": "cat facts",
+        "sg_event_id": "zz_BjPgU_5pS-J8vlfB1sg==",
+        "sg_message_id": "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0"
+      }
+    ]
+  },
+  "mailgun": {
+    "source": "https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/webhook-payloads",
+    "delivered": {
+      "event": "delivered",
+      "id": "MXcc2gEpS-eN8HfkOnmK2w",
+      "timestamp": 1770146431.6585283,
+      "flags": {
+        "is-authenticated": true,
+        "is-routed": false,
+        "is-big": false,
+        "is-system-test": false,
+        "is-test-mode": false
+      },
+      "message": {
+        "attachments": [],
+        "headers": {
+          "message-id": "20260203192030.53383e583ab41f62@sample.mailgun.com",
+          "from": "Sample Sender <sender@sample.mailgun.com>",
+          "to": "recipient@mailgun.com",
+          "subject": "Sample webhook payload"
+        },
+        "size": 341
+      },
+      "storage": {
+        "key": "XXXXAQVV4uE1s5YYj9ZJq7Ge6flueUXXXX",
+        "url": "https://storage-us-east4.api.mailgun.net/v3/domains/mailgun.com/messages/BAABAAdzYub9ZBnyVMlI_YnQHR1rCYY1Yg"
+      },
+      "log-level": "info",
+      "recipient": "recipient@sample.mailgun.com",
+      "recipient-domain": "sample.mailgun.com",
+      "primary-dkim": "smtp._domainkey.sample.mailgun.com",
+      "tags": ["webhook_payload"],
+      "recipient-provider": "Other",
+      "campaigns": [],
+      "account": {
+        "id": "1234567890303a4bd1f33898"
+      },
+      "delivery-status": {
+        "attempt-no": 1,
+        "code": 250,
+        "message": "OK",
+        "description": null,
+        "session-seconds": 1.276,
+        "enhanced-code": null,
+        "mx-host": "mailgun-com.mail.protection.outlook.com",
+        "certificate-verified": true,
+        "tls": true,
+        "utf8": true,
+        "first-delivery-attempt-seconds": 0.062
+      },
+      "domain": {
+        "name": "sample.mailgun.com"
+      },
+      "envelope": {
+        "sender": "sender@sample.mailgun.com",
+        "targets": "recipient@sample.mailgun.com",
+        "transport": "smtp",
+        "sending-ip": "161.38.194.10"
+      },
+      "user-variables": []
+    },
+    "clicked": {
+      "event": "clicked",
+      "id": "A9dLUrCXQjK92TlnW3zkIA",
+      "timestamp": 1770327118.6648676,
+      "log-level": "info",
+      "account": {
+        "id": "1234567890303a4bd1f33898"
+      },
+      "domain": {
+        "name": "sample.mailgun.com"
+      },
+      "message": {
+        "headers": {
+          "message-id": "20260205213049.8e3a7bf607f78309@sample.mailgun.com"
+        }
+      },
+      "campaigns": [],
+      "delivered-at": 1770327049,
+      "recipient": "recipient@sample.mailgun.com",
+      "recipient-domain": "sample.mailgun.com",
+      "recipient-provider": "Other",
+      "tags": ["webhook_payload"],
+      "ip": "9.169.124.21",
+      "client-info": {
+        "client-name": "Chrome Mobile",
+        "client-os": "Android",
+        "client-type": "mobile browser",
+        "device-type": "mobile",
+        "user-agent": "Mozilla/5.0 (Linux; Android 9; itel A27) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.6943.143 Mobile Safari/537.36",
+        "bot": null
+      },
+      "geolocation": {
+        "city": "Unknown",
+        "country": "GB",
+        "region": "Unknown",
+        "timezone": "Europe/London"
+      },
+      "user-variables": [],
+      "url": "https://sample.mailgun.com"
+    },
+    "permanent failed": {
+      "event": "failed",
+      "id": "2kFItcrLQuKTdp-Ia2Xr7w",
+      "timestamp": 1770918175.5923693,
+      "flags": {
+        "is-authenticated": true,
+        "is-routed": false,
+        "is-big": false,
+        "is-system-test": false,
+        "is-test-mode": false
+      },
+      "message": {
+        "attachments": [],
+        "headers": {
+          "message-id": "20260212174255.58bbb7ce85a423e5@mailgun.com",
+          "from": "Sample Sender <sender@sample.mailgun.com>",
+          "to": "badrecipient@sample.mailgun.com",
+          "subject": "Sample webhook payload"
+        },
+        "size": 384
+      },
+      "storage": {
+        "key": "XXXXAQVV4uE1s5YYj9ZJq7Ge6flueUXXXX",
+        "url": "https://storage-us-east4.api.mailgun.net/v3/domains/sample.mailgun.com/messages/BAABAAfjqLGlFIjZf6pPUoM8bTIKzkQ5Zg"
+      },
+      "log-level": "error",
+      "recipient": "badrecipient@sample.mailgun.com",
+      "recipient-domain": "sample.mailgun.com",
+      "primary-dkim": "new._domainkey.sample.mailgun.com",
+      "tags": ["webhook_payload"],
+      "reason": "bounce",
+      "recipient-provider": "Other",
+      "severity": "permanent",
+      "campaigns": [],
+      "account": {
+        "id": "1234567890303a4bd1f33898"
+      },
+      "delivery-status": {
+        "attempt-no": 1,
+        "code": 550,
+        "message": "5.5.0 Requested action not taken: mailbox unavailable (S2017062302). [BN3PEPF0000B36D.namprd21.prod.outlook.com 2026-02-12T17:42:55.527Z 08DE657A58651558]",
+        "description": null,
+        "session-seconds": 0.208,
+        "enhanced-code": "5.5.0",
+        "mx-host": "802679870.pamx1.hotmail.com",
+        "certificate-verified": true,
+        "tls": true,
+        "utf8": true,
+        "first-delivery-attempt-seconds": 0.066,
+        "bounce-type": "hard"
+      },
+      "domain": {
+        "name": "sample.mailgun.com"
+      },
+      "envelope": {
+        "sender": "sender@sample.mailgun.com",
+        "targets": "badrecipient@sample.mailgun.com",
+        "transport": "smtp",
+        "sending-ip": "161.38.194.10"
+      },
+      "user-variables": []
+    },
+    "temporary failed": {
+      "event": "failed",
+      "id": "YusK9KhoTwe2C00iRxsEqQ",
+      "timestamp": 1770919267.4288595,
+      "flags": {
+        "is-authenticated": true,
+        "is-routed": false,
+        "is-big": false,
+        "is-system-test": false,
+        "is-test-mode": false
+      },
+      "message": {
+        "attachments": [],
+        "headers": {
+          "message-id": "20260212180106.5c8f35804ae3fd54@sample.mailgun.com",
+          "from": "Sample Sender <sender@sample.mailgun.com>",
+          "to": "tempfailrecipient@sample.mailgun.com",
+          "subject": "Sample webhook payload"
+        },
+        "size": 392
+      },
+      "storage": {
+        "key": "XXXXAQVV4uE1s5YYj9ZJq7Ge6flueUXXXX",
+        "url": "https://storage-us-west1.api.mailgun.net/v3/domains/sample.mailgun.com/messages/BAABAQdkRjek67WfRENNirr66rsdtk9IYg"
+      },
+      "log-level": "warn",
+      "recipient": "tempfailrecipient@sample.mailgun.com",
+      "recipient-domain": "free.fr",
+      "primary-dkim": "smtp._domainkey.sample.mailgun.com",
+      "tags": ["webhook_payload"],
+      "reason": "generic",
+      "recipient-provider": "Free FR",
+      "severity": "temporary",
+      "campaigns": [],
+      "account": {
+        "id": "1234567890303a4bd1f33898"
+      },
+      "delivery-status": {
+        "attempt-no": 1,
+        "code": 421,
+        "message": "Your IP (161.38.194.10) is temporary blacklisted by an anti-troyan rule, retry later and/or visit http://sample.mailgun.com/",
+        "description": null,
+        "session-seconds": 0.478,
+        "retry-seconds": 600,
+        "enhanced-code": null,
+        "mx-host": "mx1.sample.mailgun.com",
+        "first-delivery-attempt-seconds": 0.365
+      },
+      "domain": {
+        "name": "sample.mailgun.com"
+      },
+      "envelope": {
+        "sender": "postmaster@sample.mailgun.com",
+        "targets": "tempfailrecipient@sample.mailgun.com",
+        "transport": "smtp",
+        "sending-ip": "161.38.194.10"
+      },
+      "user-variables": []
+    },
+    "unsubscribed": {
+      "event": "unsubscribed",
+      "id": "89QcW8YuSv6lhSeN3n4qnA",
+      "timestamp": 1770327090.4656289,
+      "log-level": "info",
+      "account": {
+        "id": "1234567890303a4bd1f33898"
+      },
+      "domain": {
+        "name": "sample.mailgun.com"
+      },
+      "message": {
+        "headers": {
+          "message-id": "20260205213049.8e3a7bf607f78309@sample.mailgun.com"
+        }
+      },
+      "campaigns": [],
+      "recipient": "recipient@sample.mailgun.com",
+      "recipient-domain": "sample.mailgun.com",
+      "recipient-provider": "Other",
+      "tags": ["*"],
+      "ip": "38.142.208.162",
+      "client-info": {
+        "client-name": "Chrome",
+        "client-os": "OS X",
+        "client-type": "browser",
+        "device-type": "desktop",
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36",
+        "bot": null
+      },
+      "geolocation": {
+        "city": "San Antonio",
+        "country": "US",
+        "region": "TX",
+        "timezone": "America/Chicago"
+      },
+      "user-variables": [],
+      "storage": []
+    },
+    "spam complaint": {
+      "event": "complained",
+      "id": "rIVDlyk8SY-mJauQoYmNFA",
+      "timestamp": 1770920772.2684145,
+      "log-level": "warn",
+      "account": {
+        "id": "1234567890303a4bd1f33898"
+      },
+      "domain": {
+        "name": "sample.mailgun.com"
+      },
+      "message": {
+        "headers": {
+          "to": "recipient@sample.mailgun.com",
+          "message-id": "20260212182531.0d5ed3254c319957@sample.mailgun.com",
+          "from": "Sample Sender <sender@sample.mailgun.com>",
+          "subject": "Sample webhook payload"
+        },
+        "size": 11002
+      },
+      "campaigns": [],
+      "recipient": "recipient@sample.mailgun.com",
+      "recipient-domain": "sample.mailgun.com",
+      "recipient-provider": "Other",
+      "tags": ["webhook_payload"],
+      "user-variables": [],
+      "envelope": {
+        "sending-ip": "161.38.194.10"
+      },
+      "storage": {
+        "key": "XXXXAQVV4uE1s5YYj9ZJq7Ge6flueUXXXX",
+        "url": "https://storage-us-west1.api.mailgun.net/v3/domains/sample.mailgun.com/messages/BAABAQVV4uE1s5YYj9ZJq7Ge6flueUcDZQ"
+      }
+    }
+  },
+  "postmark": {
+    "source": "https://postmarkapp.com/developer/webhooks/bounce-webhook",
+    "bounce": {
+      "RecordType": "Bounce",
+      "MessageStream": "outbound",
+      "ID": 692560173,
+      "Type": "HardBounce",
+      "TypeCode": 1,
+      "Name": "Hard bounce",
+      "Tag": "Test",
+      "MessageID": "883953f4-6105-42a2-a16a-77a8eac79483",
+      "Metadata": {
+        "PropA": "some value",
+        "PropB": "some value"
+      },
+      "ServerID": 23,
+      "Description": "The server was unable to deliver your message (ex: unknown user, mailbox not found).",
+      "Details": "Test bounce details",
+      "Email": "margareth@nasa.com",
+      "From": "alanturing@computers.com",
+      "BouncedAt": "2026-11-05T16:33:54.9070259Z",
+      "DumpAvailable": true,
+      "Inactive": true,
+      "CanActivate": true,
+      "Subject": "Saying Hello!",
+      "Content": "<Full dump of bounce>"
+    },
+    "delivery": {
+      "RecordType": "Delivery",
+      "MessageStream": "outbound",
+      "ServerID": 23,
+      "MessageID": "883953f4-6105-42a2-a16a-77a8eac79483",
+      "Recipient": "margareth@nasa.com",
+      "Tag": "welcome-email",
+      "DeliveredAt": "2026-11-05T16:33:54.9070259Z",
+      "Details": "250 2.0.0 OK  1762360434 x12-20020a05 - gsmtp",
+      "Metadata": {
+        "PropA": "some value",
+        "PropB": "some value"
+      }
+    },
+    "spam-complaint": {
+      "RecordType": "SpamComplaint",
+      "MessageStream": "outbound",
+      "ID": 692560174,
+      "Type": "SpamComplaint",
+      "TypeCode": 100001,
+      "Name": "Spam complaint",
+      "Tag": "welcome-email",
+      "MessageID": "883953f4-6105-42a2-a16a-77a8eac79483",
+      "Metadata": {
+        "PropA": "some value",
+        "PropB": "some value"
+      },
+      "ServerID": 23,
+      "Description": "The subscriber explicitly marked this message as spam.",
+      "Details": "Test spam complaint details",
+      "Email": "margareth@nasa.com",
+      "From": "alanturing@computers.com",
+      "BouncedAt": "2026-11-05T16:33:54.9070259Z",
+      "DumpAvailable": true,
+      "Inactive": true,
+      "CanActivate": false,
+      "Subject": "Saying Hello!",
+      "Content": "<Abuse report dump>"
+    },
+    "subscription-change": {
+      "RecordType": "SubscriptionChange",
+      "MessageID": "883953f4-6105-42a2-a16a-77a8eac79483",
+      "ServerID": 23,
+      "MessageStream": "outbound",
+      "ChangedAt": "2026-11-05T16:33:54.9070259Z",
+      "Recipient": "margareth@nasa.com",
+      "Origin": "Recipient",
+      "SuppressSending": true,
+      "SuppressionReason": "HardBounce",
+      "Tag": "welcome-email",
+      "Metadata": {
+        "PropA": "some value",
+        "PropB": "some value"
+      }
+    }
+  },
+  "ses": {
+    "source": "https://docs.aws.amazon.com/ses/latest/dg/notification-examples.html and event-publishing-retrieving-sns-examples.html",
+    "notification bounce": {
+      "notificationType": "Bounce",
+      "bounce": {
+        "bounceType": "Permanent",
+        "reportingMTA": "dns; email.example.com",
+        "bouncedRecipients": [
+          {
+            "emailAddress": "jane@example.com",
+            "status": "5.1.1",
+            "action": "failed",
+            "diagnosticCode": "smtp; 550 5.1.1 <jane@example.com>... User"
+          }
+        ],
+        "bounceSubType": "General",
+        "timestamp": "2016-01-27T14:59:38.237Z",
+        "feedbackId": "00000138111222aa-33322211-cccc-cccc-cccc-ddddaaaa068a-000000",
+        "remoteMtaIp": "127.0.2.0"
+      },
+      "mail": {
+        "timestamp": "2016-01-27T14:59:38.237Z",
+        "source": "john@example.com",
+        "sourceArn": "arn:aws:ses:us-east-1:888888888888:identity/example.com",
+        "sourceIp": "127.0.3.0",
+        "sendingAccountId": "123456789012",
+        "callerIdentity": "IAM_user_or_role_name",
+        "messageId": "00000138111222aa-33322211-cccc-cccc-cccc-ddddaaaa0680-000000",
+        "destination": [
+          "jane@example.com",
+          "mary@example.com",
+          "richard@example.com"
+        ],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "\"John Doe\" <john@example.com>"
+          },
+          {
+            "name": "To",
+            "value": "\"Jane Doe\" <jane@example.com>, \"Mary Doe\" <mary@example.com>, \"Richard Doe\" <richard@example.com>"
+          },
+          {
+            "name": "Message-ID",
+            "value": "custom-message-ID"
+          },
+          {
+            "name": "Subject",
+            "value": "Hello"
+          },
+          {
+            "name": "Content-Type",
+            "value": "text/plain; charset=\"UTF-8\""
+          },
+          {
+            "name": "Content-Transfer-Encoding",
+            "value": "base64"
+          },
+          {
+            "name": "Date",
+            "value": "Wed, 27 Jan 2016 14:05:45 +0000"
+          }
+        ],
+        "commonHeaders": {
+          "from": ["John Doe <john@example.com>"],
+          "date": "Wed, 27 Jan 2016 14:05:45 +0000",
+          "to": [
+            "Jane Doe <jane@example.com>, Mary Doe <mary@example.com>, Richard Doe <richard@example.com>"
+          ],
+          "messageId": "custom-message-ID",
+          "subject": "Hello"
+        }
+      }
+    },
+    "notification complaint": {
+      "notificationType": "Complaint",
+      "complaint": {
+        "userAgent": "AnyCompany Feedback Loop (V0.01)",
+        "complainedRecipients": [
+          {
+            "emailAddress": "richard@example.com"
+          }
+        ],
+        "complaintFeedbackType": "abuse",
+        "arrivalDate": "2016-01-27T14:59:38.237Z",
+        "timestamp": "2016-01-27T14:59:38.237Z",
+        "feedbackId": "000001378603177f-18c07c78-fa81-4a58-9dd1-fedc3cb8f49a-000000"
+      },
+      "mail": {
+        "timestamp": "2016-01-27T14:59:38.237Z",
+        "messageId": "000001378603177f-7a5433e7-8edb-42ae-af10-f0181f34d6ee-000000",
+        "source": "john@example.com",
+        "sourceArn": "arn:aws:ses:us-east-1:888888888888:identity/example.com",
+        "sourceIp": "127.0.3.0",
+        "sendingAccountId": "123456789012",
+        "callerIdentity": "IAM_user_or_role_name",
+        "destination": [
+          "jane@example.com",
+          "mary@example.com",
+          "richard@example.com"
+        ],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "\"John Doe\" <john@example.com>"
+          },
+          {
+            "name": "To",
+            "value": "\"Jane Doe\" <jane@example.com>, \"Mary Doe\" <mary@example.com>, \"Richard Doe\" <richard@example.com>"
+          },
+          {
+            "name": "Message-ID",
+            "value": "custom-message-ID"
+          },
+          {
+            "name": "Subject",
+            "value": "Hello"
+          },
+          {
+            "name": "Content-Type",
+            "value": "text/plain; charset=\"UTF-8\""
+          },
+          {
+            "name": "Content-Transfer-Encoding",
+            "value": "base64"
+          },
+          {
+            "name": "Date",
+            "value": "Wed, 27 Jan 2016 14:05:45 +0000"
+          }
+        ],
+        "commonHeaders": {
+          "from": ["John Doe <john@example.com>"],
+          "date": "Wed, 27 Jan 2016 14:05:45 +0000",
+          "to": [
+            "Jane Doe <jane@example.com>, Mary Doe <mary@example.com>, Richard Doe <richard@example.com>"
+          ],
+          "messageId": "custom-message-ID",
+          "subject": "Hello"
+        }
+      }
+    },
+    "notification delivery": {
+      "notificationType": "Delivery",
+      "mail": {
+        "timestamp": "2016-01-27T14:59:38.237Z",
+        "messageId": "0000014644fe5ef6-9a483358-9170-4cb4-a269-f5dcdf415321-000000",
+        "source": "john@example.com",
+        "sourceArn": "arn:aws:ses:us-east-1:888888888888:identity/example.com",
+        "sourceIp": "127.0.3.0",
+        "sendingAccountId": "123456789012",
+        "callerIdentity": "IAM_user_or_role_name",
+        "destination": ["jane@example.com"],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "\"John Doe\" <john@example.com>"
+          },
+          {
+            "name": "To",
+            "value": "\"Jane Doe\" <jane@example.com>"
+          },
+          {
+            "name": "Message-ID",
+            "value": "custom-message-ID"
+          },
+          {
+            "name": "Subject",
+            "value": "Hello"
+          },
+          {
+            "name": "Content-Type",
+            "value": "text/plain; charset=\"UTF-8\""
+          },
+          {
+            "name": "Content-Transfer-Encoding",
+            "value": "base64"
+          },
+          {
+            "name": "Date",
+            "value": "Wed, 27 Jan 2016 14:58:45 +0000"
+          }
+        ],
+        "commonHeaders": {
+          "from": ["John Doe <john@example.com>"],
+          "date": "Wed, 27 Jan 2016 14:58:45 +0000",
+          "to": ["Jane Doe <jane@example.com>"],
+          "messageId": "custom-message-ID",
+          "subject": "Hello"
+        }
+      },
+      "delivery": {
+        "timestamp": "2016-01-27T14:59:38.237Z",
+        "recipients": ["jane@example.com"],
+        "processingTimeMillis": 546,
+        "reportingMTA": "a8-70.smtp-out.amazonses.com",
+        "smtpResponse": "250 ok:  Message 64111812 accepted",
+        "remoteMtaIp": "127.0.2.0"
+      }
+    },
+    "event bounce": {
+      "eventType": "Bounce",
+      "bounce": {
+        "bounceType": "Permanent",
+        "bounceSubType": "General",
+        "bouncedRecipients": [
+          {
+            "emailAddress": "recipient@example.com",
+            "action": "failed",
+            "status": "5.1.1",
+            "diagnosticCode": "smtp; 550 5.1.1 user unknown"
+          }
+        ],
+        "timestamp": "2017-08-05T00:41:02.669Z",
+        "feedbackId": "01000157c44f053b-61b59c11-9236-11e6-8f96-7be8aexample-000000",
+        "remoteMtaIp": "192.0.2.1",
+        "reportingMTA": "dsn; mta.example.com"
+      },
+      "mail": {
+        "timestamp": "2017-08-05T00:40:02.012Z",
+        "source": "Sender Name <sender@example.com>",
+        "sourceArn": "arn:aws:ses:us-east-1:123456789012:identity/sender@example.com",
+        "sendingAccountId": "123456789012",
+        "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+        "destination": ["recipient@example.com"],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "Sender Name <sender@example.com>"
+          },
+          {
+            "name": "To",
+            "value": "recipient@example.com"
+          },
+          {
+            "name": "Subject",
+            "value": "Message sent from Amazon SES"
+          },
+          {
+            "name": "MIME-Version",
+            "value": "1.0"
+          },
+          {
+            "name": "Content-Type",
+            "value": "multipart/alternative; boundary=\"----=_Part_7307378_1629847660.1516840721503\""
+          }
+        ],
+        "commonHeaders": {
+          "from": ["Sender Name <sender@example.com>"],
+          "to": ["recipient@example.com"],
+          "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+          "subject": "Message sent from Amazon SES"
+        },
+        "tags": {
+          "ses:configuration-set": ["ConfigSet"],
+          "ses:source-ip": ["192.0.2.0"],
+          "ses:from-domain": ["example.com"],
+          "ses:caller-identity": ["ses_user"]
+        }
+      }
+    },
+    "event complaint": {
+      "eventType": "Complaint",
+      "complaint": {
+        "complainedRecipients": [
+          {
+            "emailAddress": "recipient@example.com"
+          }
+        ],
+        "timestamp": "2017-08-05T00:41:02.669Z",
+        "feedbackId": "01000157c44f053b-61b59c11-9236-11e6-8f96-7be8aexample-000000",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36",
+        "complaintFeedbackType": "abuse",
+        "arrivalDate": "2017-08-05T00:41:02.669Z"
+      },
+      "mail": {
+        "timestamp": "2017-08-05T00:40:01.123Z",
+        "source": "Sender Name <sender@example.com>",
+        "sourceArn": "arn:aws:ses:us-east-1:123456789012:identity/sender@example.com",
+        "sendingAccountId": "123456789012",
+        "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+        "destination": ["recipient@example.com"],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "Sender Name <sender@example.com>"
+          },
+          {
+            "name": "To",
+            "value": "recipient@example.com"
+          },
+          {
+            "name": "Subject",
+            "value": "Message sent from Amazon SES"
+          },
+          {
+            "name": "MIME-Version",
+            "value": "1.0"
+          },
+          {
+            "name": "Content-Type",
+            "value": "multipart/alternative; boundary=\"----=_Part_7298998_679725522.1516840859643\""
+          }
+        ],
+        "commonHeaders": {
+          "from": ["Sender Name <sender@example.com>"],
+          "to": ["recipient@example.com"],
+          "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+          "subject": "Message sent from Amazon SES"
+        },
+        "tags": {
+          "ses:configuration-set": ["ConfigSet"],
+          "ses:source-ip": ["192.0.2.0"],
+          "ses:from-domain": ["example.com"],
+          "ses:caller-identity": ["ses_user"]
+        }
+      }
+    },
+    "event delivery": {
+      "eventType": "Delivery",
+      "mail": {
+        "timestamp": "2016-10-19T23:20:52.240Z",
+        "source": "sender@example.com",
+        "sourceArn": "arn:aws:ses:us-east-1:123456789012:identity/sender@example.com",
+        "sendingAccountId": "123456789012",
+        "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+        "destination": ["recipient@example.com"],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "sender@example.com"
+          },
+          {
+            "name": "To",
+            "value": "recipient@example.com"
+          },
+          {
+            "name": "Subject",
+            "value": "Message sent from Amazon SES"
+          },
+          {
+            "name": "MIME-Version",
+            "value": "1.0"
+          },
+          {
+            "name": "Content-Type",
+            "value": "text/html; charset=UTF-8"
+          },
+          {
+            "name": "Content-Transfer-Encoding",
+            "value": "7bit"
+          }
+        ],
+        "commonHeaders": {
+          "from": ["sender@example.com"],
+          "to": ["recipient@example.com"],
+          "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+          "subject": "Message sent from Amazon SES"
+        },
+        "tags": {
+          "ses:configuration-set": ["ConfigSet"],
+          "ses:source-ip": ["192.0.2.0"],
+          "ses:from-domain": ["example.com"],
+          "ses:caller-identity": ["ses_user"],
+          "ses:outgoing-ip": ["192.0.2.0"],
+          "myCustomTag1": ["myCustomTagValue1"],
+          "myCustomTag2": ["myCustomTagValue2"]
+        }
+      },
+      "delivery": {
+        "timestamp": "2016-10-19T23:21:04.133Z",
+        "processingTimeMillis": 11893,
+        "recipients": ["recipient@example.com"],
+        "smtpResponse": "250 2.6.0 Message received",
+        "remoteMtaIp": "123.456.789.012",
+        "reportingMTA": "mta.example.com"
+      }
+    },
+    "event reject": {
+      "eventType": "Reject",
+      "mail": {
+        "timestamp": "2016-10-14T17:38:15.211Z",
+        "source": "sender@example.com",
+        "sourceArn": "arn:aws:ses:us-east-1:123456789012:identity/sender@example.com",
+        "sendingAccountId": "123456789012",
+        "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+        "destination": ["sender@example.com"],
+        "headersTruncated": false,
+        "headers": [
+          {
+            "name": "From",
+            "value": "sender@example.com"
+          },
+          {
+            "name": "To",
+            "value": "recipient@example.com"
+          },
+          {
+            "name": "Subject",
+            "value": "Message sent from Amazon SES"
+          },
+          {
+            "name": "MIME-Version",
+            "value": "1.0"
+          },
+          {
+            "name": "Content-Type",
+            "value": "multipart/mixed; boundary=\"qMm9M+Fa2AknHoGS\""
+          },
+          {
+            "name": "X-SES-MESSAGE-TAGS",
+            "value": "myCustomTag1=myCustomTagValue1, myCustomTag2=myCustomTagValue2"
+          }
+        ],
+        "commonHeaders": {
+          "from": ["sender@example.com"],
+          "to": ["recipient@example.com"],
+          "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+          "subject": "Message sent from Amazon SES"
+        },
+        "tags": {
+          "ses:configuration-set": ["ConfigSet"],
+          "ses:source-ip": ["192.0.2.0"],
+          "ses:from-domain": ["example.com"],
+          "ses:caller-identity": ["ses_user"],
+          "myCustomTag1": ["myCustomTagValue1"],
+          "myCustomTag2": ["myCustomTagValue2"]
+        }
+      },
+      "reject": {
+        "reason": "Bad content"
+      }
+    },
+    "event click": {
+      "eventType": "Click",
+      "click": {
+        "ipAddress": "192.0.2.1",
+        "link": "http://docs.aws.amazon.com/ses/latest/DeveloperGuide/send-email-smtp.html",
+        "linkTags": {
+          "samplekey0": ["samplevalue0"],
+          "samplekey1": ["samplevalue1"]
+        },
+        "timestamp": "2017-08-09T23:51:25.570Z",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36",
+        "isBotEvent": "Likely"
+      },
+      "mail": {
+        "commonHeaders": {
+          "from": ["sender@example.com"],
+          "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+          "subject": "Message sent from Amazon SES",
+          "to": ["recipient@example.com"]
+        },
+        "destination": ["recipient@example.com"],
+        "headers": [
+          {
+            "name": "X-SES-CONFIGURATION-SET",
+            "value": "ConfigSet"
+          },
+          {
+            "name": "X-SES-MESSAGE-TAGS",
+            "value": "myCustomTag1=myCustomValue1, myCustomTag2=myCustomValue2"
+          },
+          {
+            "name": "From",
+            "value": "sender@example.com"
+          },
+          {
+            "name": "To",
+            "value": "recipient@example.com"
+          },
+          {
+            "name": "Subject",
+            "value": "Message sent from Amazon SES"
+          },
+          {
+            "name": "MIME-Version",
+            "value": "1.0"
+          },
+          {
+            "name": "Content-Type",
+            "value": "multipart/alternative; boundary=\"XBoundary\""
+          },
+          {
+            "name": "Message-ID",
+            "value": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000"
+          }
+        ],
+        "headersTruncated": false,
+        "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+        "sendingAccountId": "123456789012",
+        "source": "sender@example.com",
+        "tags": {
+          "myCustomTag1": ["myCustomValue1"],
+          "myCustomTag2": ["myCustomValue2"],
+          "ses:caller-identity": ["ses_user"],
+          "ses:configuration-set": ["ConfigSet"],
+          "ses:from-domain": ["example.com"],
+          "ses:source-ip": ["192.0.2.0"]
+        },
+        "timestamp": "2017-08-09T23:50:05.795Z"
+      }
+    },
+    "event deliverydelay": {
+      "eventType": "DeliveryDelay",
+      "mail": {
+        "timestamp": "2020-06-16T00:15:40.641Z",
+        "source": "sender@example.com",
+        "sourceArn": "arn:aws:ses:us-east-1:123456789012:identity/sender@example.com",
+        "sendingAccountId": "123456789012",
+        "messageId": "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+        "destination": ["recipient@example.com"],
+        "headersTruncated": false,
+        "tags": {
+          "ses:configuration-set": ["ConfigSet"]
+        }
+      },
+      "deliveryDelay": {
+        "timestamp": "2020-06-16T00:25:40.095Z",
+        "delayType": "TransientCommunicationFailure",
+        "expirationTime": "2020-06-16T00:25:40.914Z",
+        "delayedRecipients": [
+          {
+            "emailAddress": "recipient@example.com",
+            "status": "4.4.1",
+            "diagnosticCode": "smtp; 421 4.4.1 Unable to connect to remote host"
+          }
+        ]
+      }
+    }
+  }
+}
