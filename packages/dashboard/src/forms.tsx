@@ -12,6 +12,7 @@ import {
   seedOf,
 } from "./api.ts";
 import { Avatar } from "./logos.tsx";
+import { type Senders, Verify, track, unverified } from "./setup.tsx";
 import { Dialog, Field, Icon, full, numberOrNull, text } from "./ui.tsx";
 
 function providerBody(entry: CatalogEntry, data: FormData) {
@@ -761,6 +762,7 @@ const remember = (to: string) => {
 
 export function TestSend({
   provider,
+  meta,
   run,
   onClose,
   checked,
@@ -773,6 +775,14 @@ export function TestSend({
   const [check, setCheck] = useState(checked);
   const [problem, setProblem] = useState("");
   const [from, setFrom] = useState(() => senderOf(checked));
+  // Undefined while it's being asked, null when there is nothing left to verify.
+  const [known, setKnown] = useState<
+    (Senders & { supported: true }) | null | undefined
+  >(provider && !checked?.domains.length ? undefined : null);
+  const [tracking, setTracking] = useState(false);
+  useEffect(() => {
+    if (provider && known === undefined) unverified(provider).then(setKnown);
+  }, [provider, known]);
   const id = provider?.id;
   useEffect(() => {
     if (!id || checked) return;
@@ -794,8 +804,31 @@ export function TestSend({
   const [result, setResult] = useState<SendRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const off = provider?.enabled === false;
+  if (provider && known === undefined)
+    return (
+      <Dialog title={`Test ${provider.name}`} onClose={onClose}>
+        <p className="wait" aria-live="polite">
+          Looking for your verified addresses
+        </p>
+      </Dialog>
+    );
+  if (provider && known)
+    return (
+      <Dialog key="verify" title="Verify your address" onClose={onClose}>
+        <Verify
+          provider={provider}
+          known={known}
+          onReady={(address) => {
+            setFrom(address);
+            setKnown(null);
+          }}
+          onSkip={() => setKnown(null)}
+        />
+      </Dialog>
+    );
   return (
     <Dialog
+      key="test"
       title={provider ? `Test ${provider.name}` : "Send a test"}
       onClose={onClose}
     >
@@ -872,6 +905,24 @@ export function TestSend({
             <Icon name="check" /> Accepted
             {provider ? "" : ` by ${result.provider}`}. Check the inbox.
           </output>
+        ) : null}
+        {result &&
+        provider &&
+        !tracking &&
+        !["smtp", "mock"].includes(provider.kind) &&
+        meta.publicUrl?.startsWith("https:") ? (
+          <button
+            type="button"
+            className="full"
+            title="See when each email is delivered or bounces"
+            onClick={async () =>
+              setTracking(
+                await run(() => track(provider), "Delivery tracking is on"),
+              )
+            }
+          >
+            Turn on delivery tracking
+          </button>
         ) : null}
         <button
           type="submit"
