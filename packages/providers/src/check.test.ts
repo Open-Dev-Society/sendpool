@@ -158,6 +158,7 @@ const CASES: Case[] = [
     config: { region: "eu-west-1" },
     calls: [
       "POST https://email.eu-west-1.amazonaws.com/v2/email/list-identities",
+      "GET https://email.eu-west-1.amazonaws.com/v2/email/account",
     ],
     good: [
       [
@@ -184,6 +185,32 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com", "ada@example.org"],
+    plans: [
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              ProductionAccessEnabled: true,
+              SendQuota: {
+                Max24HourSend: 50000,
+                MaxSendRate: 14,
+                SentLast24Hours: 3,
+              },
+            },
+          ],
+        ],
+        { daily: 50000 },
+      ],
+      [
+        [
+          [200, {}],
+          [200, { SendQuota: { Max24HourSend: -1 } }],
+        ],
+        undefined,
+      ],
+    ],
     bad: [
       403,
       { message: "The security token included in the request is invalid." },
@@ -216,6 +243,7 @@ const CASES: Case[] = [
     config: { domain: "mg.example.com", region: "eu" },
     calls: [
       "GET https://api.eu.mailgun.net/v4/domains?state=active&limit=1000",
+      "GET https://api.eu.mailgun.net/v5/accounts/limit/custom/monthly",
     ],
     good: [
       [
@@ -229,6 +257,22 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["mg.example.com"],
+    plans: [
+      [
+        [
+          [200, {}],
+          [200, { limit: 5000, current: 12, period: "m" }],
+        ],
+        { monthly: 5000 },
+      ],
+      [
+        [
+          [200, {}],
+          [404, { message: "No threshold for account" }],
+        ],
+        undefined,
+      ],
+    ],
     bad: [401, { message: "Invalid private key" }],
     unclear: true,
     restricted: [
@@ -289,7 +333,10 @@ const CASES: Case[] = [
   },
   {
     id: "mailersend",
-    calls: ["GET https://api.mailersend.com/v1/domains?limit=100"],
+    calls: [
+      "GET https://api.mailersend.com/v1/domains?limit=100",
+      "GET https://api.mailersend.com/v1/account",
+    ],
     good: [
       [
         200,
@@ -302,6 +349,56 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              data: {
+                plan_type: "free",
+                status: "approved",
+                emails: { sent: 3, limit: 500 },
+              },
+            },
+          ],
+        ],
+        { free: true, monthly: 500 },
+      ],
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              data: {
+                plan_type: "starter",
+                status: "approved",
+                emails: { sent: 12000, limit: -1 },
+              },
+            },
+          ],
+        ],
+        { free: false },
+      ],
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              data: {
+                plan_type: "sandbox",
+                status: "pending",
+                emails: { sent: 3, limit: 100 },
+              },
+            },
+          ],
+        ],
+        undefined,
+      ],
+    ],
     bad: [401, { message: "Unauthenticated." }],
     restricted: [[403, { message: "This action is unauthorized. #MS40301" }]],
   },
@@ -310,9 +407,10 @@ const CASES: Case[] = [
     calls: [
       "POST https://api.smtp2go.com/v3/api_keys/permissions",
       "POST https://api.smtp2go.com/v3/domain/view",
+      "POST https://api.smtp2go.com/v3/stats/email_cycle",
     ],
     good: [
-      [200, { data: ["/email/send", "/domain/view"] }],
+      [200, { data: ["/email/send", "/domain/view", "/stats/email_cycle"] }],
       [
         200,
         {
@@ -338,6 +436,20 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, { data: ["/stats/email_cycle"] }],
+          [
+            200,
+            {
+              data: { cycle_used: 1, cycle_remaining: 9999, cycle_max: 10000 },
+            },
+          ],
+        ],
+        { monthly: 10000 },
+      ],
+    ],
     bad: [
       400,
       {
@@ -386,7 +498,10 @@ const CASES: Case[] = [
   {
     id: "mailtrap",
     config: { baseUrl: "https://bulk.api.mailtrap.io" },
-    calls: ["GET https://mailtrap.io/api/domains"],
+    calls: [
+      "GET https://mailtrap.io/api/domains",
+      "GET https://mailtrap.io/api/billing/usage",
+    ],
     good: [
       [
         200,
@@ -407,12 +522,55 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              billing: {
+                cycle_start: "2026-12-01T00:00:00Z",
+                cycle_end: "2027-01-01T00:00:00Z",
+              },
+              sending: {
+                plan: { name: "Free" },
+                usage: { sent_messages_count: { current: 5, limit: 4000 } },
+              },
+            },
+          ],
+        ],
+        { free: true, monthly: 4000 },
+      ],
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              billing: {
+                cycle_start: "2026-01-01T00:00:00Z",
+                cycle_end: "2027-01-01T00:00:00Z",
+              },
+              sending: {
+                plan: { name: "Business" },
+                usage: { sent_messages_count: { current: 5, limit: 1200000 } },
+              },
+            },
+          ],
+        ],
+        undefined,
+      ],
+    ],
     bad: [401, { error: "Incorrect API token" }],
     restricted: [[403, { errors: "Access forbidden" }]],
   },
   {
     id: "elasticemail",
-    calls: ["GET https://api.elasticemail.com/v4/domains"],
+    calls: [
+      "GET https://api.elasticemail.com/v4/domains",
+      "GET https://api.elasticemail.com/v4/account",
+    ],
     good: [
       [
         200,
@@ -423,6 +581,15 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, []],
+          [200, { Sending: { DailySendLimit: 100000 } }],
+        ],
+        { daily: 100000 },
+      ],
+    ],
     bad: [400, { Error: "APIKey Expired" }],
     restricted: [[400, { Error: "Access Denied." }]],
   },
@@ -502,6 +669,7 @@ const CASES: Case[] = [
     config: { region: "eu" },
     calls: [
       "GET https://api.eu.sparkpost.com/api/v1/sending-domains?ownership_verified=true",
+      "GET https://api.eu.sparkpost.com/api/v1/account?include=usage",
     ],
     good: [
       [
@@ -524,6 +692,33 @@ const CASES: Case[] = [
       ],
     ],
     domains: ["example.com"],
+    plans: [
+      [
+        [
+          [200, {}],
+          [
+            200,
+            {
+              results: {
+                subscription: { plan_volume: 500000 },
+                usage: {
+                  day: { limit: 50000, used: 8367 },
+                  month: { limit: 500000, used: 40321 },
+                },
+              },
+            },
+          ],
+        ],
+        { monthly: 500000, daily: 50000 },
+      ],
+      [
+        [
+          [200, {}],
+          [200, { results: { subscription: { plan_volume: 500000 } } }],
+        ],
+        undefined,
+      ],
+    ],
     bad: [401, { errors: [{ message: "Unauthorized." }] }],
     unclear: true,
     restricted: [[403, { errors: [{ message: "Forbidden." }] }]],

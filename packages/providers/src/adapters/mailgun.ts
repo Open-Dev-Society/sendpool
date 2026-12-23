@@ -12,7 +12,7 @@ import {
   parseJson,
   verifyMailgun,
 } from "../webhook.ts";
-import { probe, requireKey, verified } from "./shared.ts";
+import { extra, plan, probe, requireKey, verified } from "./shared.ts";
 
 /** https://documentation.mailgun.com/docs/mailgun/api-reference/openapi-final/tag/Messages/ */
 export const mailgun: ProviderAdapter = {
@@ -79,26 +79,36 @@ export const mailgun: ProviderAdapter = {
    * domain sending key, which can only POST messages, gets anything else.
    */
   async check(ctx) {
-    const { json } = await probe(
-      ctx,
-      {
-        url: endpoint(
-          ctx.config.baseUrl,
-          ctx.config.region === "eu"
-            ? "https://api.eu.mailgun.net"
-            : "https://api.mailgun.net",
-          "/v4/domains?state=active&limit=1000",
-        ),
-        headers: { authorization: basicAuth("api", requireKey(ctx)) },
-      },
-      () => false,
-    );
+    const headers = { authorization: basicAuth("api", requireKey(ctx)) };
+    const url = (path: string) =>
+      endpoint(
+        ctx.config.baseUrl,
+        ctx.config.region === "eu"
+          ? "https://api.eu.mailgun.net"
+          : "https://api.mailgun.net",
+        path,
+      );
+    const [{ json }, custom] = await Promise.all([
+      probe(
+        ctx,
+        { url: url("/v4/domains?state=active&limit=1000"), headers },
+        () => false,
+      ),
+      extra(ctx, { url: url("/v5/accounts/limit/custom/monthly"), headers }),
+    ]);
+    // https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/custom-message-limit/get-v5-accounts-limit-custom-monthly
+    // The cap set on the account, if there is one. The plan's own size isn't in the API.
+    const { limit, period } = asRecord(custom);
     return {
       domains: verified(
         asRecord(json).items,
         "name",
         ({ state, is_disabled }) => state === "active" && is_disabled !== true,
       ),
+      plan: plan({
+        monthly: period === "m" ? limit : undefined,
+        daily: period === "d" ? limit : undefined,
+      }),
     };
   },
   async verifyWebhook(input, ctx) {

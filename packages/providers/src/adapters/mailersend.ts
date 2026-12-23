@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, probe, requireKey, verified } from "./shared.ts";
+import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://developers.mailersend.com/api/v1/email
@@ -82,23 +82,35 @@ export const mailersend: ProviderAdapter = {
   },
   /** https://developers.mailersend.com/api/v1/domains : 403 is a token without that permission. */
   async check(ctx) {
-    const { json } = await probe(ctx, {
-      url: endpoint(
-        ctx.config.baseUrl,
-        "https://api.mailersend.com",
-        "/v1/domains?limit=100",
-      ),
-      headers: {
-        authorization: `Bearer ${requireKey(ctx)}`,
-        accept: "application/json",
-      },
-    });
+    const headers = {
+      authorization: `Bearer ${requireKey(ctx)}`,
+      accept: "application/json",
+    };
+    const url = (path: string) =>
+      endpoint(ctx.config.baseUrl, "https://api.mailersend.com", path);
+    const [{ json }, account] = await Promise.all([
+      probe(ctx, { url: url("/v1/domains?limit=100"), headers }),
+      extra(ctx, { url: url("/v1/account"), headers }),
+    ]);
+    // https://developers.mailersend.com/api/v1/account/account : before approval, the limit is
+    // for the account's whole life. "hobby" and "sandbox" are neither plainly free nor paid.
+    const { plan_type, status, emails } = asRecord(asRecord(account).data);
+    const paid = ["starter", "professional", "enterprise"];
     return {
       domains: verified(
         asRecord(json).data,
         "name",
         ({ is_verified }) => is_verified === true,
       ),
+      plan: plan({
+        free:
+          plan_type === "free"
+            ? true
+            : paid.includes(String(plan_type))
+              ? false
+              : undefined,
+        monthly: status === "approved" ? asRecord(emails).limit : undefined,
+      }),
     };
   },
   verifyWebhook(input, ctx) {

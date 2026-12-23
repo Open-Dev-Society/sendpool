@@ -14,7 +14,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { probe, verified } from "./shared.ts";
+import { extra, plan, probe, verified } from "./shared.ts";
 
 const SERVICE = "ses";
 
@@ -73,6 +73,7 @@ export async function signSesRequest(options: {
   secretAccessKey: string;
   region: string;
   now: Date;
+  method?: "GET" | "POST";
 }): Promise<Record<string, string>> {
   const date = amzDate(options.now);
   const dateStamp = date.slice(0, 8);
@@ -85,7 +86,7 @@ export async function signSesRequest(options: {
   };
   const names = Object.keys(headers).sort();
   const canonical = [
-    "POST",
+    options.method ?? "POST",
     options.url.pathname,
     "",
     names.map((name) => `${name}:${headers[name]}\n`).join(""),
@@ -209,34 +210,43 @@ export const ses: ProviderAdapter = {
    */
   async check(ctx) {
     const region = ctx.config.region || "us-east-1";
-    const body = { PageSize: 1000 };
-    const url = new URL(
-      endpoint(
-        ctx.config.baseUrl,
-        `https://email.${region}.amazonaws.com`,
-        "/v2/email/list-identities",
-      ),
-    );
-    const { json } = await probe(
-      ctx,
-      {
-        url: url.toString(),
-        method: "POST",
-        headers: await signSesRequest({
-          url,
-          body: JSON.stringify(body),
-          accessKeyId: ctx.secrets.apiKey,
-          secretAccessKey: ctx.secrets.apiSecret ?? "",
-          region,
-          now: ctx.now ?? new Date(),
-        }),
-        body,
-      },
-      ({ message }) =>
+    const call = async (
+      method: "GET" | "POST",
+      path: string,
+      body?: object,
+    ) => {
+      const url = new URL(
+        endpoint(
+          ctx.config.baseUrl,
+          `https://email.${region}.amazonaws.com`,
+          path,
+        ),
+      );
+      const headers = await signSesRequest({
+        url,
+        method,
+        body: body ? JSON.stringify(body) : "",
+        accessKeyId: ctx.secrets.apiKey,
+        secretAccessKey: ctx.secrets.apiSecret ?? "",
+        region,
+        now: ctx.now ?? new Date(),
+      });
+      return { url: url.toString(), method, headers, body };
+    };
+    const identities = await call("POST", "/v2/email/list-identities", {
+      PageSize: 1000,
+    });
+    const account = await call("GET", "/v2/email/account");
+    const [{ json }, quota] = await Promise.all([
+      probe(ctx, identities, ({ message }) =>
         /security token included in the request is (invalid|expired)|signature we calculated does not match/i.test(
           message,
         ),
-    );
+      ),
+      extra(ctx, account),
+    ]);
+    // https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendQuota.html : -1 is no limit.
+    const { Max24HourSend } = asRecord(asRecord(quota).SendQuota);
     return {
       domains: verified(
         asRecord(json).EmailIdentities,
@@ -244,6 +254,7 @@ export const ses: ProviderAdapter = {
         ({ VerificationStatus, SendingEnabled }) =>
           VerificationStatus === "SUCCESS" && SendingEnabled === true,
       ),
+      plan: plan({ daily: Max24HourSend }),
     };
   },
   async verifyWebhook(input, ctx) {

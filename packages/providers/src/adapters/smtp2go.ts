@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { extra, probe, requireKey, verified } from "./shared.ts";
+import { extra, plan, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://developers.smtp2go.com/reference/send-standard-email
@@ -104,8 +104,15 @@ export const smtp2go: ProviderAdapter = {
         status === 401 || /'api_key'( parameter)? was not found/i.test(message),
     );
     const allowed = asRecord(json).data;
-    if (!Array.isArray(allowed) || !allowed.includes("/domain/view")) return {};
-    const list = await extra(ctx, call("/v3/domain/view"));
+    const read = (path: string) =>
+      Array.isArray(allowed) && allowed.includes(path)
+        ? extra(ctx, call(`/v3${path}`))
+        : undefined;
+    // https://developers.smtp2go.com/reference/email-cycle : cycles are monthly.
+    const [list, cycle] = await Promise.all([
+      read("/domain/view"),
+      read("/stats/email_cycle"),
+    ]);
     const { domains } = asRecord(asRecord(list).data);
     return {
       domains: verified(
@@ -116,6 +123,7 @@ export const smtp2go: ProviderAdapter = {
         ({ dkim_verified, rpath_verified }) =>
           dkim_verified === true && rpath_verified === true,
       ),
+      plan: plan({ monthly: asRecord(asRecord(cycle).data).cycle_max }),
     };
   },
   verifyWebhook(input, ctx) {
