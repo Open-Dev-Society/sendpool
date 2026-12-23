@@ -193,6 +193,10 @@ export type KeyCheck = {
   plan?: { free?: boolean; monthly?: number; daily?: number };
 };
 
+/** A failed send has no service of its own, only the ones it tried. */
+export const triedBy = (send: SendRecord, id: string) =>
+  send.provider === id || send.attempts.some(({ provider }) => provider === id);
+
 /** What the provider's tile colour comes from: the service, not just "smtp". */
 export const seedOf = (provider: ProviderRecord): string =>
   provider.config.service || provider.kind;

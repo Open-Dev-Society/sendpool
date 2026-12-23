@@ -176,6 +176,7 @@ export function Docs({ path }: { path: string }) {
                       key={`${page} ${section}`}
                       href={hrefOf(page, section)}
                       className="hit"
+                      onClick={() => section && again(section)}
                     >
                       <span className="cut">{title}</span>
                       {parent ? <small className="cut">{parent}</small> : null}

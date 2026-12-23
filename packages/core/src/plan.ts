@@ -85,17 +85,24 @@ function sortPool(
 export function planRoute(input: RoutePlanInput): RoutePlan {
   const skipped: RoutePlan["skipped"] = [];
   const eligible: ProviderSnapshot[] = [];
-  for (const provider of input.providers) {
-    const reason = blockReason(provider, input.recipientCount, input.now);
-    if (reason) skipped.push({ id: provider.id, reason });
-    else eligible.push(provider);
-  }
-
   const explicit = unique(
     [input.preferred, ...(input.fallbacks ?? [])].filter((id): id is string =>
       Boolean(id),
     ),
   );
+  // Resting makes room for another provider. When only one is asked for there is no other,
+  // and it is how someone tests a key they just fixed.
+  const only = explicit.length === 1 ? explicit[0] : undefined;
+  for (const provider of input.providers) {
+    const reason = blockReason(
+      provider.id === only ? { ...provider, cooldownUntil: null } : provider,
+      input.recipientCount,
+      input.now,
+    );
+    if (reason) skipped.push({ id: provider.id, reason });
+    else eligible.push(provider);
+  }
+
   if (explicit.length > 0) {
     const order: string[] = [];
     for (const id of explicit) {

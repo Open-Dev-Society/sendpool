@@ -1,6 +1,12 @@
 import { useState } from "react";
 import type { Shell } from "./App.tsx";
-import { type ProviderRecord, type SendRecord, api, seedOf } from "./api.ts";
+import {
+  type ProviderRecord,
+  type SendRecord,
+  api,
+  seedOf,
+  triedBy,
+} from "./api.ts";
 import { Reading } from "./cards.tsx";
 import { Volume, totals } from "./charts.tsx";
 import { ProviderSettings, TestSend } from "./forms.tsx";
@@ -83,7 +89,7 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
     props.overview.sends[0]?.id,
   );
   const recent = (rows ?? [])
-    .filter((send) => send.provider === provider.id)
+    .filter((send) => triedBy(send, provider.id))
     .slice(0, 8);
   const scoped = stats.filter((stat) => stat.provider === provider.id);
   const month = totals(scoped, 29);
@@ -316,7 +322,7 @@ async function exportCsv(provider?: string): Promise<void> {
     return `"${safe.replaceAll('"', '""')}"`;
   };
   const rows = data
-    .filter((send) => !provider || send.provider === provider)
+    .filter((send) => !provider || triedBy(send, provider))
     .map((send) => [
       send.created_at,
       send.id,

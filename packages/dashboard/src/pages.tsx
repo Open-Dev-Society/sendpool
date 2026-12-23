@@ -7,6 +7,7 @@ import {
   type WebhookRecord,
   api,
   seedOf,
+  triedBy,
 } from "./api.ts";
 import { DocLink } from "./docs.tsx";
 import { STRATEGY } from "./forms.tsx";
@@ -182,7 +183,7 @@ export function SendsPage({
   }, [overview]);
   const rows = (sends ?? []).filter(
     (send) =>
-      (!provider || send.provider === provider) &&
+      (!provider || triedBy(send, provider)) &&
       `${send.subject} ${send.to.join(" ")} ${send.from} ${send.id}`
         .toLowerCase()
         .includes(query.trim().toLowerCase()),

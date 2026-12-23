@@ -114,15 +114,11 @@ function Latest({ overview, meta, run }: Shell) {
     <section className="latest panel">
       <header>
         <h2>Latest sends</h2>
-        <a className="more-link" href="#/sends">
-          All sends
-        </a>
-      </header>
-      {overview.sends.length ? (
-        <Log sends={overview.sends} providers={overview.providers} />
-      ) : (
-        <div className="first-send">
-          <pre>{example("YOUR_SENDPOOL_API_KEY")}</pre>
+        {overview.sends.length ? (
+          <a className="more-link" href="#/sends">
+            All sends
+          </a>
+        ) : (
           <button
             type="button"
             onClick={() =>
@@ -134,6 +130,13 @@ function Latest({ overview, meta, run }: Shell) {
           >
             <Icon name="copy" /> Copy with your key
           </button>
+        )}
+      </header>
+      {overview.sends.length ? (
+        <Log sends={overview.sends} providers={overview.providers} />
+      ) : (
+        <div className="first-send">
+          <pre>{example("YOUR_SENDPOOL_API_KEY")}</pre>
         </div>
       )}
     </section>

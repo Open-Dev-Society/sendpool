@@ -244,6 +244,25 @@ describe("planRoute", () => {
     expect(plan.order).not.toContain("cheap");
   });
 
+  it("tries a resting provider when it is the only one asked for", () => {
+    const resting = provider({
+      id: "fixed",
+      cooldownUntil: new Date(now.getTime() + 60_000).toISOString(),
+    });
+    const plan = (preferred?: string, fallbacks?: string[]) =>
+      planRoute({
+        strategy: "failover",
+        preferred,
+        fallbacks,
+        providers: [resting, provider({ id: "backup" })],
+        recipientCount: 1,
+        now,
+      }).order;
+    expect(plan("fixed")).toEqual(["fixed"]);
+    expect(plan("fixed", ["backup"])).toEqual(["backup"]);
+    expect(plan()).toEqual(["backup"]);
+  });
+
   it("reports an unknown preferred provider", () => {
     const plan = planRoute({
       strategy: "failover",

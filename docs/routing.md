@@ -56,6 +56,8 @@ A service that failed rests, so the next emails skip it:
 | Too many requests | 15 minutes |
 | Its daily limit is reached | Until midnight UTC |
 
+A test from the page of a service goes there even while it rests, so you can check a key you just fixed. If it works, the rest is over.
+
 Sendpool waits 10 seconds for an answer. Over SMTP it waits 10 seconds to connect, then up to 30 seconds for each reply.
 
 ## An email can arrive twice
