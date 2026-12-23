@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ClipboardEvent, useEffect, useState } from "react";
 import type { Shell } from "./App.tsx";
 import {
   type CatalogEntry,
@@ -42,13 +42,21 @@ function Secret({
   field,
   saved,
   value,
-}: { field: CatalogField; saved: boolean; value?: string }) {
+  first,
+}: {
+  field: CatalogField;
+  saved: boolean;
+  value?: string;
+  /** The box to start typing in. */
+  first?: boolean;
+}) {
   return (
     <input
       name={`secret.${field.key}`}
       type="password"
       autoComplete="off"
       defaultValue={value}
+      data-first={first || undefined}
       required={field.required && !saved}
       title={[saved && "Saved. Type to replace it.", field.hint]
         .filter(Boolean)
@@ -154,7 +162,7 @@ function Fields({
   const getKey =
     keyUrl && !provider ? (
       <a className="get" href={keyUrl} target="_blank" rel="noreferrer">
-        {service ? "Get your login" : "Get your key"}
+        {service && !login ? "Get your login" : "Get your key"}
       </a>
     ) : undefined;
   const control = (field: CatalogField) => (
@@ -166,7 +174,11 @@ function Fields({
       full
     >
       {entry.secretFields.includes(field) ? (
-        <Secret field={field} saved={Boolean(provider)} />
+        <Secret
+          field={field}
+          saved={Boolean(provider)}
+          first={Boolean(login) && field.key === "apiSecret"}
+        />
       ) : (
         <Config
           field={{
@@ -256,7 +268,12 @@ function Fields({
           link={getKey}
           full
         >
-          <Secret field={main} saved={Boolean(provider)} value={pasted} />
+          <Secret
+            field={main}
+            saved={Boolean(provider)}
+            value={pasted}
+            first={!provider}
+          />
         </Field>
       ) : null}
       {required.map(control)}
@@ -473,19 +490,21 @@ export function NewProvider({
     setProblem("");
     setPaid(false);
   };
-  /** A pasted key says which service it belongs to. */
-  const search = (value: string) => {
-    const key = value.trim();
+  /** A pasted key says which service it belongs to. Typing never jumps. */
+  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const key = event.clipboardData
+      .getData("text")
+      .trim()
+      .replace(/^Bearer\s+|^["']|["']$/g, "");
     const owner = services.find(
       ({ entry, regions }) =>
         !regions.length &&
         entry.keyPrefix &&
         key.startsWith(entry.keyPrefix) &&
-        // Long enough to be a key, not a word being typed.
-        key.length >= entry.keyPrefix.length + 12,
+        /^\S{16,}$/.test(key),
     );
-    setQuery(owner ? "" : value);
     if (!owner) return;
+    event.preventDefault();
     pick(owner);
     setPasted(key);
   };
@@ -526,7 +545,8 @@ export function NewProvider({
           autoComplete="off"
           spellCheck={false}
           value={query}
-          onChange={(event) => search(event.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
+          onPaste={paste}
         />
         {found.length > 0 ? (
           <div className="picker">

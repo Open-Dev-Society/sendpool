@@ -222,7 +222,9 @@ export function Dialog({
     const dialog = ref.current;
     const opener = document.activeElement;
     dialog?.showModal();
-    dialog?.querySelector<HTMLElement>("input[type=search]")?.focus();
+    dialog
+      ?.querySelector<HTMLElement>("input[type=search], [data-first]")
+      ?.focus();
     return () => {
       dialog?.close();
       // The dialog leaves the page before it can hand focus back itself.

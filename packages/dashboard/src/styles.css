@@ -2364,8 +2364,9 @@ dialog .well:has(> .picker) > input {
   line-height: 20px;
 }
 .plan label:has(:checked) {
-  color: rgb(255 255 255 / 88%);
-  background: var(--lit);
+  color: #fff;
+  background: linear-gradient(rgb(0 12 44 / 24%), rgb(0 12 44 / 24%)),
+    var(--lit);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
 }
 .plan label:has(:focus-visible) {
