@@ -10,7 +10,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, probe, requireKey, verified } from "./shared.ts";
+import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://docs.mailtrap.io/developers/email-sending/transactional/send-transactional-email
@@ -90,16 +90,28 @@ export const mailtrap: ProviderAdapter = {
    */
   async check(ctx) {
     const { baseUrl = "" } = ctx.config;
-    const { json } = await probe(ctx, {
-      url: endpoint(
-        /^https:\/\/(send|bulk)\.api\.mailtrap\.io\/?$/.test(baseUrl.trim())
-          ? undefined
-          : baseUrl,
+    const own = /^https:\/\/(send|bulk)\.api\.mailtrap\.io\/?$/;
+    const headers = { authorization: `Bearer ${requireKey(ctx)}` };
+    const url = (path: string) =>
+      endpoint(
+        own.test(baseUrl.trim()) ? undefined : baseUrl,
         "https://mailtrap.io",
-        "/api/domains",
-      ),
-      headers: { authorization: `Bearer ${requireKey(ctx)}` },
-    });
+        path,
+      );
+    const [{ json }, usage] = await Promise.all([
+      probe(ctx, { url: url("/api/domains"), headers }),
+      extra(ctx, { url: url("/api/billing/usage"), headers }),
+    ]);
+    // https://docs.mailtrap.io/developers/account-management/billing/get-current-billing-cycle-usage
+    const { billing, sending } = asRecord(usage);
+    const { cycle_start, cycle_end } = asRecord(billing);
+    const days =
+      (Date.parse(String(cycle_end)) - Date.parse(String(cycle_start))) /
+      86_400_000;
+    const sent = asRecord(
+      asRecord(asRecord(sending).usage).sent_messages_count,
+    );
+    const { name } = asRecord(asRecord(sending).plan);
     return {
       domains: verified(
         asRecord(json).data,
@@ -107,6 +119,11 @@ export const mailtrap: ProviderAdapter = {
         ({ dns_verified, compliance_status }) =>
           dns_verified === true && compliance_status === "compliant",
       ),
+      plan: plan({
+        // Plans go by name here. Only this one says outright what it costs.
+        free: /^free( plan)?$/i.test(String(name)) ? true : undefined,
+        monthly: days >= 27 && days <= 32 ? sent.limit : undefined,
+      }),
     };
   },
   verifyWebhook(input, ctx) {

@@ -13,7 +13,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { probe, requireKey, verified } from "./shared.ts";
+import { extra, plan, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://elasticemail.com/developers/api-documentation/rest-api
@@ -103,27 +103,25 @@ export const elasticemail: ProviderAdapter = {
    * without the ViewSettings access level both get 400, "APIKey Expired" and "Access Denied."
    */
   async check(ctx) {
-    const { json } = await probe(
-      ctx,
-      {
-        url: endpoint(
-          ctx.config.baseUrl,
-          "https://api.elasticemail.com",
-          "/v4/domains",
-        ),
-        headers: {
-          "x-elasticemail-apikey": requireKey(ctx),
-          accept: "application/json",
-        },
-      },
-      ({ message }) => /api ?key expired/i.test(message),
-    );
+    const headers = {
+      "x-elasticemail-apikey": requireKey(ctx),
+      accept: "application/json",
+    };
+    const url = (path: string) =>
+      endpoint(ctx.config.baseUrl, "https://api.elasticemail.com", path);
+    const [{ json }, account] = await Promise.all([
+      probe(ctx, { url: url("/v4/domains"), headers }, ({ message }) =>
+        /api ?key expired/i.test(message),
+      ),
+      extra(ctx, { url: url("/v4/account"), headers }),
+    ]);
     return {
       domains: verified(
         json,
         "Domain",
         ({ Spf, Dkim }) => Spf === true && Dkim === true,
       ),
+      plan: plan({ daily: asRecord(asRecord(account).Sending).DailySendLimit }),
     };
   },
   verifyWebhook(input, ctx) {

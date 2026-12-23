@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, probe, requireKey, verified } from "./shared.ts";
+import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
 const EVENTS: Record<string, NormalizedEvent["type"]> = {
   delivery: "delivered",
@@ -119,20 +119,28 @@ export const sparkpost: ProviderAdapter = {
    * valid key without the permission, and the answer doesn't say which.
    */
   async check(ctx) {
-    const { json } = await probe(
-      ctx,
-      {
-        url: endpoint(
-          ctx.config.baseUrl,
-          ctx.config.region === "eu"
-            ? "https://api.eu.sparkpost.com"
-            : "https://api.sparkpost.com",
-          "/api/v1/sending-domains?ownership_verified=true",
-        ),
-        headers: { authorization: requireKey(ctx) },
-      },
-      () => false,
-    );
+    const headers = { authorization: requireKey(ctx) };
+    const url = (path: string) =>
+      endpoint(
+        ctx.config.baseUrl,
+        ctx.config.region === "eu"
+          ? "https://api.eu.sparkpost.com"
+          : "https://api.sparkpost.com",
+        path,
+      );
+    const [{ json }, account] = await Promise.all([
+      probe(
+        ctx,
+        {
+          url: url("/api/v1/sending-domains?ownership_verified=true"),
+          headers,
+        },
+        () => false,
+      ),
+      extra(ctx, { url: url("/api/v1/account?include=usage"), headers }),
+    ]);
+    // https://developers.sparkpost.com/api/account/
+    const usage = asRecord(asRecord(asRecord(account).results).usage);
     return {
       domains: verified(asRecord(json).results, "domain", (item) => {
         const status = asRecord(item.status);
@@ -140,6 +148,10 @@ export const sparkpost: ProviderAdapter = {
           status.ownership_verified === true &&
           status.compliance_status === "valid"
         );
+      }),
+      plan: plan({
+        monthly: asRecord(usage.month).limit,
+        daily: asRecord(usage.day).limit,
       }),
     };
   },
