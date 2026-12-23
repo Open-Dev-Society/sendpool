@@ -113,6 +113,7 @@ function Fields({
   name,
   pasted,
   problem,
+  paid,
 }: {
   entry: CatalogEntry;
   provider?: ProviderRecord;
@@ -122,8 +123,10 @@ function Fields({
   pasted?: string;
   /** Why the service turned the key down. */
   problem?: string;
+  /** The service says the account pays, so only the price is missing. */
+  paid?: boolean;
 }) {
-  const plan = provider ? undefined : planOf(entry, service);
+  const plan = provider || paid ? undefined : planOf(entry, service);
   const [free, setFree] = useState(true);
   const [main, ...secrets] = entry.secretFields;
   const login = provider ? null : fixedLogin(service);
@@ -294,8 +297,14 @@ function Fields({
           <input type="hidden" name="daily" value={plan.daily ?? ""} />
           <input type="hidden" name="monthly" value={plan.monthly ?? ""} />
         </>
-      ) : plan || provider ? (
+      ) : plan || provider || paid ? (
         <>
+          {paid ? (
+            <output className="notice">
+              {entry.name} says this is a paid plan. Add your price to compare
+              it with the others.
+            </output>
+          ) : null}
           {price}
           {included}
           {provider ? limits : null}
@@ -315,7 +324,7 @@ function Fields({
               defaultValue={provider?.priority ?? 100}
             />
           </Field>
-          {plan || provider ? null : (
+          {plan || provider || paid ? null : (
             <>
               {price}
               {included}
@@ -431,7 +440,14 @@ export function NewProvider({
   const [pasted, setPasted] = useState("");
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState("");
+  const [paid, setPaid] = useState(false);
   const [made, setMade] = useState<[ProviderRecord, KeyCheck] | null>(null);
+  useEffect(() => {
+    if (paid)
+      document
+        .querySelector<HTMLElement>("dialog[open] input[name=cost]")
+        ?.focus();
+  }, [paid]);
   const services = meta.providers.flatMap((entry): Service[] => [
     {
       id: entry.id,
@@ -454,6 +470,7 @@ export function NewProvider({
     setRegion(item?.regions[0]?.id ?? "");
     setPasted("");
     setProblem("");
+    setPaid(false);
   };
   /** A pasted key says which service it belongs to. */
   const search = (value: string) => {
@@ -614,6 +631,26 @@ export function NewProvider({
             }
             // Only a clear no stops it. If the check itself failed, saving still can work.
           }
+          const plan = check.plan ?? {};
+          // Treating a paid account as free would spend money and call it saved.
+          if (plan.free === false && !paid && !body.costPerThousand) {
+            setPaid(true);
+            setChecking(false);
+            return;
+          }
+          if (plan.free) {
+            const preset = service?.preset ?? entry.preset;
+            const monthly = plan.monthly ?? preset?.monthly ?? null;
+            Object.assign(body, {
+              costPerThousand: 0,
+              includedMonthly: monthly,
+              monthlyLimit: monthly,
+              dailyLimit: plan.daily ?? preset?.daily ?? null,
+            });
+          } else {
+            body.monthlyLimit = lower(body.monthlyLimit, plan.monthly);
+            body.dailyLimit = lower(body.dailyLimit, plan.daily);
+          }
           let created: ProviderRecord | undefined;
           await run(async () => {
             created = await api<ProviderRecord>("/v1/providers", {
@@ -650,6 +687,7 @@ export function NewProvider({
           name={entry.id === "smtp" && !service ? "SMTP" : picked.name}
           pasted={pasted}
           problem={problem}
+          paid={paid}
         />
         <div className="actions full">
           {(service ?? entry).keyUrl ? null : (
@@ -672,6 +710,9 @@ export function NewProvider({
     </Dialog>
   );
 }
+
+const lower = (mine: number | null, theirs?: number) =>
+  mine === null ? (theirs ?? null) : Math.min(mine, theirs ?? mine);
 
 type Service = {
   id: string;
@@ -787,7 +828,7 @@ export function TestSend({
           <p className="notice good full">
             <Icon name="check" />
             {checked.status === "ok"
-              ? "Connected, and the key works."
+              ? `Connected, and the key works.${checked.plan?.free ? " Your free plan is set." : ""}`
               : "Connected. Send a test to check the key."}
           </p>
         ) : null}

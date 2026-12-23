@@ -186,7 +186,12 @@ export class NotFound extends Error {}
 /** Sendpool, or the service it asked, says the input is wrong. */
 export class Invalid extends Error {}
 
-export type KeyCheck = { status: "ok" | "unknown"; domains: string[] };
+export type KeyCheck = {
+  status: "ok" | "unknown";
+  domains: string[];
+  /** Only what the service itself says about the account. */
+  plan?: { free?: boolean; monthly?: number; daily?: number };
+};
 
 /** What the provider's tile colour comes from: the service, not just "smtp". */
 export const seedOf = (provider: ProviderRecord): string =>
