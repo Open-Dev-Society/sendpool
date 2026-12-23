@@ -74,6 +74,16 @@ describe("catalog", () => {
         .sort(),
     );
   });
+
+  it("links every key page and never has two services claim one key", () => {
+    const direct = catalog.filter(({ id }) => id !== "smtp" && id !== "mock");
+    for (const { keyUrl } of direct) expect(keyUrl).toMatch(/^https:\/\//);
+    const prefixes = direct.flatMap(({ keyPrefix }) => keyPrefix ?? []);
+    for (const prefix of prefixes)
+      expect(prefixes.filter((other) => other.startsWith(prefix))).toEqual([
+        prefix,
+      ]);
+  });
 });
 
 describe("adapter sends", () => {
