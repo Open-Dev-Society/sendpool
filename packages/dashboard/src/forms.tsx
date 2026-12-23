@@ -246,7 +246,9 @@ function Fields({
       ) : main ? (
         <Field
           label={main.label}
-          hint={service?.username ?? (provider ? undefined : entry.keyPath)}
+          hint={[service?.username, provider ? "" : (service ?? entry).keyPath]
+            .filter(Boolean)
+            .join(" ")}
           link={getKey}
           full
         >
