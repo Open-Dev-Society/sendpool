@@ -11,6 +11,8 @@ import { Store } from "./store.ts";
 import { VERSION } from "./version.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
+// The first file to set a variable wins, so .env.local comes first.
+loadEnv(resolve(here, "../../../.env.local"));
 loadEnv();
 // `pnpm start` runs in packages/server, and the README puts .env in the repo root.
 loadEnv(resolve(here, "../../../.env"));
