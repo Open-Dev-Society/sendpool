@@ -549,7 +549,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
     return c.json({ deleted: true });
   });
 
-  app.post("/hooks/providers/:id", async (c) => {
+  // Elastic Email reports with a GET, and signs the address together with the body.
+  app.on(["GET", "POST"], "/hooks/providers/:id", async (c) => {
     const provider = await deps.store.getProvider(
       c.req.param("id"),
       runtime().now(),
@@ -566,7 +567,13 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
     } catch {
       return error(c, 422, "validation_error", "This provider has no adapter.");
     }
-    const input = { rawBody, headers };
+    const { pathname, search } = new URL(c.req.url);
+    const input = {
+      rawBody,
+      headers,
+      method: c.req.method,
+      url: pathname + search,
+    };
     const call = {
       providerId: provider.id,
       secrets: provider.secrets,

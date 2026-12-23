@@ -263,9 +263,12 @@ function messageIn(text: string): string | undefined {
       Array.isArray(item) ? item : [],
     )[0],
   );
+  const about = asString(first.description);
   return (
-    asString(first.message) ??
-    asString(first.description) ??
+    (asString(first.message) && about
+      ? `${first.message}. ${about}`
+      : asString(first.message)) ??
+    about ??
     asString(asRecord(body.data).error) ??
     asString(body.ErrorMessage) ??
     asString(body.Error) ??
