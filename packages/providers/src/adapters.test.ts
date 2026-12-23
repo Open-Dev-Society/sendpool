@@ -452,6 +452,9 @@ describe("adapter webhooks", () => {
       event_message: [
         {
           request_id: "zm",
+          email_info: {
+            to: [{ email_address: { address: "a@b.co", name: "A" } }],
+          },
           event_data: [
             {
               object: "hardbounce",
@@ -1228,6 +1231,220 @@ describe("webhook payloads copied from the official docs", () => {
     expect(await see({})).toEqual([]);
     const segment = { segmentId: "seg_abc123", segmentName: "VIP Users" };
     expect(await see(segment, { subscribed: false })).toEqual([]);
+  });
+
+  it("reads and verifies Elastic Email", async () => {
+    const see = (name: string, change: object = {}) =>
+      read(elasticemail, { ...example("elasticemail", name), ...change });
+    for (const [name, type, suppress, last] of [
+      ["Sent", "delivered", false, 1],
+      ["Clicked", "clicked", false, 3],
+      ["Error", "bounced", true, 4],
+      ["AbuseReport", "complained", true, 5],
+      ["Unsubscribed", "unsubscribed", true, 6],
+    ] as const)
+      expect(await see(name)).toMatchObject([
+        {
+          type,
+          suppress,
+          email: example("elasticemail", name).to,
+          providerMessageId: `EXAMPLE-MESSAGE-ID-000${last}`,
+        },
+      ]);
+    for (const category of ["GreyListed", "Throttled", "Timeout"])
+      expect(await see("Error", { category })).toMatchObject([
+        { type: "deferred", suppress: false },
+      ]);
+    for (const category of ["Spam", "BlackListed", "SPFProblem", "Unknown"])
+      expect(await see("Error", { category })).toMatchObject([
+        { type: "bounced", suppress: false, reason: category },
+      ]);
+    // The test event on save: lowercase, and not a real email.
+    expect(await see("Clicked", { status: "opened" })).toEqual([]);
+
+    // The docs' GET request for an Error event, on one line.
+    const url =
+      "/webhook?token=hunter2&transaction=00000000-0000-4000-8000-000000000004&to=nobody%40example.com&from=hello%40yourdomain.com&subject=Your%20invoice&date=9%2F29%2F2026%201%3A02%3A03%20PM&status=Error&channel=&account=you%40yourdomain.com&category=NoMailbox&postback=order-1042&messageid=EXAMPLE-MESSAGE-ID-0004";
+    const get = { rawBody: "", headers: {}, method: "GET", url };
+    expect(await elasticemail.parseWebhook(get, call)).toEqual(
+      await see("Error"),
+    );
+    const at = { ...guarded, now: new Date(1_790_000_000_000) };
+    const verify = (input: object) =>
+      elasticemail.verifyWebhook?.({ ...get, ...input }, at);
+    expect(await verify({})).toBe(true);
+    expect(await verify({ url: url.replace("hunter2", "x") })).toBe(false);
+    expect(await verify({ url: undefined })).toBe(false);
+
+    const { rawBody } = raw(example("elasticemail", "Error"));
+    const sign = (seconds: number, key = secret) => {
+      const mac = createHmac("sha256", key)
+        .update(`${seconds}\nPOST\n/webhook?v=2\n${rawBody}`)
+        .digest("hex");
+      return {
+        rawBody,
+        method: "POST",
+        url: "/webhook?v=2",
+        headers: {
+          "x-elasticemail-timestamp": String(seconds),
+          "x-elasticemail-signature": `v1=${"0".repeat(64)}, v1=${mac}`,
+        },
+      };
+    };
+    expect(await verify(sign(1790000000))).toBe(true);
+    expect(await verify(sign(1789999699))).toBe(false);
+    expect(await verify(sign(1790000000, "other"))).toBe(false);
+    expect(await verify({ ...sign(1790000000), url: "/other" })).toBe(false);
+  });
+
+  it("reads SparkPost", async () => {
+    const payload = example("sparkpost", "bounce");
+    const see = (change: object = {}) =>
+      read(sparkpost, [
+        {
+          msys: { message_event: { ...payload.msys.message_event, ...change } },
+        },
+      ]);
+    const to = {
+      email: "recipient@example.com",
+      providerMessageId: "65832150921904138",
+      occurredAt: "2016-04-18T14:25:07.000Z",
+    };
+    // Its class is 1, "Undetermined": an IP on a block list, not a bad address.
+    expect(await see()).toMatchObject([
+      { ...to, type: "bounced", suppress: false },
+    ]);
+    for (const bounce_class of ["10", "30", "90"])
+      expect(await see({ bounce_class })).toMatchObject([
+        { type: "bounced", suppress: true },
+      ]);
+    for (const bounce_class of ["20", "22", "70"])
+      expect(await see({ bounce_class })).toMatchObject([
+        { type: "deferred", suppress: false },
+      ]);
+    expect(await see({ bounce_class: "51" })).toMatchObject([
+      { type: "bounced", suppress: false },
+    ]);
+    expect(await see({ bounce_class: "60" })).toEqual([]);
+    const { bounce_class: _, ...other } = payload.msys.message_event;
+    for (const [type, expected, suppress] of [
+      ["delivery", "delivered", false],
+      ["spam_complaint", "complained", true],
+      ["list_unsubscribe", "unsubscribed", true],
+    ] as const)
+      expect(
+        await read(sparkpost, [{ msys: { any_event: { ...other, type } } }]),
+      ).toMatchObject([{ ...to, type: expected, suppress }]);
+  });
+
+  it("reads Mandrill", async () => {
+    // https://mailchimp.com/developer/transactional/docs/webhooks/#message-events names the
+    // fields and shows no payload. The one in the guide is an open, cut short.
+    const see = (event: string) =>
+      mandrill.parseWebhook(
+        {
+          rawBody: new URLSearchParams({
+            mandrill_events: JSON.stringify([
+              {
+                event,
+                ts: 1365111111,
+                _id: "7761629",
+                msg: { email: "flowerfriend@example.com", _id: "7761629" },
+              },
+            ]),
+          }).toString(),
+          headers: {},
+        },
+        call,
+      );
+    for (const [name, type, suppress] of [
+      ["delivered", "delivered", false],
+      ["hard_bounce", "bounced", true],
+      ["soft_bounce", "deferred", false],
+      ["deferral", "deferred", false],
+      ["spam", "complained", true],
+      ["unsub", "unsubscribed", true],
+      ["reject", "bounced", false],
+      ["open", "opened", false],
+    ] as const)
+      expect(await see(name)).toMatchObject([
+        {
+          type,
+          suppress,
+          email: "flowerfriend@example.com",
+          providerMessageId: "7761629",
+          occurredAt: "2013-04-04T21:31:51.000Z",
+        },
+      ]);
+    expect(await see("send")).toEqual([]);
+  });
+
+  it("reads ZeptoMail", async () => {
+    // https://www.zoho.com/cpaas/help/webhooks.html describes every field and shows no payload.
+    const see = (object: string, addresses = ["a@b.co"], details = {}) =>
+      read(zeptomail, {
+        event_name: [object],
+        event_message: [
+          {
+            request_id: "zm",
+            email_info: {
+              to: addresses.map((address) => ({ email_address: { address } })),
+            },
+            event_data: [{ object, details: [details] }],
+          },
+        ],
+      });
+    for (const [object, type, suppress] of [
+      ["hardbounce", "bounced", true],
+      ["softbounce", "deferred", false],
+      ["fbl_complaint", "complained", true],
+      ["email_open", "opened", false],
+      ["email_link_click", "clicked", false],
+    ] as const)
+      expect(await see(object)).toMatchObject([
+        { type, suppress, email: "a@b.co", providerMessageId: "zm" },
+      ]);
+    const fbl = { fblFrom: "c@d.co" };
+    expect(await see("fbl_complaint", ["a@b.co", "c@d.co"], fbl)).toMatchObject(
+      [{ email: "c@d.co" }],
+    );
+    // It doesn't say which of the two bounced.
+    const [bounce] = await see("hardbounce", ["a@b.co", "c@d.co"]);
+    expect(bounce?.email).toBeUndefined();
+    expect(
+      await read(zeptomail, {
+        event_message: [
+          {
+            sms_info: {},
+            event_data: [{ object: "sms_delivered", details: [{}] }],
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("ignores what it doesn't know, for every service", async () => {
+    const bodies = [
+      "",
+      "nonsense",
+      "null",
+      "[]",
+      "[null, 1]",
+      '{"event":"constructor","type":"constructor","status":"constructor"}',
+      '{"RecordType":"Bounce","Type":"toString"}',
+      '{"event-data":{"event":"hasOwnProperty"}}',
+      "mandrill_events=%5B%7B%22event%22%3A%22constructor%22%7D%5D",
+    ];
+    for (const adapter of listAdapters())
+      for (const rawBody of bodies)
+        expect(
+          await adapter.parseWebhook({ rawBody, headers: {} }, call),
+          `${adapter.id} ${rawBody}`,
+        ).toEqual([]);
+    // A timestamp that isn't one doesn't lose the event.
+    expect(
+      await read(brevo, { event: "spam", email: "a@b.co", ts_event: "soon" }),
+    ).toMatchObject([{ type: "complained", occurredAt: undefined }]);
   });
 });
 

@@ -114,6 +114,10 @@ export type ProviderSendResult = {
 export type WebhookInput = {
   rawBody: string;
   headers: Record<string, string>;
+  /** "POST" if left out. Elastic Email also uses GET, with the event in the query. */
+  method?: string;
+  /** Path and query as received, such as "/hooks/providers/p_1?token=x". */
+  url?: string;
 };
 
 /** What the service itself says about the account's plan. Nothing here is worked out or guessed. */
