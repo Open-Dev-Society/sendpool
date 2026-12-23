@@ -1,11 +1,12 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { docs } from "./docs.ts";
 
 // Which Sendpool the dev server talks to.
 const api = process.env.SENDPOOL_API ?? "http://localhost:8787";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [docs(), react()],
   server: {
     port: 5173,
     proxy: {
