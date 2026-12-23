@@ -10,6 +10,7 @@ import {
   api,
   seedOf,
 } from "./api.ts";
+import { DocLink } from "./docs.tsx";
 import { STRATEGY } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import { Bar, Empty, Icon, usd } from "./ui.tsx";
@@ -236,11 +237,17 @@ function Journey({
                 // Handed over, but nobody has said it arrived.
                 const name =
                   key === "sent" ? "No delivery report" : stateName(key);
+                const label =
+                  people.length > 1 ? `${count} ${name.toLowerCase()}` : name;
                 return (
                   <small key={key} className={toneOf(key)}>
-                    {people.length > 1
-                      ? `${count} ${name.toLowerCase()}`
-                      : name}
+                    {key === "sent" ? (
+                      <DocLink page="delivery" section="What each status means">
+                        {label}
+                      </DocLink>
+                    ) : (
+                      label
+                    )}
                   </small>
                 );
               })}

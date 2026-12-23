@@ -45,7 +45,7 @@ If a record still isn't found:
 - Look for a missing part at the end of a long value.
 - Make sure the domain's DNS really is where you added the record.
 
-## The same domain at several services
+## One domain, several services
 
 Each service has its own records, and they work side by side. SPF is the exception: a name can have only one TXT record that starts with `v=spf1`. If two services want one for the same name, join them:
 

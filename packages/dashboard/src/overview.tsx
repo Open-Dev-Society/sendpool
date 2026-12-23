@@ -2,6 +2,7 @@ import type { Shell } from "./App.tsx";
 import type { ProviderRecord } from "./api.ts";
 import { Reading } from "./cards.tsx";
 import { Volume, totals } from "./charts.tsx";
+import { DocLink } from "./docs.tsx";
 import { StrategyPicker } from "./forms.tsx";
 import { Log } from "./pages.tsx";
 import { RoutePath } from "./path.tsx";
@@ -20,6 +21,9 @@ export function OverviewPage(props: Shell & { onConnect: () => void }) {
       <section className="routing panel">
         <header>
           <h2>Routing order</h2>
+          <DocLink page="routing" section="The four ways" className="more-link">
+            Which one to choose
+          </DocLink>
           <StrategyPicker {...props} />
         </header>
         <RoutePath overview={overview} stats={stats} onConnect={onConnect} />

@@ -72,6 +72,9 @@
 .reading-page :is(h2, h3) + * {
   margin-top: 10px;
 }
+.reading-page h2 + h3 {
+  margin-top: 18px;
+}
 .reading-page :is(ul, ol) {
   padding-left: 24px;
 }
@@ -215,5 +218,31 @@
   }
   .docs .side .part {
     height: 40px;
+  }
+}
+/* Two columns don't fit a phone next to each other, so the second goes below. */
+@media (max-width: 639px) {
+  :is(.reading-page, #plain) table:not(:has(th:nth-child(3))) {
+    & thead {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    & :is(tbody, tr, td) {
+      display: block;
+    }
+    & tr {
+      min-height: 0;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    & td {
+      padding: 0;
+      border: 0;
+    }
+    & td:first-child {
+      margin-bottom: 4px;
+      color: #fff;
+      font-weight: 500;
+    }
   }
 }

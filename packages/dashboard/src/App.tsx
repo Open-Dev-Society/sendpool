@@ -18,7 +18,7 @@ import {
   seedOf,
 } from "./api.ts";
 import { DigitField } from "./digits.tsx";
-import { Docs } from "./docs.tsx";
+import { DocLink, Docs } from "./docs.tsx";
 import { NewProvider } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import { OverviewPage } from "./overview.tsx";
@@ -396,6 +396,11 @@ function Side({
           trigger={<Icon name="user" />}
           items={[
             {
+              label: "Docs",
+              icon: "book",
+              onSelect: () => open("#/docs/start", "_blank"),
+            },
+            {
               label: "Forget API key",
               icon: "power",
               hint: "Signs out of this browser",
@@ -474,7 +479,14 @@ function Login({
         <Brand />
         <div className="well">
           <h1>Sign in</h1>
-          <Field label="API key">
+          <Field
+            label="API key"
+            link={
+              <DocLink page="start" section="Run it" className="get">
+                Where is my key?
+              </DocLink>
+            }
+          >
             <input
               name="key"
               type="password"

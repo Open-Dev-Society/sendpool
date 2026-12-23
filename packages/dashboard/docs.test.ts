@@ -158,8 +158,8 @@ function services(): string {
     "# Services",
     "What each service needs, with links to its own pages. Free plans and rules change, so each one has the date it was read.",
     "Connect one account at each service. [Why](connect.md#one-account-per-service)",
-    "## Services that report deliveries and bounces",
-    "Connect these with a key. After you [turn on delivery tracking](delivery.md), Sendpool knows what happened to each email.",
+    "## Services with a key",
+    "After you [turn on delivery tracking](delivery.md), Sendpool knows what happened to each email.",
     ...direct.flatMap((entry) => {
       const { addDomain, addSender, addWebhook } = getSetup(entry.id);
       const can = [
@@ -173,43 +173,43 @@ function services(): string {
       return [
         `### ${entry.name}`,
         list([
-          entry.keyUrl &&
-            `Get the key: [open ${hostOf(entry.keyUrl)}](${entry.keyUrl}).${entry.keyPath ? ` ${entry.keyPath}` : ""}`,
+          entry.keyUrl && getIt(entry, "key"),
           entry.keyPrefix && `The key starts with \`${entry.keyPrefix}\`.`,
           more.length > 0 && `Also needed: ${more.join(", ")}.`,
           free(entry.preset),
           entry.tosNote && `Rule: ${entry.tosNote}`,
           can.length > 0
             ? `In Sendpool you can ${and(can as string[])}.`
-            : "Verify your domain and add the webhook on its own site.",
+            : "Verify your domain and add the webhook on the service's own site.",
         ]),
       ];
     }),
-    "## Services over SMTP",
-    "Connect these with a username and a password. They can't report later bounces. [What that means](delivery.md#services-over-smtp)",
-    ...[...groups].flatMap(([base, items]) => {
-      const [item] = items;
-      if (!item) return [];
-      const name = items.length > 1 ? base : item.name;
-      const logins = [...new Set(items.map(({ username }) => username))];
-      return [
-        `### ${name}${names.has(name) ? " over SMTP" : ""}`,
-        list([
-          `Login: ${logins.join(" Or: ")}`,
-          item.keyUrl &&
-            `Get it: [open ${hostOf(item.keyUrl)}](${item.keyUrl}).${item.keyPath ? ` ${item.keyPath}` : ""}`,
-          items.length > 1
-            ? `Servers: ${items.map((one) => `${/\(([^)]+)\)$/.exec(one.name)?.[1] ?? "everywhere else"} ${server(one)}`).join("; ")}.`
-            : `Server: ${server(item)}.`,
-          free(item.preset),
-          item.note &&
-            (item.noteUrl
-              ? `${item.note} ([source](${item.noteUrl}))`
-              : item.note),
-          `[Its own SMTP page](${item.docsUrl})`,
-        ]),
-      ];
-    }),
+    ...SMTP.flatMap(([title, intro, ...categories]) => [
+      `## ${title}`,
+      intro,
+      ...[...groups]
+        .filter(([, [item]]) => item && categories.includes(item.category))
+        .flatMap(([base, items]) => {
+          const [item] = items;
+          if (!item) return [];
+          const name = items.length > 1 ? base : item.name;
+          const logins = [...new Set(items.map(({ username }) => username))];
+          return [
+            `### ${name}${names.has(name) ? " over SMTP" : ""}`,
+            list([
+              `Login: ${logins.join(" Or: ")}`,
+              item.keyUrl && getIt(item, "login"),
+              servers(items),
+              free(item.preset),
+              item.note &&
+                (item.noteUrl
+                  ? `${item.note} ([source](${item.noteUrl}))`
+                  : item.note),
+              `[Its own SMTP page](${item.docsUrl})`,
+            ]),
+          ];
+        }),
+    ]),
   ];
   return `${lines.join("\n\n")}\n`;
 }
@@ -224,8 +224,51 @@ const and = (items: string[]) =>
     ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`
     : (items[0] ?? "");
 const hostOf = (url: string) => new URL(url).host;
-const server = ({ host, port, security }: SmtpService) =>
-  `${host ? `\`${host}\`` : "your own host"}, port ${port}, ${security === "tls" ? "TLS" : "STARTTLS"}`;
+const getIt = (
+  { keyUrl = "", keyPath }: { keyUrl?: string; keyPath?: string },
+  what: string,
+) =>
+  `Get the ${what}: [${hostOf(keyUrl)}](${keyUrl}).${keyPath ? ` ${keyPath}` : ""}`;
+
+/** Every region of a service uses the same port, so it's said once. */
+function servers(items: SmtpService[]): string {
+  const hosts = items.map(({ name, host }) =>
+    [
+      items.length > 1 && (/\(([^)]+)\)$/.exec(name)?.[1] ?? "everywhere else"),
+      host ? `\`${host}\`` : "your own host name",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+  const ways = new Set(
+    items.map(
+      ({ port, security }) =>
+        `port ${port}, ${security === "tls" ? "TLS" : "STARTTLS"}`,
+    ),
+  );
+  expect(ways.size).toBe(1);
+  return `Server: ${hosts.join("; ")}. ${[...ways][0]?.replace("p", "P")}.`;
+}
+
+const SMTP: [title: string, intro: string, ...SmtpService["category"][]][] = [
+  [
+    "Sending services over SMTP",
+    "Connect these with a username and a password. They can't report later bounces. [What that means](delivery.md#services-over-smtp)",
+    "sending",
+    "cloud",
+    "regional",
+  ],
+  [
+    "Mailboxes",
+    "These are for one person's mail. They limit how much you can send, and many forbid bulk email.",
+    "mailbox",
+  ],
+  [
+    "Your own mail server",
+    "Enter the host name of your server.",
+    "self-hosted",
+  ],
+];
 const day = (date: string) =>
   new Date(date).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -239,8 +282,9 @@ function free(preset: (typeof catalog)[number]["preset"]) {
   const { monthly, daily, trial, note, source, asOf } = preset;
   const count = (value: number) => value.toLocaleString("en");
   const limits = [
-    monthly && `${count(monthly)} a month`,
-    daily && `${count(daily)} a day`,
+    monthly && `${count(monthly)} emails a month`,
+    daily && `${count(daily)} ${monthly ? "" : "emails "}a day`,
   ].filter(Boolean);
-  return `${trial ? "Before you pay or get approved" : "Free"}: ${limits.join(", ")} emails. ${note} ([source](${source}), ${day(asOf)})`;
+  const more = note.replace(/^Free plan\. ?/, "");
+  return `${trial ? "Before you pay or get approved" : "Free"}: ${limits.join(", ")}. ${more ? `${more} ` : ""}([source](${source}), ${day(asOf)})`;
 }

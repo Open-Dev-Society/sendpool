@@ -74,7 +74,7 @@ Check the host and port. Many hosting companies block port 25, and some block 46
 
 Your app sent the same request twice at almost the same time. The first one goes on. Repeat it a moment later to get its result.
 
-## An email was accepted but didn't arrive
+## Accepted but didn't arrive
 
 1. Look in the spam folder.
 2. Open the email in **Sends**. If it bounced, the reason is there.

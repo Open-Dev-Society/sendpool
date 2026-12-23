@@ -11,6 +11,7 @@ import {
   api,
   seedOf,
 } from "./api.ts";
+import { DocLink } from "./docs.tsx";
 import { Avatar } from "./logos.tsx";
 import { type Senders, Verify, track, unverified } from "./setup.tsx";
 import { Dialog, Field, Icon, full, numberOrNull, text } from "./ui.tsx";
@@ -711,7 +712,15 @@ export function NewProvider({
           paid={paid}
         />
         <div className="actions full">
-          {(service ?? entry).keyUrl ? null : (
+          {(service ?? entry).keyUrl ? null : entry.id === "mock" ? (
+            <DocLink page="start" section="Try it without an account">
+              Setup guide
+            </DocLink>
+          ) : !service && entry.id === "smtp" ? (
+            <DocLink page="connect" section="Any SMTP service">
+              Setup guide
+            </DocLink>
+          ) : (
             <a
               href={service?.docsUrl ?? entry.docsUrl}
               target="_blank"
@@ -929,20 +938,30 @@ export function TestSend({
         {result &&
         provider &&
         !tracking &&
-        !["smtp", "mock"].includes(provider.kind) &&
-        meta.publicUrl?.startsWith("https:") ? (
-          <button
-            type="button"
-            className="full"
-            title="See when each email is delivered or bounces"
-            onClick={async () =>
-              setTracking(
-                await run(() => track(provider), "Delivery tracking is on"),
-              )
-            }
-          >
-            Turn on delivery tracking
-          </button>
+        !["smtp", "mock"].includes(provider.kind) ? (
+          !meta.publicUrl?.startsWith("https:") ? (
+            // Services can't report to this address yet, and the docs say what to do.
+            <DocLink
+              page="delivery"
+              section="Turn on delivery tracking"
+              className="more-link full"
+            >
+              See when emails arrive
+            </DocLink>
+          ) : (
+            <button
+              type="button"
+              className="full"
+              title="See when each email is delivered or bounces"
+              onClick={async () =>
+                setTracking(
+                  await run(() => track(provider), "Delivery tracking is on"),
+                )
+              }
+            >
+              Turn on delivery tracking
+            </button>
+          )
         ) : null}
         <button
           type="submit"

@@ -25,6 +25,15 @@ const load = () =>
     }),
   );
 
+/** "docs/services/env%C3%ADalosimple" in parts. A broken address is just no page. */
+function partsOf(path: string): string[] {
+  try {
+    return decodeURIComponent(path).split("/").filter(Boolean);
+  } catch {
+    return ["docs", path];
+  }
+}
+
 const hrefOf = (page: DocPage, section?: string) =>
   `#/docs/${page}${section ? `/${slug(section)}` : ""}`;
 
@@ -32,10 +41,21 @@ const hrefOf = (page: DocPage, section?: string) =>
 export function DocLink({
   page,
   section,
+  className,
   children,
-}: { page: DocPage; section?: string; children: ReactNode }) {
+}: {
+  page: DocPage;
+  section?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <a href={hrefOf(page, section)} target="_blank" rel="noreferrer">
+    <a
+      className={className}
+      href={hrefOf(page, section)}
+      target="_blank"
+      rel="noreferrer"
+    >
       {children}
     </a>
   );
@@ -43,10 +63,7 @@ export function DocLink({
 
 /** `path` is the address after "#/", such as "docs/connect/any-smtp-service". */
 export function Docs({ path }: { path: string }) {
-  const [, page = "start", section = ""] = path
-    .split("/")
-    .filter(Boolean)
-    .map(decodeURIComponent);
+  const [, page = "start", section = ""] = partsOf(path);
   const [docs, setDocs] = useState<Doc[]>();
   const [failed, setFailed] = useState(false);
   const side = useRef<HTMLElement>(null);
@@ -234,7 +251,7 @@ function Brand() {
 
 /** Following a link to the section already in the address changes nothing, so scroll here. */
 const again = (id: string) => {
-  if (location.hash.endsWith(`/${id}`))
+  if (partsOf(location.hash)[3] === id)
     document.getElementById(id)?.scrollIntoView();
 };
 
@@ -242,7 +259,7 @@ const again = (id: string) => {
 const Article = memo(({ doc }: { doc: Doc }) => {
   const onClick = async ({ target }: MouseEvent) => {
     const link = (target as Element).closest("a");
-    if (link) again(link.hash.split("/").pop() ?? "");
+    if (link) again(partsOf(link.hash)[3] ?? "");
     const button = (target as Element).closest("button");
     const code = button?.previousElementSibling;
     if (!button || !code) return;

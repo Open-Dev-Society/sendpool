@@ -1,4 +1,4 @@
-# Delivery tracking and suppressions
+# Delivery and suppressions
 
 When a service accepts an email, it hasn't arrived yet. Delivery tracking lets the service tell Sendpool what happened next.
 

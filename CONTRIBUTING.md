@@ -34,9 +34,14 @@ Please add a test when you change routing, an adapter request, or a webhook pars
 2. Register it in `packages/providers/src/index.ts`.
 3. Add a catalog entry in `packages/providers/src/catalog.ts` so the dashboard can render the form. Only include a terms note or a free-plan preset when you can point at the official page you read, and date it.
 4. Add a mocked HTTP test that locks the URL, the auth header, and one webhook payload.
-5. If you could not confirm a field against current official docs, mark it with `NOTE(unverified):` and mention it in the pull request.
+5. Run `pnpm test -u`. It writes `docs/services.md` again from the catalog.
+6. If you could not confirm a field against current official docs, mark it with `NOTE(unverified):` and mention it in the pull request.
 
 Use `fetch`. Do not add a provider SDK. The same code runs on Cloudflare Workers, and most SDKs assume Node.
+
+## Docs
+
+The pages in `docs/` are shown on GitHub and in the dashboard at `#/docs`. Bold text means a label on the screen and the headings in `docs/trouble.md` are real messages, and the tests check both. If you rename a button or a message, the test tells you which page to change.
 
 ## Good first issues
 

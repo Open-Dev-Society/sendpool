@@ -44,7 +44,7 @@ export type CatalogEntry = {
 const webhook: CatalogField = {
   key: "webhookSecret",
   label: "Webhook secret",
-  hint: "Optional. Resend: the whsec signing secret. Mailgun: the HTTP webhook signing key. Mandrill: the webhook key. ZeptoMail: the authentication key. Other services: a shared secret Sendpool requires on X-Sendpool-Webhook-Secret, Authorization: Bearer, or HTTP basic auth.",
+  hint: "Optional. The secret the service signs its webhooks with. Resend: the whsec signing secret. SendGrid: the verification key. Mailgun: the HTTP webhook signing key. MailerSend, Mailtrap, Elastic Email: the signing secret. Mandrill: the webhook key. ZeptoMail: the authentication key. Other services: a shared secret, as the password in the webhook's URL or as Authorization: Bearer.",
 };
 
 const apiKey = (placeholder: string, hint?: string): CatalogField => ({
@@ -407,7 +407,8 @@ export const catalog: CatalogEntry[] = [
     name: "SMTP",
     summary:
       "Any service with an SMTP login. Pick it by name, or enter your own host. No delivery events: bounces go to the From mailbox.",
-    docsUrl: "https://github.com/Open-Dev-Society/sendpool#any-smtp-service",
+    docsUrl:
+      "https://github.com/Open-Dev-Society/sendpool/blob/main/docs/connect.md#any-smtp-service",
     secretFields: [
       {
         key: "apiKey",

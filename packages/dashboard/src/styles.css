@@ -3193,3 +3193,7 @@ dialog .well:has(> .picker) > input {
     width: 100%;
   }
 }
+/* The docs link stays with the heading it explains. */
+.routing > header > .more-link {
+  margin-right: auto;
+}

@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { type ProviderRecord, api } from "./api.ts";
+import { DocLink } from "./docs.tsx";
 import { Field, Icon, text } from "./ui.tsx";
 
 type Domain = {
@@ -138,7 +139,10 @@ export function Verify({
     return (
       <div className="fields">
         <p className="full">
-          Add these DNS records where you manage <b>{domain.name}</b>.
+          Add these DNS records where you manage <b>{domain.name}</b>.{" "}
+          <DocLink page="verify" section="Add the DNS records">
+            Where is that?
+          </DocLink>
         </p>
         <ul className="records full">
           {domain.records.map((record) => (
@@ -259,7 +263,10 @@ export function Verify({
   return (
     <form key="ask" className="fields" onSubmit={submit}>
       <p className="full">
-        {provider.name} has to confirm that the address is yours.
+        {provider.name} has to confirm that the address is yours.{" "}
+        <DocLink page="verify" section="Who needs this">
+          Do I need this?
+        </DocLink>
       </p>
       <Field label="Address to send from" full>
         <input
