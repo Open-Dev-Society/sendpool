@@ -428,7 +428,7 @@ export const smtpServices: SmtpService[] = [
     host: "smtp.netcorecloud.net",
     port: 587,
     security: "starttls",
-    username: "The SMTP username and password from Settings, Integrations.",
+    username: "The SMTP username and password.",
     docsUrl:
       "https://cpaasdocs.netcore.ai/docs/smtp-integration-with-netcore.md",
     // The docs never link the dashboard, so this opens the guide.

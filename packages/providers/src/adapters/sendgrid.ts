@@ -6,17 +6,18 @@ import { compact, endpoint, requestJson } from "../http.ts";
 import {
   asRecord,
   asString,
+  bareId,
   event,
-  isSoft,
+  eventMap,
+  isSendgridKey,
   parseJson,
+  unixTime,
+  verifySendgrid,
   verifySharedSecret,
 } from "../webhook.ts";
 import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
-/**
- * https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send
- * NOTE(unverified): SendGrid's signed-event webhook uses ECDSA. v1 checks an optional shared secret instead.
- */
+/** https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send */
 export const sendgrid: ProviderAdapter = {
   id: "sendgrid",
   async send(email, ctx) {
@@ -122,70 +123,67 @@ export const sendgrid: ProviderAdapter = {
       }),
     };
   },
+  /** The key is public, so once it's saved only a signature counts, never the key as a password. */
   verifyWebhook(input, ctx) {
-    return verifySharedSecret(input, ctx.secrets.webhookSecret);
+    const secret = ctx.secrets.webhookSecret;
+    return isSendgridKey(secret)
+      ? verifySendgrid(input, secret)
+      : verifySharedSecret(input, secret);
   },
+  /** https://www.twilio.com/docs/sendgrid/for-developers/tracking-events/event */
   parseWebhook(input) {
     const parsed = parseJson(input.rawBody);
-    const items = Array.isArray(parsed) ? parsed : [parsed];
-    const events = [];
-    for (const item of items) {
+    return (Array.isArray(parsed) ? parsed : [parsed]).flatMap((item) => {
       const body = asRecord(item);
       const name = asString(body.event);
-      const mapped = mapSendgrid(name);
-      if (!mapped) continue;
+      let type = sendgridEvents.get(name);
+      if (!type) return [];
       const reason =
         asString(body.reason) ?? asString(body.response) ?? asString(body.url);
-      const soft =
-        name === "deferred" || isSoft(asString(body.type)) || isSoft(reason);
-      events.push(
-        event(mapped === "bounced" && soft ? "deferred" : mapped, {
-          providerMessageId: asString(body.sg_message_id)?.split(".")[0],
+      // Both kinds are "bounce" events: type "bounce" is permanent, "blocked" is temporary.
+      if (name === "bounce" && body.type === "blocked") type = "deferred";
+      return [
+        event(type, {
+          providerMessageId: sentId(body),
           email: asString(body.email),
           reason,
-          occurredAt: body.timestamp
-            ? new Date(Number(body.timestamp) * 1000).toISOString()
-            : undefined,
+          occurredAt: unixTime(body.timestamp),
           suppress:
-            mapped === "complained" ||
-            mapped === "unsubscribed" ||
-            (mapped === "bounced" && !soft),
+            name === "dropped" ? refusedAddress.has(reason ?? "") : undefined,
         }),
-      );
-    }
-    return events;
+      ];
+    });
   },
 };
 
-function mapSendgrid(
-  name: string | undefined,
-):
-  | "delivered"
-  | "bounced"
-  | "complained"
-  | "opened"
-  | "clicked"
-  | "deferred"
-  | "unsubscribed"
-  | undefined {
-  switch (name) {
-    case "delivered":
-      return "delivered";
-    case "bounce":
-    case "dropped":
-      return "bounced";
-    case "deferred":
-      return "deferred";
-    case "open":
-      return "opened";
-    case "click":
-      return "clicked";
-    case "spamreport":
-      return "complained";
-    case "unsubscribe":
-    case "group_unsubscribe":
-      return "unsubscribed";
-    default:
-      return undefined;
-  }
+const sendgridEvents = eventMap({
+  delivered: "delivered",
+  bounce: "bounced",
+  dropped: "bounced",
+  deferred: "deferred",
+  open: "opened",
+  click: "clicked",
+  spamreport: "complained",
+  unsubscribe: "unsubscribed",
+  group_unsubscribe: "unsubscribed",
+});
+
+/** The "dropped" reasons that are about the address. The others are about the message or the account. */
+const refusedAddress = new Set([
+  "Bounced Address",
+  "Spam Reporting Address",
+  "Unsubscribed Address",
+  "Group Unsubscribe",
+  "Invalid",
+]);
+
+/**
+ * send() gets "14c5d75ce93.dfd.64b469", which can contain dots. Events say
+ * "14c5d75ce93.dfd.64b469.filter0001.16648.5515E0B88.0", or ".recvd-..." from newer servers.
+ * A late bounce has no sg_message_id, only smtp-id "<14c5d75ce93.dfd.64b469@ismtpd-555>".
+ */
+function sentId(body: Record<string, unknown>): string | undefined {
+  const id = asString(body.sg_message_id);
+  if (!id) return bareId(body["smtp-id"])?.split("@")[0];
+  return /^(.+?)\.(?:filter|recvd)/.exec(id)?.[1] ?? id.split(".")[0];
 }

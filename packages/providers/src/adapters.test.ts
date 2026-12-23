@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   type OutboundEmail,
   type ProviderAdapter,
@@ -711,8 +712,25 @@ describe("adapter webhooks", () => {
         "svix-signature": signature,
       },
     };
-    expect(await verifySvix(input, secret)).toBe(true);
-    expect(await verifySvix({ ...input, rawBody: "{}" }, secret)).toBe(false);
+    const then = new Date(1_700_000_000_000);
+    expect(await verifySvix(input, secret, then)).toBe(true);
+    expect(await verifySvix({ ...input, rawBody: "{}" }, secret, then)).toBe(
+      false,
+    );
+    // https://docs.svix.com/receiving/verifying-payloads/how-manual : its own example.
+    const published = {
+      rawBody: '{"event_type":"ping","data":{"success":true}}',
+      headers: {
+        "svix-id": "msg_loFOjxBNrRLzqYUf",
+        "svix-timestamp": "1731705121",
+        "svix-signature": "v1,rAvfW3dJ/X/qxhsaXPOyyCGmRKsaKWcsNccKXlIktD0=",
+      },
+    };
+    const key2 = "whsec_plJ3nmyCDGBKInavdOK15jsl";
+    const at = (seconds: number) => new Date((1731705121 + seconds) * 1000);
+    expect(await verifySvix(published, key2, at(299))).toBe(true);
+    expect(await verifySvix(published, key2, at(301))).toBe(false);
+    expect(await verifySvix(published, key2, at(-301))).toBe(false);
 
     const signingKey = "mailgun-key";
     const token = "token";
@@ -736,6 +754,20 @@ describe("adapter webhooks", () => {
     expect(await verifyMailgun({ rawBody: mgBody, headers: {} }, "other")).toBe(
       false,
     );
+    // A subaccount's event, checked with the primary account's key.
+    const fromSubaccount = (parent: string) => ({
+      rawBody: JSON.stringify({
+        signature: {
+          timestamp,
+          token,
+          signature: "0".repeat(64),
+          "parent-signature": parent,
+        },
+      }),
+      headers: {},
+    });
+    expect(await verifyMailgun(fromSubaccount(mgMac), signingKey)).toBe(true);
+    expect(await verifyMailgun(fromSubaccount("0"), signingKey)).toBe(false);
   });
 });
 
@@ -743,6 +775,16 @@ describe("webhook payloads copied from the official docs", () => {
   const call = { providerId: "p", secrets: { apiKey: "k" }, config: {}, fetch };
   const read = async (adapter: ProviderAdapter, payload: unknown) =>
     adapter.parseWebhook(raw(payload), call);
+  /** Copied from the page each service's "source" names, not retyped. */
+  const docs = JSON.parse(
+    readFileSync(new URL("./webhook-examples.json", import.meta.url), "utf8"),
+    // biome-ignore lint/suspicious/noExplicitAny: the payloads are whatever the docs show
+  ) as Record<string, Record<string, any>>;
+  const example = (service: string, name: string) => {
+    const payload = docs[service]?.[name];
+    if (!payload) throw new Error(`No ${service} example "${name}".`);
+    return payload;
+  };
 
   it("reads Brevo", async () => {
     // https://developers.brevo.com/docs/transactional-webhooks
@@ -807,6 +849,357 @@ describe("webhook payloads copied from the official docs", () => {
     expect(
       await read(brevo, { event: "delivered", ...common, "message-id": id }),
     ).toMatchObject([expected]);
+  });
+
+  it("reads Resend", async () => {
+    const see = (name: string) => read(resend, example("resend", name));
+    const id = "56761188-7520-42d8-8898-ff6fc54ce618";
+    const to = { email: "delivered@resend.dev", providerMessageId: id };
+    expect(await see("delivered")).toEqual([
+      {
+        ...to,
+        type: "delivered",
+        suppress: false,
+        reason: undefined,
+        occurredAt: "2026-02-22T23:41:12.126Z",
+      },
+    ]);
+    for (const [name, type, suppress] of [
+      ["bounced", "bounced", true],
+      ["suppressed", "bounced", true],
+      ["complained", "complained", true],
+      ["delivery-delayed", "deferred", false],
+      ["clicked", "clicked", false],
+    ] as const)
+      expect(await see(name)).toMatchObject([{ ...to, type, suppress }]);
+    // An empty quota says nothing about the address.
+    expect(await see("failed")).toMatchObject([
+      {
+        ...to,
+        type: "bounced",
+        suppress: false,
+        reason: "reached_daily_quota",
+      },
+    ]);
+    // The page names these types without a payload for them.
+    const bounced = example("resend", "bounced");
+    const typed = (type: string, recipients = ["a@b.co"]) =>
+      read(resend, {
+        ...bounced,
+        data: { ...bounced.data, to: recipients, bounce: { type } },
+      });
+    for (const type of ["Transient", "Temporary"])
+      expect(await typed(type)).toMatchObject([
+        { type: "deferred", suppress: false },
+      ]);
+    expect(await typed("Undetermined")).toMatchObject([
+      { type: "bounced", suppress: false },
+    ]);
+    expect(await typed("Permanent", ["a@b.co", "Cy <C@d.co>"])).toMatchObject([
+      { email: "a@b.co", suppress: true },
+      { email: "c@d.co", suppress: true },
+    ]);
+    expect(await read(resend, { type: "email.scheduled", data: {} })).toEqual(
+      [],
+    );
+  });
+
+  it("reads SendGrid", async () => {
+    const see = (name: string) => read(sendgrid, example("sendgrid", name));
+    const sent = await sendgrid.send(
+      email,
+      ctx(
+        async () =>
+          new Response(null, {
+            status: 202,
+            headers: { "x-message-id": "14c5d75ce93.dfd.64b469" },
+          }),
+      ),
+    );
+    const to = { ...sent, email: "alex@example.com" };
+    for (const [name, type, suppress] of [
+      ["delivered", "delivered", false],
+      ["hard bounce", "bounced", true],
+      ["soft bounce", "deferred", false],
+      ["deferred", "deferred", false],
+      ["dropped", "bounced", true],
+      ["complaint", "complained", true],
+      ["unsubscribe", "unsubscribed", true],
+    ] as const)
+      expect(await see(name)).toMatchObject([
+        { ...to, type, suppress, occurredAt: "2017-12-15T00:59:29.000Z" },
+      ]);
+    const [dropped] = example("sendgrid", "dropped");
+    for (const reason of ["Invalid Template", "Expired"])
+      expect(await read(sendgrid, [{ ...dropped, reason }])).toMatchObject([
+        { type: "bounced", suppress: false },
+      ]);
+    // "In the case of a delayed or asynchronous bounce, Twilio doesn't return the message ID."
+    const [{ sg_message_id: _, ...late }] = example("sendgrid", "hard bounce");
+    expect(await read(sendgrid, [late])).toMatchObject([to]);
+  });
+
+  it("verifies SendGrid's signature", async () => {
+    // From SendGrid's own library: packages/eventwebhook/src/eventwebhook.spec.js
+    const publicKey =
+      "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE83T4O/n84iotIvIW4mdBgQ/7dAfSmpqIM8kF9mN1flpVKS3GRqe62gw+2fNNRaINXvVpiglSI8eNEc6wEA3F+g==";
+    const rawBody = `${JSON.stringify([
+      {
+        email: "hello@world.com",
+        event: "dropped",
+        reason: "Bounced Address",
+        sg_event_id: "ZHJvcC0xMDk5NDkxOS1MUnpYbF9OSFN0T0doUTRrb2ZTbV9BLTA",
+        sg_message_id:
+          "LRzXl_NHStOGhQ4kofSm_A.filterdrecv-p3mdw1-756b745b58-kmzbl-18-5F5FC76C-9.0",
+        "smtp-id": "<LRzXl_NHStOGhQ4kofSm_A@ismtpd0039p1iad1.sendgrid.net>",
+        timestamp: 1600112492,
+      },
+    ])}\r\n`;
+    const headers = {
+      "x-twilio-email-event-webhook-signature":
+        "MEUCIGHQVtGj+Y3LkG9fLcxf3qfI10QysgDWmMOVmxG0u6ZUAiEAyBiXDWzM+uOe5W0JuG+luQAbPIqHh89M15TluLtEZtM=",
+      "x-twilio-email-event-webhook-timestamp": "1600112502",
+    };
+    const verify = (input: object, webhookSecret = publicKey) =>
+      sendgrid.verifyWebhook?.(
+        { rawBody, headers, ...input },
+        { ...call, secrets: { apiKey: "k", webhookSecret } },
+      );
+    expect(await verify({})).toBe(true);
+    expect(
+      await sendgrid.parseWebhook({ rawBody, headers }, call),
+    ).toMatchObject([{ providerMessageId: "LRzXl_NHStOGhQ4kofSm_A" }]);
+    expect(await verify({ rawBody: rawBody.trim() })).toBe(false);
+    expect(
+      await verify({
+        headers: {
+          ...headers,
+          "x-twilio-email-event-webhook-timestamp": "1600112503",
+        },
+      }),
+    ).toBe(false);
+    for (const signature of ["", "AAAA", "!", "MEUCIGHQ"])
+      expect(
+        await verify({
+          headers: {
+            ...headers,
+            "x-twilio-email-event-webhook-signature": signature,
+          },
+        }),
+      ).toBe(false);
+    // The key is public, so it must not work as a password.
+    expect(
+      await verify({ headers: { "x-sendpool-webhook-secret": publicKey } }),
+    ).toBe(false);
+    // Any other secret is still a password, and a signature doesn't replace it.
+    const shared = { headers: { authorization: "Bearer hunter2" } };
+    expect(await verify(shared, "hunter2")).toBe(true);
+    expect(await verify({}, "hunter2")).toBe(false);
+  });
+
+  it("reads Mailgun", async () => {
+    // The page shows what "event-data" holds, and the signing page puts "signature" beside it.
+    const see = (name: string, change: object = {}) =>
+      read(mailgun, {
+        signature: {},
+        "event-data": { ...example("mailgun", name), ...change },
+      });
+    const sent = await mailgun.send(
+      email,
+      ctx(
+        async () =>
+          jsonResponse({
+            id: "<20260203192030.53383e583ab41f62@sample.mailgun.com>",
+          }),
+        { config: { domain: "sample.mailgun.com" } },
+      ),
+    );
+    expect(await see("delivered")).toMatchObject([
+      {
+        ...sent,
+        type: "delivered",
+        suppress: false,
+        email: "recipient@sample.mailgun.com",
+        occurredAt: "2026-02-03T19:20:31.658Z",
+      },
+    ]);
+    expect(await see("permanent failed")).toMatchObject([
+      {
+        type: "bounced",
+        suppress: true,
+        email: "badrecipient@sample.mailgun.com",
+      },
+    ]);
+    expect(await see("temporary failed")).toMatchObject([
+      { type: "deferred", suppress: false },
+    ]);
+    expect(await see("spam complaint")).toMatchObject([
+      { type: "complained", suppress: true },
+    ]);
+    expect(await see("unsubscribed")).toMatchObject([
+      { type: "unsubscribed", suppress: true },
+    ]);
+    expect(await see("clicked")).toMatchObject([
+      { type: "clicked", reason: "https://sample.mailgun.com" },
+    ]);
+    // "permanent" covers these too, by the definitions on the reporting page.
+    const soft = { "delivery-status": { "bounce-type": "soft" } };
+    expect(await see("permanent failed", soft)).toMatchObject([
+      { type: "deferred", suppress: false },
+    ]);
+    const old = { reason: "old", "delivery-status": {} };
+    expect(await see("permanent failed", old)).toMatchObject([
+      { type: "bounced", suppress: false },
+    ]);
+    const refused = { reason: "suppress-bounce", "delivery-status": {} };
+    expect(await see("permanent failed", refused)).toMatchObject([
+      { type: "bounced", suppress: true },
+    ]);
+    // With redaction on there is no address to suppress.
+    const redacted = await see("permanent failed", { recipient: "[REDACTED]" });
+    expect(redacted[0]?.email).toBeUndefined();
+  });
+
+  it("reads Postmark", async () => {
+    const see = (name: string, change: object = {}) =>
+      read(postmark, { ...example("postmark", name), ...change });
+    const to = {
+      email: "margareth@nasa.com",
+      providerMessageId: "883953f4-6105-42a2-a16a-77a8eac79483",
+      occurredAt: "2026-11-05T16:33:54.9070259Z",
+    };
+    expect(await see("delivery")).toMatchObject([
+      { ...to, type: "delivered", suppress: false },
+    ]);
+    expect(await see("bounce")).toMatchObject([
+      { ...to, type: "bounced", suppress: true },
+    ]);
+    expect(await see("spam-complaint")).toMatchObject([
+      { ...to, type: "complained", suppress: true },
+    ]);
+    expect(await see("subscription-change")).toMatchObject([
+      { ...to, type: "bounced", suppress: true },
+    ]);
+    // https://postmarkapp.com/developer/api/bounce-api#bounce-types
+    for (const Type of ["Transient", "SoftBounce", "DnsError"])
+      expect(await see("bounce", { Type })).toMatchObject([
+        { type: "deferred", suppress: false },
+      ]);
+    for (const Type of [
+      "Blocked",
+      "SpamNotification",
+      "DMARCPolicy",
+      "Unknown",
+    ])
+      expect(await see("bounce", { Type })).toMatchObject([
+        { type: "bounced", suppress: false },
+      ]);
+    for (const Type of ["AutoResponder", "Subscribe", "SomethingNew"])
+      expect(await see("bounce", { Type })).toEqual([]);
+    expect(
+      await see("subscription-change", {
+        SuppressionReason: "ManualSuppression",
+      }),
+    ).toMatchObject([{ type: "unsubscribed", suppress: true }]);
+    expect(
+      await see("subscription-change", {
+        SuppressSending: false,
+        SuppressionReason: null,
+      }),
+    ).toEqual([]);
+  });
+
+  it("reads SES", async () => {
+    // SNS delivers the documented object as a string in "Message".
+    const see = (name: string, change: object = {}) =>
+      read(ses, {
+        Type: "Notification",
+        Message: JSON.stringify({ ...example("ses", name), ...change }),
+      });
+    expect(await see("notification bounce")).toMatchObject([
+      {
+        type: "bounced",
+        suppress: true,
+        email: "jane@example.com",
+        providerMessageId:
+          "00000138111222aa-33322211-cccc-cccc-cccc-ddddaaaa0680-000000",
+        occurredAt: "2016-01-27T14:59:38.237Z",
+      },
+    ]);
+    expect(await see("notification complaint")).toMatchObject([
+      { type: "complained", suppress: true, email: "richard@example.com" },
+    ]);
+    expect(await see("notification delivery")).toMatchObject([
+      { type: "delivered", suppress: false, email: "jane@example.com" },
+    ]);
+    const to = {
+      email: "recipient@example.com",
+      providerMessageId:
+        "EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000",
+    };
+    for (const [name, type, suppress] of [
+      ["event delivery", "delivered", false],
+      ["event bounce", "bounced", true],
+      ["event complaint", "complained", true],
+      ["event deliverydelay", "deferred", false],
+      ["event click", "clicked", false],
+    ] as const)
+      expect(await see(name)).toMatchObject([{ ...to, type, suppress }]);
+
+    // This example's only destination is the sender.
+    expect(await see("event reject")).toMatchObject([
+      { type: "bounced", suppress: false, reason: "Bad content" },
+    ]);
+
+    const bounce = (bounceType: string, bounceSubType: string) =>
+      see("notification bounce", {
+        bounce: {
+          ...example("ses", "notification bounce").bounce,
+          bounceType,
+          bounceSubType,
+        },
+      });
+    expect(await bounce("Transient", "MailboxFull")).toMatchObject([
+      { type: "deferred", suppress: false },
+    ]);
+    expect(await bounce("Undetermined", "Undetermined")).toMatchObject([
+      { type: "bounced", suppress: false },
+    ]);
+    expect(await bounce("Transient", "AutoReply")).toEqual([]);
+    expect(
+      await see("notification complaint", {
+        complaint: {
+          complainedRecipients: [{ emailAddress: "richard@example.com" }],
+          complaintFeedbackType: "not-spam",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("only confirms an SNS topic at SNS", async () => {
+    const visited: string[] = [];
+    const confirm = (SubscribeURL: string) =>
+      ses.parseWebhook(
+        raw({ Type: "SubscriptionConfirmation", SubscribeURL }),
+        {
+          ...call,
+          fetch: async (url) => {
+            visited.push(String(url));
+            return new Response();
+          },
+        },
+      );
+    const url =
+      "https://sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription";
+    for (const other of [
+      "http://sns.us-east-2.amazonaws.com/",
+      "https://bucket.s3.amazonaws.com/",
+      "https://sns.us-east-2.amazonaws.com.evil.example/",
+      "nonsense",
+    ])
+      await confirm(other);
+    await confirm(url);
+    expect(visited).toEqual([url]);
   });
 });
 
