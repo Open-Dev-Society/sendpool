@@ -106,6 +106,18 @@ The price of a send is stored when the provider accepts it, so editing a price l
 - `baseline` is what the priced emails would have cost at today's price through the provider with the lowest `priority` number, with its `includedMonthly` used once per month. It is `null` when that provider has no `costPerThousand`, and so is `saved`.
 - `saved` is `baseline` minus `spent`. It is negative when routing cost more.
 
+## Checking a key
+
+`POST /v1/providers/check` takes the same body as `POST /v1/providers` (`name` can be left out) and saves nothing. It makes one read-only call to the service, or for SMTP logs in and quits. No email is sent. A body of just `{ "id": "resend" }` checks a saved provider with its stored key.
+
+```json
+{ "status": "ok", "domains": ["example.com"] }
+```
+
+- `ok`: the service accepted the key. `domains` holds the domains or sender addresses it says are verified, and is empty when it doesn't say.
+- `unknown`: Sendpool couldn't tell. The service has no read-only call, the key may send but not read (normal for sending-only keys), or the service didn't answer.
+- HTTP 422 with a message such as `Resend says this API key is wrong.`: the service refused the key. Invalid settings also answer 422, as they do on save.
+
 ## Webhooks in
 
 Point a provider at `POST /hooks/providers/<provider id>`.
@@ -147,6 +159,7 @@ Header `X-Sendpool-Signature` is `t=<unix>,v1=<hex>`. The hex is HMAC-SHA256 of 
 | GET | `/v1/stats?days=30` | Sent, failed, delivered, and bounced per provider per UTC day, up to 200 days. Empty days are left out |
 | GET | `/v1/savings?days=30` | What sends cost against using only your first provider. See [Cost](#cost) |
 | GET, POST | `/v1/providers` | List or connect. Secrets are write-only. Takes `includedMonthly` and `costPerThousand`. |
+| POST | `/v1/providers/check` | Test a key before saving it. See [Checking a key](#checking-a-key). |
 | PATCH, DELETE | `/v1/providers/:id` | Update or remove. An empty secret field keeps the saved value. |
 | GET, POST | `/v1/routes` | List or create |
 | PATCH, DELETE | `/v1/routes/:id` | Update or delete |

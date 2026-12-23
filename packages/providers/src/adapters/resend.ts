@@ -12,7 +12,7 @@ import {
   parseJson,
   verifySvix,
 } from "../webhook.ts";
-import { requireKey } from "./shared.ts";
+import { probe, requireKey, verified } from "./shared.ts";
 
 /** https://resend.com/docs/api-reference/emails/send-email */
 export const resend: ProviderAdapter = {
@@ -58,6 +58,32 @@ export const resend: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: id };
+  },
+  /**
+   * https://resend.com/docs/api-reference/domains/list-domains
+   * https://resend.com/docs/api-reference/errors : a wrong key is "API key is invalid" with
+   * 400 or 401. A sending-only key gets 401 "restricted to only send emails".
+   */
+  async check(ctx) {
+    const { json } = await probe(
+      ctx,
+      {
+        url: endpoint(
+          ctx.config.baseUrl,
+          "https://api.resend.com",
+          "/domains?limit=100",
+        ),
+        headers: { authorization: `Bearer ${requireKey(ctx)}` },
+      },
+      ({ message }) => /api key is invalid/i.test(message),
+    );
+    return {
+      domains: verified(
+        asRecord(json).data,
+        "name",
+        ({ status }) => status === "verified",
+      ),
+    };
   },
   async verifyWebhook(input, ctx) {
     if (!ctx.secrets.webhookSecret) return true;

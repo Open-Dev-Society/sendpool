@@ -546,6 +546,76 @@ describe("sendpool http", () => {
     expect((await old({ config }))[1]).toMatch(/username/);
   });
 
+  it("checks a key without saving it or repeating what the service said", async () => {
+    let answer = () => new Response("{}");
+    const app = createApp({
+      store,
+      apiKey: API_KEY,
+      fetch: async () => answer(),
+    });
+    const check = async (body: unknown) => {
+      const response = await authed(app, "/v1/providers/check", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      return [response.status, await response.json()] as const;
+    };
+    const before = await store.listProviders();
+    const body = { kind: "resend", secrets: { apiKey: "re_secret" } };
+
+    answer = () =>
+      Response.json({ data: [{ name: "example.com", status: "verified" }] });
+    const ok = [200, { status: "ok", domains: ["example.com"] }];
+    expect(await check(body)).toEqual(ok);
+
+    answer = () =>
+      Response.json(
+        { message: "API key is invalid re_secret" },
+        { status: 400 },
+      );
+    expect(await check(body)).toEqual([
+      422,
+      {
+        statusCode: 422,
+        name: "validation_error",
+        message: "Resend says this API key is wrong.",
+      },
+    ]);
+
+    const unknown = [200, { status: "unknown", domains: [] }];
+    answer = () => new Response("restricted", { status: 401 });
+    expect(await check(body)).toEqual(unknown);
+    answer = () => {
+      throw new Error("offline");
+    };
+    expect(await check(body)).toEqual(unknown);
+    expect(await check({ kind: "mock" })).toEqual(unknown);
+    expect(await store.listProviders()).toEqual(before);
+
+    // The same rules as saving.
+    expect((await check({ kind: "resend" }))[0]).toBe(422);
+    expect((await check({ kind: "nope" }))[0]).toBe(422);
+    expect((await check(null))[0]).toBe(422);
+    const smtp = { apiKey: "ada", apiSecret: "good" };
+    expect(
+      await check({ kind: "smtp", secrets: smtp, config: { host: "a b" } }),
+    ).toMatchObject([422, { message: expect.stringMatching(/host/) }]);
+
+    // A saved service, with its stored key.
+    await store.createProvider({ ...body, id: "mine", name: "Mine" });
+    answer = () => Response.json({ data: [] });
+    expect(await check({ id: "mine" })).toEqual([
+      200,
+      { status: "ok", domains: [] },
+    ]);
+    expect((await check({ id: "gone" }))[0]).toBe(404);
+    const anonymous = await app.request("/v1/providers/check", {
+      method: "POST",
+      body: "{}",
+    });
+    expect(anonymous.status).toBe(401);
+  });
+
   it("sends a batch as independent messages", async () => {
     const app = testApp();
     const response = await authed(app, "/emails/batch", {

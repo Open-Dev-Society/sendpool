@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey, verified } from "./shared.ts";
 
 /** https://developers.brevo.com/reference/sendtransacemail */
 export const brevo: ProviderAdapter = {
@@ -80,6 +80,32 @@ export const brevo: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://developers.brevo.com/reference/get-domains
+   * A valid key used from an IP address Brevo doesn't know also gets 401.
+   */
+  async check(ctx) {
+    const { json } = await probe(
+      ctx,
+      {
+        url: endpoint(
+          ctx.config.baseUrl,
+          "https://api.brevo.com",
+          "/v3/senders/domains",
+        ),
+        headers: { "api-key": requireKey(ctx), accept: "application/json" },
+      },
+      ({ status, message }) => status === 401 && !/\bIP\b/i.test(message),
+    );
+    return {
+      domains: verified(
+        asRecord(json).domains,
+        "domain_name",
+        ({ verified, authenticated }) =>
+          verified === true && authenticated === true,
+      ),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

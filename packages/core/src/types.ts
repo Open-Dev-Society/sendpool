@@ -122,6 +122,13 @@ export type ProviderAdapter = {
     email: OutboundEmail,
     ctx: ProviderCallContext,
   ): Promise<ProviderSendResult>;
+  /**
+   * One read-only, free call that proves the credentials. It throws ProviderSendError kind
+   * "auth" only when the service definitely refused them. Any other error means it couldn't
+   * tell, such as a valid key that may send but not read. Left out when a service has no such
+   * call. `domains`: the domains or sender addresses this account has verified, if it says.
+   */
+  check?(ctx: ProviderCallContext): Promise<{ domains?: string[] }>;
   parseWebhook(
     input: WebhookInput,
     ctx: ProviderCallContext,

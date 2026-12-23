@@ -1,4 +1,5 @@
 import {
+  ProviderSendError,
   type SendOptions,
   type Strategy,
   isStrategy,
@@ -227,6 +228,49 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
           "A provider with that id already exists.",
         );
       throw err;
+    }
+  });
+
+  // Reads from the service at most, saves nothing, and never repeats what the service said:
+  // an error page or a relay's reply can hold anything.
+  app.post("/v1/providers/check", async (c) => {
+    const body = await readJson(c);
+    if (!body.ok)
+      return error(c, 422, "validation_error", "Request body must be JSON.");
+    let target: Pick<ProviderDraft, "kind" | "secrets" | "config">;
+    const savedId = onlyId(body.value);
+    if (savedId) {
+      const saved = await deps.store.getProvider(savedId);
+      if (!saved) return error(c, 404, "not_found", "Provider not found.");
+      target = saved;
+    } else {
+      // Someone checking a key may not have named the service yet.
+      const parsed = parseProvider(
+        { ...(body.value as object), name: "check" },
+        false,
+      );
+      if (!parsed.ok) return error(c, 422, "validation_error", parsed.message);
+      target = parsed.draft;
+    }
+    const problem = smtpProblem(target);
+    if (problem) return error(c, 422, "validation_error", problem);
+    const { kind, secrets = {}, config = {} } = target;
+    const unknown = { status: "unknown", domains: [] };
+    const adapter = getAdapter(kind);
+    if (!adapter.check) return c.json(unknown);
+    try {
+      const { domains = [] } = await adapter.check({
+        providerId: savedId ?? kind,
+        secrets: { ...secrets, apiKey: secrets.apiKey ?? "" },
+        config,
+        fetch: runtime().fetch,
+        now: runtime().now(),
+      });
+      return c.json({ status: "ok", domains: [...new Set(domains)] });
+    } catch (err) {
+      if (err instanceof ProviderSendError && err.kind === "auth")
+        return error(c, 422, "validation_error", rejection(kind, config));
+      return c.json(unknown);
     }
   });
 
@@ -512,7 +556,7 @@ function sinceDays(value: string | undefined, now: Date): Date {
  * saved one, a blank setting removes it.
  */
 function smtpProblem(
-  draft: ProviderDraft,
+  draft: Pick<ProviderDraft, "kind" | "secrets" | "config">,
   current?: {
     secrets: { apiKey?: string; apiSecret?: string };
     config: Record<string, string>;
@@ -533,6 +577,30 @@ function smtpProblem(
   } catch (err) {
     return err instanceof Error ? err.message : "Invalid SMTP settings.";
   }
+}
+
+/** The id, when the body holds nothing else. */
+function onlyId(value: unknown): string | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { id, ...rest } = value as Record<string, unknown>;
+  return typeof id === "string" && !Object.keys(rest).length ? id : undefined;
+}
+
+/** "Resend says this API key is wrong.", in the words the connect form uses. */
+function rejection(kind: string, config: Record<string, string>): string {
+  const entry = catalogEntry(kind);
+  const name =
+    kind === "smtp"
+      ? (entry?.services?.find(({ id }) => id === config.service)?.name ??
+        "The mail server")
+      : (entry?.name ?? kind);
+  const fields = (entry?.secretFields ?? [])
+    .filter(({ required }) => required)
+    .map(({ label }) =>
+      label.replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase()),
+    )
+    .join(" or ");
+  return `${name} says this ${fields} is wrong.`;
 }
 
 function parseProvider(

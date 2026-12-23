@@ -78,51 +78,7 @@ export function smtpTarget(config: Record<string, string>): SmtpTarget {
 export const smtp: ProviderAdapter = {
   id: "smtp",
   async send(email, ctx) {
-    const user = requireKey(ctx);
-    const pass = ctx.secrets.apiSecret;
-    if (!pass)
-      throw new ProviderSendError(
-        "Missing SMTP password.",
-        ctx.providerId,
-        true,
-        "auth",
-      );
-    let target: SmtpTarget;
-    try {
-      target = smtpTarget(ctx.config);
-    } catch (error) {
-      // This provider is set up wrong, the message is fine: let the next one try.
-      throw new ProviderSendError(
-        error instanceof Error ? error.message : "Invalid SMTP settings.",
-        ctx.providerId,
-        true,
-        "auth",
-      );
-    }
-    const connectMs = ctx.timeoutMs ?? CONNECT_TIMEOUT_MS;
-    const transport = nodemailer.createTransport({
-      host: target.host,
-      port: target.port,
-      secure: target.security === "tls",
-      requireTLS: target.security === "starttls",
-      auth: { user, pass },
-      // Without this nodemailer skips the login when a relay does not advertise AUTH.
-      forceAuth: true,
-      connectionTimeout: connectMs,
-      greetingTimeout: connectMs,
-      getSocket: (_options, callback) =>
-        dial(target, connectMs, (error, connection) =>
-          connection
-            ? callback(null, {
-                connection,
-                secured: target.security === "tls",
-              })
-            : callback(error),
-        ),
-      socketTimeout: ctx.timeoutMs ?? IDLE_TIMEOUT_MS,
-      disableFileAccess: true,
-      disableUrlAccess: true,
-    });
+    const transport = relay(ctx);
     try {
       const info = await transport.sendMail(message(email));
       return {
@@ -135,11 +91,93 @@ export const smtp: ProviderAdapter = {
       transport.close();
     }
   },
+  /** Connects, logs in and quits. Nothing is sent. */
+  async check(ctx) {
+    const transport = relay(ctx);
+    try {
+      await transport.verify();
+      return {};
+    } catch (error) {
+      const {
+        code,
+        responseCode = 0,
+        response = "",
+      } = error as NodemailerError;
+      const { message, retryable, kind } = smtpError(
+        error as NodemailerError,
+        ctx,
+      );
+      // Not proof of a wrong password: a login method the relay doesn't have, and Microsoft's
+      // 5.7.139, which also means SMTP logins are switched off for the mailbox.
+      const refused =
+        code === "EAUTH" &&
+        responseCode >= 500 &&
+        ![502, 503, 504, 530, 538].includes(responseCode) &&
+        !/\b5\.7\.139\b/.test(response);
+      throw new ProviderSendError(
+        message,
+        ctx.providerId,
+        retryable,
+        refused ? "auth" : kind === "auth" ? "permanent" : kind,
+        responseCode || undefined,
+      );
+    } finally {
+      transport.close();
+    }
+  },
   // SMTP has no webhooks. Bounces go to the From mailbox.
   parseWebhook() {
     return [];
   },
 };
+
+function relay(ctx: ProviderCallContext) {
+  const user = requireKey(ctx);
+  const pass = ctx.secrets.apiSecret;
+  if (!pass)
+    throw new ProviderSendError(
+      "Missing SMTP password.",
+      ctx.providerId,
+      true,
+      "auth",
+    );
+  let target: SmtpTarget;
+  try {
+    target = smtpTarget(ctx.config);
+  } catch (error) {
+    // This provider is set up wrong, the message is fine: let the next one try.
+    throw new ProviderSendError(
+      error instanceof Error ? error.message : "Invalid SMTP settings.",
+      ctx.providerId,
+      true,
+      "auth",
+    );
+  }
+  const connectMs = ctx.timeoutMs ?? CONNECT_TIMEOUT_MS;
+  return nodemailer.createTransport({
+    host: target.host,
+    port: target.port,
+    secure: target.security === "tls",
+    requireTLS: target.security === "starttls",
+    auth: { user, pass },
+    // Without this nodemailer skips the login when a relay does not advertise AUTH.
+    forceAuth: true,
+    connectionTimeout: connectMs,
+    greetingTimeout: connectMs,
+    getSocket: (_options, callback) =>
+      dial(target, connectMs, (error, connection) =>
+        connection
+          ? callback(null, {
+              connection,
+              secured: target.security === "tls",
+            })
+          : callback(error),
+      ),
+    socketTimeout: ctx.timeoutMs ?? IDLE_TIMEOUT_MS,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  });
+}
 
 /**
  * Connect by name and let the runtime resolve it. nodemailer would look the name up itself
