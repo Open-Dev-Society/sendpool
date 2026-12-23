@@ -7,7 +7,7 @@ import {
   asRecord,
   asString,
   event,
-  isSoft,
+  eventMap,
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
@@ -97,77 +97,70 @@ export const postmark: ProviderAdapter = {
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://postmarkapp.com/developer/webhooks/webhooks-overview
+   * https://postmarkapp.com/developer/webhooks/subscription-change-webhook
+   */
   parseWebhook(input) {
     const body = asRecord(parseJson(input.rawBody));
     const record = asString(body.RecordType);
-    const providerMessageId = asString(body.MessageID);
-    const email = asString(body.Email) ?? asString(body.Recipient);
-    const occurredAt =
-      asString(body.BouncedAt) ??
-      asString(body.DeliveredAt) ??
-      asString(body.ReceivedAt);
-    if (record === "Delivery")
-      return [
-        event("delivered", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (record === "Bounce") {
-      const bounceType = asString(body.Type);
-      const soft = isSoft(bounceType);
-      return [
-        event(soft ? "deferred" : "bounced", {
-          providerMessageId,
-          email,
-          reason: asString(body.Description) ?? bounceType,
-          occurredAt,
-          suppress: !soft,
-        }),
-      ];
-    }
-    if (record === "SpamComplaint") {
-      return [
-        event("complained", {
-          providerMessageId,
-          email,
-          reason: asString(body.Name),
-          occurredAt,
-        }),
-      ];
-    }
-    if (record === "Open")
-      return [
-        event("opened", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (record === "Click") {
-      return [
-        event("clicked", {
-          providerMessageId,
-          email,
-          reason: asString(body.OriginalLink),
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    }
-    if (record === "SubscriptionChange" && body.SuppressSending === true) {
-      return [
-        event("unsubscribed", {
-          providerMessageId,
-          email,
-          reason: asString(body.SuppressionReason),
-          occurredAt,
-        }),
-      ];
-    }
-    return [];
+    const kind =
+      record === "Bounce"
+        ? asString(body.Type)
+        : record === "SubscriptionChange"
+          ? body.SuppressSending === true && asString(body.SuppressionReason)
+          : record;
+    const type = postmarkEvents.get(kind || undefined);
+    if (!type) return [];
+    return [
+      event(type, {
+        providerMessageId: asString(body.MessageID),
+        email: asString(body.Email) ?? asString(body.Recipient),
+        reason:
+          asString(body.Description) ??
+          asString(body.SuppressionReason) ??
+          asString(body.OriginalLink),
+        occurredAt:
+          asString(body.BouncedAt) ??
+          asString(body.DeliveredAt) ??
+          asString(body.ReceivedAt) ??
+          asString(body.ChangedAt),
+        suppress: type === "bounced" ? postmarkHard.has(kind || "") : undefined,
+      }),
+    ];
   },
 };
+
+/**
+ * Record types, bounce types and suppression reasons share no name with two meanings.
+ * https://postmarkapp.com/developer/api/bounce-api#bounce-types : the types left out aren't
+ * failures, such as AutoResponder, AddressChange or Subscribe.
+ */
+const postmarkEvents = eventMap({
+  Delivery: "delivered",
+  Open: "opened",
+  Click: "clicked",
+  SpamComplaint: "complained",
+  ManualSuppression: "unsubscribed",
+  Unsubscribe: "unsubscribed",
+  Transient: "deferred",
+  SoftBounce: "deferred",
+  DnsError: "deferred",
+  HardBounce: "bounced",
+  BadEmailAddress: "bounced",
+  ManuallyDeactivated: "bounced",
+  Unconfirmed: "bounced",
+  SpamNotification: "bounced",
+  Blocked: "bounced",
+  DMARCPolicy: "bounced",
+  SMTPApiError: "bounced",
+  TemplateRenderingFailed: "bounced",
+  Unknown: "bounced",
+});
+
+/** The bounces that are about the address. The others are about the message or the sender. */
+const postmarkHard = new Set([
+  "HardBounce",
+  "BadEmailAddress",
+  "ManuallyDeactivated",
+]);

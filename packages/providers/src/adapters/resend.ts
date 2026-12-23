@@ -7,8 +7,7 @@ import {
   asRecord,
   asString,
   event,
-  firstString,
-  isSoft,
+  eventMap,
   parseJson,
   verifySvix,
 } from "../webhook.ts";
@@ -96,37 +95,50 @@ export const resend: ProviderAdapter = {
   },
   async verifyWebhook(input, ctx) {
     if (!ctx.secrets.webhookSecret) return true;
-    return verifySvix(input, ctx.secrets.webhookSecret);
+    return verifySvix(input, ctx.secrets.webhookSecret, ctx.now);
   },
+  /**
+   * https://resend.com/docs/webhooks/event-types
+   * https://resend.com/docs/dashboard/emails/email-bounces : a bounce is Permanent, Transient
+   * (called Temporary on the webhook's page) or Undetermined.
+   */
   parseWebhook(input) {
     const body = asRecord(parseJson(input.rawBody));
-    const type = asString(body.type) ?? "";
     const data = asRecord(body.data);
-    const mapped: Record<
-      string,
-      "delivered" | "bounced" | "complained" | "opened" | "clicked" | "deferred"
-    > = {
-      "email.delivered": "delivered",
-      "email.bounced": "bounced",
-      "email.complained": "complained",
-      "email.opened": "opened",
-      "email.clicked": "clicked",
-      "email.delivery_delayed": "deferred",
-    };
-    const eventType = mapped[type];
-    if (!eventType) return [];
     const bounce = asRecord(data.bounce);
-    const soft =
-      isSoft(asString(bounce.type)) || isSoft(asString(bounce.subType));
-    return [
-      event(eventType === "bounced" && soft ? "deferred" : eventType, {
+    const bounceType = asString(bounce.type);
+    let type = resendEvents.get(asString(body.type));
+    if (!type) return [];
+    if (bounceType === "Transient" || bounceType === "Temporary")
+      type = "deferred";
+    // "failed" is a quota, key or domain problem: the email is lost, the address is fine.
+    const unproven =
+      body.type === "email.failed" || bounceType === "Undetermined";
+    const reason =
+      asString(bounce.message) ??
+      asString(asRecord(data.failed).reason) ??
+      asString(asRecord(data.suppressed).message) ??
+      asString(asRecord(data.click).link);
+    // `to` lists every address the event is about.
+    return (Array.isArray(data.to) ? data.to : [data.to]).map((to) =>
+      event(type, {
         providerMessageId: asString(data.email_id),
-        email: firstString(data.to),
-        reason: asString(bounce.message) ?? asString(asRecord(data.click).link),
+        email: asString(to),
+        reason,
         occurredAt: asString(body.created_at),
-        suppress:
-          eventType === "complained" || (eventType === "bounced" && !soft),
+        suppress: unproven ? false : undefined,
       }),
-    ];
+    );
   },
 };
+
+const resendEvents = eventMap({
+  "email.delivered": "delivered",
+  "email.delivery_delayed": "deferred",
+  "email.bounced": "bounced",
+  "email.suppressed": "bounced",
+  "email.failed": "bounced",
+  "email.complained": "complained",
+  "email.opened": "opened",
+  "email.clicked": "clicked",
+});

@@ -1,4 +1,5 @@
 import {
+  type EventType,
   type ProviderAdapter,
   ProviderSendError,
   hex,
@@ -10,7 +11,6 @@ import {
   asRecord,
   asString,
   event,
-  isSoft,
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
@@ -257,9 +257,17 @@ export const ses: ProviderAdapter = {
       plan: plan({ daily: Max24HourSend }),
     };
   },
+  /**
+   * SNS sends the user:password in the endpoint's URL as Basic auth. Its own signature isn't
+   * checked: it proves that some AWS topic sent the message, not that yours did.
+   */
   async verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://docs.aws.amazon.com/ses/latest/dg/notification-contents.html
+   * https://docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html
+   */
   async parseWebhook(input, ctx) {
     const body = asRecord(parseJson(input.rawBody));
     if (body.Type === "SubscriptionConfirmation") {
@@ -271,59 +279,93 @@ export const ses: ProviderAdapter = {
       typeof body.Message === "string"
         ? asRecord(parseJson(body.Message))
         : body;
-    const notification =
+    // "notificationType" from identity notifications, "eventType" from a configuration set.
+    const name =
       asString(message.notificationType) ?? asString(message.eventType);
     const mail = asRecord(message.mail);
-    const providerMessageId = asString(mail.messageId);
-    if (notification === "Delivery") {
-      const delivery = asRecord(message.delivery);
-      const recipients = Array.isArray(delivery.recipients)
-        ? delivery.recipients
-        : [];
-      return recipients.map((recipient) =>
-        event("delivered", {
-          providerMessageId,
-          email: asString(recipient),
-          occurredAt: asString(delivery.timestamp),
-          suppress: false,
-        }),
-      );
-    }
-    if (notification === "Bounce") {
-      const bounce = asRecord(message.bounce);
-      const bounceType = asString(bounce.bounceType);
-      const soft = isSoft(bounceType);
-      const recipients = Array.isArray(bounce.bouncedRecipients)
-        ? bounce.bouncedRecipients
-        : [];
-      return recipients.map((recipient) => {
+    const detail = asRecord(message[sesDetails.get(name) ?? ""]);
+    const report = (
+      type: EventType,
+      recipients: unknown,
+      reason?: string,
+      suppress?: boolean,
+    ) =>
+      (Array.isArray(recipients) ? recipients : []).map((recipient) => {
         const record = asRecord(recipient);
-        return event(soft ? "deferred" : "bounced", {
-          providerMessageId,
-          email: asString(record.emailAddress),
-          reason: asString(record.diagnosticCode) ?? bounceType,
-          occurredAt: asString(bounce.timestamp),
-          suppress: !soft,
+        return event(type, {
+          providerMessageId: asString(mail.messageId),
+          email: asString(record.emailAddress) ?? asString(recipient),
+          reason: asString(record.diagnosticCode) ?? reason,
+          occurredAt: asString(detail.timestamp) ?? asString(mail.timestamp),
+          suppress,
         });
       });
+    switch (name) {
+      case "Delivery":
+        return report("delivered", detail.recipients);
+      case "DeliveryDelay":
+        return report(
+          "deferred",
+          detail.delayedRecipients,
+          asString(detail.delayType),
+        );
+      case "Bounce": {
+        const kind = asString(detail.bounceType);
+        // An out-of-office reply: the email arrived.
+        if (detail.bounceSubType === "AutoReply") return [];
+        return report(
+          kind === "Transient" ? "deferred" : "bounced",
+          detail.bouncedRecipients,
+          kind,
+          kind === "Permanent",
+        );
+      }
+      case "Complaint":
+        // "not-spam" is the opposite of a complaint.
+        if (detail.complaintFeedbackType === "not-spam") return [];
+        return report(
+          "complained",
+          detail.complainedRecipients,
+          asString(detail.complaintFeedbackType),
+        );
+      // SES found a virus and sent nothing. That says nothing about the address.
+      case "Reject":
+        return report(
+          "bounced",
+          mail.destination,
+          asString(detail.reason),
+          false,
+        );
+      // These don't say which recipient it was.
+      case "Open":
+      case "Click":
+        return [
+          event(name === "Open" ? "opened" : "clicked", {
+            providerMessageId: asString(mail.messageId),
+            email:
+              Array.isArray(mail.destination) && mail.destination.length === 1
+                ? asString(mail.destination[0])
+                : undefined,
+            reason: asString(detail.link),
+            occurredAt: asString(detail.timestamp),
+          }),
+        ];
+      default:
+        return [];
     }
-    if (notification === "Complaint") {
-      const complaint = asRecord(message.complaint);
-      const recipients = Array.isArray(complaint.complainedRecipients)
-        ? complaint.complainedRecipients
-        : [];
-      return recipients.map((recipient) =>
-        event("complained", {
-          providerMessageId,
-          email: asString(asRecord(recipient).emailAddress),
-          reason: asString(complaint.complaintFeedbackType),
-          occurredAt: asString(complaint.timestamp),
-        }),
-      );
-    }
-    return [];
   },
 };
+
+/** Where each notification keeps its details. */
+const sesDetails = new Map<string | undefined, string>([
+  ["Delivery", "delivery"],
+  ["DeliveryDelay", "deliveryDelay"],
+  ["Bounce", "bounce"],
+  ["Complaint", "complaint"],
+  ["Reject", "reject"],
+  ["Open", "open"],
+  ["Click", "click"],
+]);
 
 async function confirmSns(
   subscribeUrl: string,
@@ -335,7 +377,10 @@ async function confirmSns(
   } catch {
     return;
   }
-  if (url.protocol !== "https:" || !url.hostname.endsWith(".amazonaws.com"))
+  if (
+    url.protocol !== "https:" ||
+    !/^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/.test(url.hostname)
+  )
     return;
   await fetchImpl(url);
 }
