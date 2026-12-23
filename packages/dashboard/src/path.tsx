@@ -104,6 +104,7 @@ function noteOf(
     return ["Daily limit reached", "warn"];
   if (monthlyLimit !== null && monthlyUsed >= monthlyLimit)
     return ["Monthly limit reached", "warn"];
+  if (provider.kind === "mock") return ["Only for tests", "off"];
   return ["Not in this route", "off"];
 }
 
