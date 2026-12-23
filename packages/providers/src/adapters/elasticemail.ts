@@ -13,7 +13,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { requireKey } from "./shared.ts";
+import { probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://elasticemail.com/developers/api-documentation/rest-api
@@ -96,6 +96,35 @@ export const elasticemail: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://api.elasticemail.com/public/v4/swagger (GET /domains)
+   * https://elasticemail.com/developers/api-documentation/rest-api : a wrong key and one
+   * without the ViewSettings access level both get 400, "APIKey Expired" and "Access Denied."
+   */
+  async check(ctx) {
+    const { json } = await probe(
+      ctx,
+      {
+        url: endpoint(
+          ctx.config.baseUrl,
+          "https://api.elasticemail.com",
+          "/v4/domains",
+        ),
+        headers: {
+          "x-elasticemail-apikey": requireKey(ctx),
+          accept: "application/json",
+        },
+      },
+      ({ message }) => /api ?key expired/i.test(message),
+    );
+    return {
+      domains: verified(
+        json,
+        "Domain",
+        ({ Spf, Dkim }) => Spf === true && Dkim === true,
+      ),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

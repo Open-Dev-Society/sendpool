@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people } from "./shared.ts";
+import { people, probe, verified } from "./shared.ts";
 
 /** https://dev.mailjet.com/email/guides/send-api-v31/ */
 export const mailjet: ProviderAdapter = {
@@ -104,6 +104,32 @@ export const mailjet: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://dev.mailjet.com/openapi/openapi-mailjet/sender-addresses-and-domains/get_v3_sender
+   * An account has at most 100 senders. A whole domain is listed as *@example.com.
+   */
+  async check(ctx) {
+    const { json } = await probe(ctx, {
+      url: endpoint(
+        ctx.config.baseUrl,
+        "https://api.mailjet.com",
+        "/v3/REST/sender?Status=Active&Limit=100",
+      ),
+      headers: {
+        authorization: basicAuth(
+          ctx.secrets.apiKey,
+          ctx.secrets.apiSecret ?? "",
+        ),
+      },
+    });
+    return {
+      domains: verified(
+        asRecord(json).Data,
+        "Email",
+        ({ Status }) => Status === "Active",
+      ).map((sender) => sender.replace(/^\*@/, "")),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

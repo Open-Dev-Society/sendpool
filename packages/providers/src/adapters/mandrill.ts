@@ -12,7 +12,7 @@ import {
   hmacBase64,
   parseJson,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey, verified } from "./shared.ts";
 
 const EVENTS: Record<string, NormalizedEvent["type"]> = {
   delivered: "delivered",
@@ -109,6 +109,32 @@ export const mandrill: ProviderAdapter = {
           ),
         });
       }),
+    };
+  },
+  /**
+   * https://mailchimp.com/developer/transactional/api/senders/list-sender-domains/
+   * https://mailchimp.com/developer/transactional/docs/fundamentals/ : a key limited to some
+   * calls or IP addresses gets 401 as well, with another message.
+   */
+  async check(ctx) {
+    const { json } = await probe(
+      ctx,
+      {
+        url: endpoint(
+          ctx.config.baseUrl,
+          "https://mandrillapp.com",
+          "/api/1.4/senders/domains",
+        ),
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: { key: requireKey(ctx) },
+      },
+      ({ message }) => /invalid api key/i.test(message),
+    );
+    return {
+      domains: verified(json, "domain", ({ valid_signing, verified_at }) =>
+        Boolean(valid_signing && verified_at),
+      ),
     };
   },
   /** Signs the webhook URL as typed at Mandrill, then the form's keys and values. */

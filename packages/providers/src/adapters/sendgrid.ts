@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send
@@ -88,6 +88,28 @@ export const sendgrid: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://www.twilio.com/docs/sendgrid/api-reference/api-key-permissions/retrieve-a-list-of-scopes-for-which-this-user-has-access
+   * https://www.twilio.com/docs/sendgrid/api-reference/domain-authentication/list-all-authenticated-domains
+   * Every key may read its own scopes. The domain list answers 403 to wrong keys too, so it
+   * can't be the test.
+   */
+  async check(ctx) {
+    const headers = { authorization: `Bearer ${requireKey(ctx)}` };
+    const url = (path: string) =>
+      endpoint(ctx.config.baseUrl, "https://api.sendgrid.com", path);
+    const { json } = await probe(ctx, { url: url("/v3/scopes"), headers });
+    const { scopes } = asRecord(json);
+    if (!Array.isArray(scopes) || !scopes.includes("whitelabel.read"))
+      return {};
+    const list = await probe(ctx, {
+      url: url("/v3/whitelabel/domains"),
+      headers,
+    }).catch(() => undefined);
+    return {
+      domains: verified(list?.json, "domain", ({ valid }) => valid === true),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

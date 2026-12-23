@@ -12,7 +12,7 @@ import {
   parseJson,
   verifyMailgun,
 } from "../webhook.ts";
-import { requireKey } from "./shared.ts";
+import { probe, requireKey, verified } from "./shared.ts";
 
 /** https://documentation.mailgun.com/docs/mailgun/api-reference/openapi-final/tag/Messages/ */
 export const mailgun: ProviderAdapter = {
@@ -72,6 +72,34 @@ export const mailgun: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: id };
+  },
+  /**
+   * https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/domains/get-v4-domains
+   * Never "wrong": a wrong key gets 401 "Invalid private key", and the docs don't say that a
+   * domain sending key, which can only POST messages, gets anything else.
+   */
+  async check(ctx) {
+    const { json } = await probe(
+      ctx,
+      {
+        url: endpoint(
+          ctx.config.baseUrl,
+          ctx.config.region === "eu"
+            ? "https://api.eu.mailgun.net"
+            : "https://api.mailgun.net",
+          "/v4/domains?state=active&limit=1000",
+        ),
+        headers: { authorization: basicAuth("api", requireKey(ctx)) },
+      },
+      () => false,
+    );
+    return {
+      domains: verified(
+        asRecord(json).items,
+        "name",
+        ({ state, is_disabled }) => state === "active" && is_disabled !== true,
+      ),
+    };
   },
   async verifyWebhook(input, ctx) {
     if (!ctx.secrets.webhookSecret) return true;
