@@ -5,67 +5,43 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { LINE, SOLID } from "./icons.ts";
 import logo from "./logo.svg";
 
-/* Icons share one 24px grid and one stroke, and take their colour from text. */
-const PATHS = {
-  back: "m14 6-6 6 6 6",
-  ban: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0ZM5.7 5.7L18.3 18.3",
-  bell: "M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
-  book: "M3.5 5H9q3 0 3 3v11.5q0-2-2.5-2h-6zM20.5 5H15q-3 0-3 3v11.5q0-2 2.5-2h6z",
-  check: "M4 12.5L9.5 18L20 6.5",
-  chevron: "m5 9 7 7 7-7",
-  code: "m8 7-5 5 5 5M16 7l5 5-5 5",
-  coin: "M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0ZM14.8 9.2c-.6-1-1.6-1.4-2.8-1.4-1.5 0-2.8.7-2.8 2 0 2.9 5.7 1.4 5.7 4.3 0 1.3-1.3 2.1-2.9 2.1-1.3 0-2.4-.5-3-1.6M12 6v1.8M12 16.2V18",
-  copy: "M3 3H15V15H3ZM9 15V21H21V9H15",
-  download:
-    "M12 4v11m-4.5-4L12 15.5 16.5 11M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16",
-  flask:
-    "M9 3H15M10 3V9.5L4.7 18.4Q3.5 21 6.3 21H17.7Q20.5 21 19.3 18.4L14 9.5V3M7.5 15H16.5",
-  hook: "M13 2L4 14H11L10 22L20 9.5H13Z",
-  menu: "M4 7h16M4 12h16M4 17h10",
-  mail: "M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5",
-  plus: "M12 5V19M5 12H19",
-  power: "M12 3.5V12M7 6.5a8 8 0 1 0 10 0",
-  refresh: "M5.5 8.5A8 8 0 1 0 12 5H8.5M11 2 8 5l3 3",
-  route:
-    "M4 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM16 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM8 5H20M17 2L20 5L17 8M6 7V15Q6 19 10 19H16",
-  send: "M21 3L3 10L10.5 13.5L14 21ZM21 3L10.5 13.5",
-  server: "M3 4H21V11H3ZM3 13H21V20H3ZM7 7.5H11M7 16.5H11",
-  sliders:
-    "M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0ZM7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z",
-  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11.5h4M10.5 15h3",
-  user: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0ZM4.5 20.5C5 12.8 19 12.8 19.5 20.5",
-  x: "M6 6l12 12M18 6 6 18",
-} as const;
+export type IconName = keyof typeof SOLID | keyof typeof LINE;
 
-export type IconName = keyof typeof PATHS | "dots" | "grid";
-
+/** Takes its colour from the text around it. A label next to it, or on its button, says what it is. */
 export function Icon({ name }: { name: IconName }) {
-  const dots =
-    name === "dots"
-      ? [4.5, 12, 19.5].map((x) => [x, 12, 2.1])
-      : name === "grid"
-        ? [7, 17].flatMap((x) => [7, 17].map((y) => [x, y, 3]))
-        : null;
+  if (name in LINE)
+    return (
+      <svg className="icon line" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={LINE[name as keyof typeof LINE]} />
+      </svg>
+    );
+  const [solid, soft] = SOLID[name as keyof typeof SOLID];
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      {dots ? (
-        dots.map(([x, y, r]) => (
-          <circle key={`${x}-${y}`} cx={x} cy={y} r={r} />
-        ))
-      ) : (
-        <path d={PATHS[name as keyof typeof PATHS]} />
-      )}
+      <path d={soft} opacity={0.5} />
+      <path d={solid} />
     </svg>
   );
 }
 
-/** An envelope whose flap holds a pool, drawn in the digits of the background. */
+/** An envelope whose flap holds a pool. */
 export function Logo() {
-  return <img className="logo" src={logo} alt="" width={44} height={33} />;
+  return <img className="logo" src={logo} alt="" width={24} height={24} />;
+}
+
+export function Brand() {
+  return (
+    <a href="#/" className="brand">
+      <Logo />
+      Sendpool
+    </a>
+  );
 }
 
 export function Round({
@@ -76,7 +52,7 @@ export function Round({
   return (
     <button
       type="button"
-      className="round"
+      className="bare"
       aria-label={label}
       title={label}
       onClick={onClick}
@@ -86,11 +62,40 @@ export function Round({
   );
 }
 
+/** On or off, saved the moment it is pressed. Its word is part of what can be pressed. */
+export function Switch({
+  label,
+  on,
+  onChange,
+  quiet,
+}: {
+  label: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  /** Only for screen readers, where a column already says it. */
+  quiet?: boolean;
+}) {
+  return (
+    <label className="switch">
+      <input
+        type="checkbox"
+        // biome-ignore lint/a11y/useAriaPropsForRole: a checkbox says itself whether it is on
+        role="switch"
+        checked={on}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className={quiet ? "sr" : undefined}>{label}</span>
+    </label>
+  );
+}
+
 export type MenuItem = {
   label: string;
   icon?: IconName | ReactElement;
   hint?: string;
   danger?: boolean;
+  /** Set on every item of a list where one is chosen. */
+  chosen?: boolean;
   onSelect: () => void;
 };
 
@@ -176,6 +181,7 @@ export function Menu({
               type="button"
               key={item.label}
               className={item.danger ? "danger" : undefined}
+              aria-current={item.chosen || undefined}
               onClick={() => {
                 setOpen(false);
                 root.current?.querySelector("button")?.focus();
@@ -189,6 +195,7 @@ export function Menu({
               )}
               <span>{item.label}</span>
               {item.hint ? <small>{item.hint}</small> : null}
+              {item.chosen ? <Icon name="check" /> : null}
             </button>
           ))}
           {children}
@@ -246,14 +253,12 @@ export function Dialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="glass">
-        <header>
-          {mark}
-          <h2>{title}</h2>
-          <Round icon="x" label="Close" onClick={onClose} />
-        </header>
-        <div className="well">{children}</div>
-      </div>
+      <header>
+        {mark}
+        <h2>{title}</h2>
+        <Round icon="x" label="Close" onClick={onClose} />
+      </header>
+      <div className="body">{children}</div>
     </dialog>
   );
 }
@@ -280,46 +285,101 @@ export function Toast({
       className={bad ? "toast bad" : "toast"}
       role={bad ? "alert" : "status"}
     >
-      <Icon name={bad ? "bell" : "check"} />
+      <Icon name={bad ? "warn" : "done"} />
       <span>{text}</span>
       {/* Good news leaves by itself, and could not be clicked behind a dialog. */}
-      {bad ? (
-        <button type="button" aria-label="Dismiss" onClick={onClose}>
-          <Icon name="x" />
-        </button>
-      ) : null}
+      {bad ? <Round icon="x" label="Dismiss" onClick={onClose} /> : null}
     </div>,
     (bad && document.querySelector("dialog[open]")) || document.body,
   );
 }
 
-/** The strip at the top of every page. */
+/** The strip at the top of every page: where you are, then what you can do there. */
 export function Bar({
   title,
+  count,
   back,
+  mark,
   children,
-}: { title: ReactNode; back?: [string, string]; children?: ReactNode }) {
+}: {
+  title: ReactNode;
+  /** How many there are, in words. */
+  count?: string;
+  back?: [string, string];
+  /** What says how this one is doing. */
+  mark?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <header className="bar">
       {back ? (
-        <a
-          className="round button"
-          href={back[1]}
-          aria-label={`Back to ${back[0]}`}
-          title={back[0]}
-        >
+        <a className="crumb" href={back[1]} aria-label={`Back to ${back[0]}`}>
           <Icon name="back" />
+          <span>{back[0]}</span>
         </a>
       ) : null}
       <h1>{title}</h1>
-      {children}
+      {count ? <small>{count}</small> : null}
+      {mark}
+      {children ? <div className="does">{children}</div> : null}
     </header>
   );
 }
 
-/** What a page says when it has nothing to list, over the digit field. */
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+/** What a page says when it has nothing to list. */
+export function Empty({
+  title,
+  children,
+}: { title?: string; children?: ReactNode }) {
+  return (
+    <div className="empty">
+      {title ? <h2>{title}</h2> : null}
+      {children}
+    </div>
+  );
+}
+
+/** One line of a details list. With `copy` its value is an id, and a button copies it. */
+export function Fact({
+  name,
+  copy,
+  run,
+  children,
+}: {
+  name: string;
+  copy?: string;
+  run?: (task: () => Promise<unknown>, done?: string) => Promise<boolean>;
+  children?: ReactNode;
+}) {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>
+        {copy ? <code title={copy}>{copy}</code> : children}
+        {copy ? (
+          <Round
+            icon="copy"
+            label={`Copy the ${name}`}
+            onClick={() =>
+              run?.(() => navigator.clipboard.writeText(copy), `${name} copied`)
+            }
+          />
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
+/** Follows a media query, for what CSS alone can't rearrange. */
+export function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (change) => {
+      const media = matchMedia(query);
+      media.addEventListener("change", change);
+      return () => media.removeEventListener("change", change);
+    },
+    () => matchMedia(query).matches,
+  );
 }
 
 export function Field({
@@ -362,6 +422,14 @@ const compact = new Intl.NumberFormat("en", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+export const when = (value: string) =>
+  new Date(value).toLocaleString("en", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
 export const ago = (value: string) => {
   const minutes = Math.round((Date.now() - Date.parse(value)) / 60_000);
   if (minutes < 1) return "Now";
@@ -373,6 +441,7 @@ export const clock = (value: string | null) =>
   new Date(value ?? "").toLocaleTimeString("en", {
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });
 export const short = (value: number) => compact.format(value);
 export const full = (value: number) => value.toLocaleString("en");

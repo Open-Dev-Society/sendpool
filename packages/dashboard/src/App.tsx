@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   type DailyStat,
+  type DayTotal,
   KeyRejected,
   type Meta,
   type Overview,
@@ -17,7 +18,7 @@ import {
   savedKey,
   seedOf,
 } from "./api.ts";
-import { DigitField } from "./digits.tsx";
+import { Dither } from "./dither.tsx";
 import { DocLink, Docs } from "./docs.tsx";
 import { NewProvider } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
@@ -29,16 +30,18 @@ import {
   WebhooksPage,
 } from "./pages.tsx";
 import { ServicePage, ServicesPage } from "./providers.tsx";
-import { SendPage } from "./send.tsx";
-import { stateOf } from "./table.tsx";
+import { Mark, serviceState } from "./status.tsx";
 import {
+  Brand,
   Field,
   Icon,
   Logo,
   Menu,
+  Round,
   Toast,
   clock,
   decode,
+  full,
   keepFocus,
 } from "./ui.tsx";
 
@@ -46,6 +49,7 @@ export type Data = {
   overview: Overview;
   meta: Meta;
   stats: DailyStat[];
+  days: DayTotal[];
   savings: Savings | null;
 };
 
@@ -59,7 +63,7 @@ export type Shell = Data & {
 const PAGES = [
   ["", "Overview", "grid"],
   ["providers", "Services", "server"],
-  ["sends", "Sends", "send"],
+  ["sends", "Sends", "mail"],
   ["routes", "Routes", "route"],
   ["suppressions", "Suppressions", "ban"],
   ["webhooks", "Webhooks", "hook"],
@@ -98,12 +102,12 @@ export function App() {
     const [overview, meta, stats, savings] = await Promise.all([
       api<Overview>("/v1/overview"),
       api<Meta>("/v1/meta"),
-      api<{ data: DailyStat[] }>("/v1/stats?days=60"),
+      api<{ data: DailyStat[]; days: DayTotal[] }>("/v1/stats?days=60"),
       api<Savings>("/v1/savings?days=30"),
     ]);
     if (!Array.isArray(overview.providers) || !Array.isArray(stats.data))
       throw new Error("That answer didn't come from Sendpool.");
-    setData({ overview, meta, stats: stats.data, savings });
+    setData({ overview, meta, stats: stats.data, days: stats.days, savings });
     setStale("");
   }, []);
 
@@ -199,16 +203,12 @@ export function App() {
   if (!data)
     return (
       <Gate>
-        <div className="glass">
-          <Brand />
-          <div className="well">
-            <h1>Sendpool isn't answering</h1>
-            <p>{down} You are still signed in.</p>
-            <button type="button" className="primary" onClick={start}>
-              Try again
-            </button>
-          </div>
-        </div>
+        <Brand />
+        <h1>Sendpool isn't answering</h1>
+        <p>{down} You are still signed in.</p>
+        <button type="button" className="primary" onClick={start}>
+          Try again
+        </button>
       </Gate>
     );
 
@@ -225,13 +225,12 @@ export function App() {
         stale={stale}
         current={page === "p" ? argument : ""}
         onForget={() => signOut("")}
+        onConnect={connect}
       />
       <div className="scrim" />
       <main tabIndex={-1}>
-        {page === "sends" ? (
-          <SendsPage {...shell} provider={argument} />
-        ) : page === "send" ? (
-          <SendPage key={argument} {...shell} id={argument} />
+        {page === "sends" || page === "send" ? (
+          <SendsPage {...shell} open={page === "send" ? argument : ""} />
         ) : page === "routes" ? (
           <RoutesPage {...shell} />
         ) : page === "suppressions" ? (
@@ -268,11 +267,13 @@ function Side({
   stale,
   current,
   onForget,
+  onConnect,
 }: Shell & {
   page: string;
   stale: string;
   current: string;
   onForget: () => void;
+  onConnect: () => void;
 }) {
   const endpoint = meta.publicUrl ?? location.origin;
   const [copied, setCopied] = useState(false);
@@ -281,6 +282,12 @@ function Side({
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
+  const counts: Record<string, number> = {
+    providers: overview.providers.length,
+    routes: overview.routes.length,
+    suppressions: overview.suppressionCount,
+    webhooks: overview.webhooks.length,
+  };
   const side = useRef<HTMLElement>(null);
   const close = () => {
     if (side.current?.matches(":popover-open")) side.current.hidePopover();
@@ -315,102 +322,17 @@ function Side({
         if ((event.target as Element).closest("a")) close();
       }}
     >
-      <div className="glass lists">
-        <header>
-          <Brand />
-          <button
-            type="button"
-            className="bare"
-            aria-label="Close menu"
-            popoverTarget="menu"
-            popoverTargetAction="hide"
-          >
-            <Icon name="x" />
-          </button>
-        </header>
-        <div className="well">
-          <nav aria-label="Pages">
-            {PAGES.map(([id, name, icon]) => (
-              <a
-                key={id}
-                href={`#/${id}`}
-                aria-current={page === id && !current ? "page" : undefined}
-              >
-                <Icon name={icon} />
-                <span>{name}</span>
-              </a>
-            ))}
-            <a href="#/docs/start">
-              <Icon name="book" />
-              <span>Docs</span>
-            </a>
-          </nav>
-          {overview.providers.length ? (
-            <nav className="connected" aria-label="Connected services">
-              <h2>Connected</h2>
-              <div>
-                {overview.providers.map((provider) => {
-                  const [state, tone] = stateOf(provider);
-                  return (
-                    <a
-                      key={provider.id}
-                      href={`#/p/${encodeURIComponent(provider.id)}`}
-                      aria-current={
-                        current === provider.id ? "page" : undefined
-                      }
-                      title={state}
-                    >
-                      <Avatar name={provider.name} seed={seedOf(provider)} />
-                      <span className="cut">{provider.name}</span>
-                      {tone === "good" ? null : (
-                        <>
-                          <span className={`dot ${tone}`} />
-                          <span className="sr">{state}</span>
-                        </>
-                      )}
-                    </a>
-                  );
-                })}
-              </div>
-            </nav>
-          ) : null}
-          {stale ? (
-            <output className="stale">
-              Not updating since {clock(stale)}. Still trying.
-            </output>
-          ) : null}
-        </div>
-      </div>
-      <footer className="glass">
-        <div className="well endpoint">
-          <div>
-            <output className={copied ? "copied" : undefined}>
-              {copied ? "Copied" : "API address"}
-            </output>
-            <p className="cut" title={endpoint}>
-              {endpoint.replace(/^https?:\/\//, "")}
-            </p>
-          </div>
-          <button
-            type="button"
-            className="bare"
-            aria-label="Copy the API address"
-            onClick={async () => {
-              if (await run(() => navigator.clipboard.writeText(endpoint)))
-                setCopied(true);
-            }}
-          >
-            <Icon name={copied ? "check" : "copy"} />
-          </button>
-        </div>
+      <header>
+        <Brand />
         <Menu
           label="Account"
-          className="well account"
+          className="bare"
           trigger={<Icon name="user" />}
           items={[
             {
               label: "Docs",
               icon: "book",
+              hint: "Opens in a new tab",
               onSelect: () => open("#/docs/start", "_blank"),
             },
             {
@@ -423,6 +345,88 @@ function Side({
         >
           <p>Sendpool {overview.version}</p>
         </Menu>
+        <button
+          type="button"
+          className="bare close"
+          aria-label="Close menu"
+          popoverTarget="menu"
+          popoverTargetAction="hide"
+        >
+          <Icon name="x" />
+        </button>
+      </header>
+      <div className="scroll">
+        <nav aria-label="Pages">
+          {PAGES.map(([id, name, icon]) => (
+            <a
+              key={id}
+              href={`#/${id}`}
+              aria-current={page === id && !current ? "page" : undefined}
+            >
+              <Icon name={icon} />
+              <span>{name}</span>
+              {counts[id] ? <small>{full(counts[id])}</small> : null}
+            </a>
+          ))}
+        </nav>
+        <nav aria-labelledby="connected">
+          <header>
+            <h2 id="connected">Connected</h2>
+            <Round
+              icon="plus"
+              label="Connect service"
+              onClick={() => {
+                close();
+                onConnect();
+              }}
+            />
+          </header>
+          {overview.providers.map((provider) => {
+            const [state, tone] = serviceState(provider);
+            return (
+              <a
+                key={provider.id}
+                href={`#/p/${encodeURIComponent(provider.id)}`}
+                aria-current={current === provider.id ? "page" : undefined}
+                title={state}
+              >
+                <Avatar name={provider.name} seed={seedOf(provider)} />
+                <span className="cut">{provider.name}</span>
+                {tone === "good" ? null : (
+                  <>
+                    <Mark tone={tone} />
+                    <span className="sr">{state}</span>
+                  </>
+                )}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+      <footer>
+        {stale ? (
+          <output className="stale">
+            Not updating since {clock(stale)}. Still trying.
+          </output>
+        ) : null}
+        <a href="#/docs/start">
+          <Icon name="book" />
+          <span>Docs</span>
+        </a>
+        <button
+          type="button"
+          className="endpoint"
+          aria-label={`Copy the API address ${endpoint}`}
+          title="Copy the API address"
+          onClick={async () => {
+            if (await run(() => navigator.clipboard.writeText(endpoint)))
+              setCopied(true);
+          }}
+        >
+          <small aria-live="polite">{copied ? "Copied" : "API address"}</small>
+          <code className="cut">{endpoint.replace(/^https?:\/\//, "")}</code>
+          <Icon name={copied ? "check" : "copy"} />
+        </button>
       </footer>
     </aside>
   );
@@ -438,39 +442,26 @@ function setInert(inert: boolean) {
 function TopBar({ stale }: { stale: string }) {
   return (
     <div className="topbar">
-      <div className="glass">
-        <Brand />
-        {stale ? <span className="late">Not updating</span> : null}
-        <button
-          type="button"
-          className="bare"
-          aria-label="Open menu"
-          popoverTarget="menu"
-        >
-          <Icon name="menu" />
-        </button>
-      </div>
+      <Brand />
+      {stale ? <span className="late">Not updating</span> : null}
+      <button
+        type="button"
+        className="bare"
+        aria-label="Open menu"
+        popoverTarget="menu"
+      >
+        <Icon name="menu" />
+      </button>
     </div>
   );
 }
 
-function Brand() {
-  return (
-    <a href="#/" className="brand">
-      <Logo />
-      Sendpool
-    </a>
-  );
-}
-
-/** Everything before the app itself, on the full digit panel. */
+/** Everything before the app itself: one card in front of the clouds. */
 function Gate({ children }: { children: ReactNode }) {
   return (
     <div className="gate">
-      <div>
-        <DigitField glow="side" rim />
-        {children}
-      </div>
+      <Dither />
+      <div className="card">{children}</div>
     </div>
   );
 }
@@ -482,7 +473,6 @@ function Login({
   return (
     <Gate>
       <form
-        className="glass"
         onSubmit={(event) => {
           event.preventDefault();
           const key = new FormData(event.currentTarget).get("key");
@@ -490,34 +480,33 @@ function Login({
         }}
       >
         <Brand />
-        <div className="well">
-          <h1>Sign in</h1>
-          <Field
-            label="API key"
-            link={
-              <DocLink page="start" section="Your sign-in key" className="get">
-                Where is my key?
-              </DocLink>
-            }
-          >
-            <input
-              name="key"
-              type="password"
-              autoComplete="current-password"
-              required
-              // biome-ignore lint/a11y/noAutofocus: the only control on this screen
-              autoFocus
-            />
-          </Field>
-          {error ? (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <button type="submit" className="primary">
-            Sign in
-          </button>
-        </div>
+        <h1>Sign in</h1>
+        <p>Use the API key you started Sendpool with.</p>
+        <Field
+          label="API key"
+          link={
+            <DocLink page="start" section="Your sign-in key">
+              Where is my key?
+            </DocLink>
+          }
+        >
+          <input
+            name="key"
+            type="password"
+            autoComplete="current-password"
+            required
+            // biome-ignore lint/a11y/noAutofocus: the only control on this screen
+            autoFocus
+          />
+        </Field>
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" className="primary">
+          Sign in
+        </button>
       </form>
     </Gate>
   );

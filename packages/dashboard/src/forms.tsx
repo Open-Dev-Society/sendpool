@@ -14,7 +14,16 @@ import {
 import { DocLink } from "./docs.tsx";
 import { Avatar } from "./logos.tsx";
 import { type Senders, Verify, track, unverified } from "./setup.tsx";
-import { Dialog, Field, Icon, full, numberOrNull, text } from "./ui.tsx";
+import {
+  Dialog,
+  Empty,
+  Field,
+  Icon,
+  Menu,
+  full,
+  numberOrNull,
+  text,
+} from "./ui.tsx";
 
 function providerBody(entry: CatalogEntry, data: FormData) {
   const pick = (fields: CatalogField[], group: string, keepEmpty: boolean) =>
@@ -162,8 +171,9 @@ function Fields({
   const keyUrl = service ? service.keyUrl : entry.keyUrl;
   const getKey =
     keyUrl && !provider ? (
-      <a className="get" href={keyUrl} target="_blank" rel="noreferrer">
+      <a href={keyUrl} target="_blank" rel="noreferrer">
         {service && !login ? "Get your login" : "Get your key"}
+        <Icon name="out" />
       </a>
     ) : undefined;
   const control = (field: CatalogField) => (
@@ -375,8 +385,7 @@ export function ProviderSettings({
   onClose,
 }: Shell & { provider: ProviderRecord; onClose: () => void }) {
   const entry = meta.providers.find((item) => item.id === provider.kind);
-  if (!entry)
-    return <p className="lede">This kind of service is not supported.</p>;
+  if (!entry) return <p>This kind of service is not supported.</p>;
   return (
     <form
       className="fields"
@@ -406,38 +415,42 @@ export function ProviderSettings({
   );
 }
 
-/** One click to change how the default route picks. It can be changed back the same way. */
+/** How the default route picks a service. It can be changed back the same way. */
 export function StrategyPicker({ overview, run }: Shell) {
   const current = overview.routes.find((route) => route.isDefault);
   const active = current?.enabled ? current.strategy : "failover";
+  const pick = (id: string, name: string) =>
+    run(
+      () =>
+        current
+          ? api(`/v1/routes/${current.id}`, {
+              method: "PATCH",
+              body: { ...current, strategy: id, enabled: true },
+            })
+          : api("/v1/routes", {
+              method: "POST",
+              body: { name: "Default", strategy: id, isDefault: true },
+            }),
+      `Sendpool now picks by: ${name.toLowerCase()}`,
+    );
+  const label = STRATEGY[active]?.[0] ?? active;
   return (
-    <div className="segments">
-      {Object.entries(STRATEGY).map(([id, [name, summary]]) => (
-        <button
-          type="button"
-          key={id}
-          title={summary}
-          aria-pressed={active === id}
-          onClick={() =>
-            run(
-              () =>
-                current
-                  ? api(`/v1/routes/${current.id}`, {
-                      method: "PATCH",
-                      body: { ...current, strategy: id, enabled: true },
-                    })
-                  : api("/v1/routes", {
-                      method: "POST",
-                      body: { name: "Default", strategy: id, isDefault: true },
-                    }),
-              `Sendpool now picks by: ${name.toLowerCase()}`,
-            )
-          }
-        >
-          {name}
-        </button>
-      ))}
-    </div>
+    <Menu
+      label={`Picks by: ${label}`}
+      className="pick"
+      trigger={
+        <>
+          <span>{label}</span>
+          <Icon name="chevron" />
+        </>
+      }
+      items={Object.entries(STRATEGY).map(([id, [name, summary]]) => ({
+        label: name,
+        hint: summary,
+        chosen: id === active,
+        onSelect: () => pick(id, name),
+      }))}
+    />
   );
 }
 
@@ -563,7 +576,7 @@ export function NewProvider({
               return group.length ? (
                 <section key={title}>
                   <h3>{title}</h3>
-                  <ul className={plain ? "plain" : "cards"}>
+                  <ul>
                     {group.map((item) => {
                       const plan = planOf(item.entry, item.regions[0]);
                       const connected = overview.providers.some((provider) =>
@@ -585,7 +598,7 @@ export function NewProvider({
                               </em>
                             ) : null}
                             {connected ? (
-                              <span className="joined" title="Connected">
+                              <span title="Connected">
                                 <Icon name="check" />
                                 <span className="sr">Connected</span>
                               </span>
@@ -600,8 +613,8 @@ export function NewProvider({
             })}
           </div>
         ) : (
-          <div className="empty">
-            <p>No service matches.</p>
+          <Empty title="No service matches">
+            <p>Any service with an SMTP login works too.</p>
             <button
               type="button"
               className="primary"
@@ -609,7 +622,7 @@ export function NewProvider({
             >
               Connect with SMTP
             </button>
-          </div>
+          </Empty>
         )}
       </Dialog>
     );
@@ -898,12 +911,12 @@ export function TestSend({
       >
         {confirmed && !result ? (
           <p className="notice good full">
-            <Icon name="check" />
+            <Icon name="done" />
             You can send from {confirmed}.
           </p>
         ) : checked && !result ? (
           <p className="notice good full">
-            <Icon name="check" />
+            <Icon name="done" />
             {checked.status === "ok"
               ? `Connected, and the key works.${checked.plan?.free ? " Your free plan is set." : ""}`
               : "Connected. Send a test to check the key."}
@@ -946,7 +959,7 @@ export function TestSend({
         ) : null}
         {result ? (
           <output className="notice good full">
-            <Icon name="check" /> Accepted
+            <Icon name="done" /> Accepted
             {provider ? "" : ` by ${result.provider}`}. Check the inbox.
           </output>
         ) : null}
@@ -959,7 +972,7 @@ export function TestSend({
             <DocLink
               page="delivery"
               section="Turn on delivery tracking"
-              className="more-link full"
+              className="full"
             >
               Delivery tracking needs a public address
             </DocLink>
@@ -978,13 +991,11 @@ export function TestSend({
             </button>
           )
         ) : null}
-        <button
-          type="submit"
-          className="primary full"
-          aria-disabled={busy || off}
-        >
-          {busy ? "Sending" : "Send test"}
-        </button>
+        <div className="actions full">
+          <button type="submit" className="primary" aria-disabled={busy || off}>
+            <Icon name="send" /> {busy ? "Sending" : "Send test"}
+          </button>
+        </div>
       </form>
     </Dialog>
   );

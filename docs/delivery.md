@@ -6,14 +6,14 @@ When a service accepts an email, it hasn't arrived yet. Delivery tracking lets t
 
 The service has to reach your Sendpool, so it needs a public https address. Set it as [`SENDPOOL_PUBLIC_URL`](hosting.md#settings) and restart.
 
-1. Open the service, then its menu.
-2. Press **Turn on delivery tracking**.
+1. Open the service.
+2. Under **Details**, press **Turn on delivery tracking**.
 
 You can also do it right after a test email. The key needs access to the service's webhooks. [Services](services.md) says where this works, and for the others you can [set it up by hand](#set-it-up-by-hand).
 
 ## Set it up by hand
 
-1. Open the service in Sendpool, then its menu, and press **Copy webhook URL**.
+1. Open the service in Sendpool and copy its **Webhook URL** under **Details**.
 2. Add that URL as a webhook on the service's own site, for delivered, bounced and spam events.
 3. If the service shows a signing key for the webhook, copy it. If it lets you add a header or a password, make up a long one.
 4. In Sendpool, open **Settings**, then **More settings**, and paste it in **Webhook secret**.
@@ -39,6 +39,8 @@ SMTP only says whether the server took the email. If it refuses an address at th
 | **Unsubscribed** | The recipient used the service's unsubscribe link. |
 | **Opened**, **Clicked** | Only if you turned this on at the service. |
 | **Not sent** | No service took it. |
+
+On **Sends**, **Problems** shows the emails that were delayed, bounced, marked as spam or not sent. **Rescued** shows the ones another service took after the first one failed.
 
 ## Suppressions
 

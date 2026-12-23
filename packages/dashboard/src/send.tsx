@@ -13,26 +13,15 @@ import {
 import { DocLink } from "./docs.tsx";
 import { STRATEGY } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
-import { Bar, Empty, Icon, usd } from "./ui.tsx";
-
-/** What can be known about an email, the most telling first, and its tone. */
-const STATE: Record<string, [string, string]> = {
-  complained: ["Marked as spam", "bad"],
-  bounced: ["Bounced", "bad"],
-  unsubscribed: ["Unsubscribed", "warn"],
-  clicked: ["Clicked", "good"],
-  opened: ["Opened", "good"],
-  delivered: ["Delivered", "good"],
-  deferred: ["Delayed", "warn"],
-  sent: ["Accepted", "good"],
-  pending: ["Sending", "off"],
-  failed: ["Not sent", "bad"],
-};
-const stateName = (state: string) => STATE[state]?.[0] ?? state;
-const toneOf = (state: string) => STATE[state]?.[1] ?? "off";
-/** Webhooks can arrive out of order, so rank decides, not time. */
-const furthest = (states: string[]) =>
-  Object.keys(STATE).find((state) => states.includes(state)) ?? "sent";
+import {
+  Mark,
+  STATES,
+  type Tone,
+  furthest,
+  stateName,
+  toneOf,
+} from "./status.tsx";
+import { Empty, Fact, Icon, usd } from "./ui.tsx";
 
 const bare = (address: string) => parseAddress(address).email.toLowerCase();
 const took = (ms: number) =>
@@ -48,12 +37,19 @@ const stamp = (value: string) =>
   });
 
 /** One email: the way it went, what happened to it, and its facts. */
-export function SendPage({ overview, run, id }: Shell & { id: string }) {
+export function SendRead({
+  overview,
+  run,
+  id,
+  onLoad,
+}: Shell & { id: string; onLoad: (send: SendRecord) => void }) {
   const [send, setSend] = useState<SendRecord | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
   const load = async () => {
     try {
-      setSend(await api<SendRecord>(`/emails/${encodeURIComponent(id)}`));
+      const found = await api<SendRecord>(`/emails/${encodeURIComponent(id)}`);
+      setSend(found);
+      onLoad(found);
       setProblem(null);
     } catch (err) {
       setProblem(err);
@@ -69,26 +65,15 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
     });
   }, [overview]);
 
-  const known = send ?? overview.sends.find((item) => item.id === id);
-  const bar = {
-    back: ["Sends", "#/sends"] as [string, string],
-    title: (
-      <span className="subject" title={known?.subject}>
-        {known?.subject ?? "Email"}
-      </span>
-    ),
-  };
   if (!send)
     return (
-      <>
-        <Bar {...bar} />
+      <div className="read">
         {problem instanceof NotFound ? (
-          <Empty>
-            <p>No email with the ID {id}</p>
+          <Empty title="No such email">
+            <p>Nothing here has the ID {id}.</p>
           </Empty>
         ) : problem ? (
-          <Empty>
-            <p>Sendpool couldn't load this email.</p>
+          <Empty title="This email didn't load">
             <button type="button" className="primary" onClick={() => run(load)}>
               Try again
             </button>
@@ -96,7 +81,7 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
         ) : (
           <Bones />
         )}
-      </>
+      </div>
     );
 
   const events = send.events ?? [];
@@ -114,26 +99,25 @@ export function SendPage({ overview, run, id }: Shell & { id: string }) {
     ]),
   );
   return (
-    <>
-      <Bar {...bar} />
+    <div className="read">
       <Journey
         send={send}
         people={people}
         states={states}
         providers={overview.providers}
       />
-      <div className="lower record">
+      <div className="record">
         <Story send={send} events={events} providers={overview.providers} />
         <Facts send={send} run={run} />
       </div>
-    </>
+    </div>
   );
 }
 
 /** When a stop lights up: the light reaches one after the other. */
 const step = (index: number) => ({ "--step": index }) as CSSProperties;
 
-/** The rail an email runs along. A service that failed has dropped out of its seat. */
+/** The line an email runs along: your app, each service it tried, and the inbox. */
 function Journey({
   send,
   people,
@@ -147,12 +131,12 @@ function Journey({
 }) {
   const state = furthest(states);
   const [mailbox, domain] = parseAddress(people[0] ?? "").email.split("@");
-  const counts = Object.keys(STATE)
-    .map((key) => [key, states.filter((item) => item === key).length] as const)
-    .filter(([, count]) => count > 0);
+  const counts = STATES.map(
+    (key) => [key, states.filter((item) => item === key).length] as const,
+  ).filter(([, count]) => count > 0);
   return (
-    <section className="stage" aria-label="The way it went">
-      <ol className={`journey ${state} ${toneOf(state)}`}>
+    <section aria-label="The way it went">
+      <ol className={`journey ${send.status} ${toneOf(state)}`}>
         <li>
           <Seat>
             <Icon name="code" />
@@ -172,9 +156,8 @@ function Journey({
               key={`${attempt.provider}-${index}`}
               className={failed ? "lost" : "took"}
               style={step(index)}
-              title={`Answered in ${took(attempt.duration_ms)}`}
             >
-              <Seat>
+              <Seat tone={failed ? "bad" : "good"}>
                 <Avatar
                   name={name}
                   seed={provider ? seedOf(provider) : attempt.provider}
@@ -190,12 +173,9 @@ function Journey({
                     name
                   )}
                 </strong>
-                {failed ? (
-                  <small className="why">
-                    <span className="sr">Failed: </span>
-                    {attempt.error ?? "Failed"}
-                  </small>
-                ) : null}
+                <small className={failed ? "bad" : undefined}>
+                  {failed ? "Failed" : "Took it"}
+                </small>
                 {provider ? null : <small>No longer connected</small>}
               </div>
             </li>
@@ -208,7 +188,7 @@ function Journey({
               {send.status === "failed" ? (
                 <>
                   <strong>No service tried</strong>
-                  <small className="why">{send.error}</small>
+                  <small className="bad">{send.error}</small>
                 </>
               ) : (
                 <strong>Waiting for a service</strong>
@@ -217,7 +197,7 @@ function Journey({
           </li>
         ) : null}
         <li className="to" style={step(send.attempts.length)}>
-          <Seat>
+          <Seat tone={toneOf(state)}>
             {people.length > 1 ? <b>{people.length}</b> : <Icon name="mail" />}
           </Seat>
           <div>
@@ -259,55 +239,87 @@ function Journey({
   );
 }
 
-function Seat({ children }: { children?: ReactNode }) {
+function Seat({ children, tone }: { children?: ReactNode; tone?: Tone }) {
   return (
     <span className="seat" aria-hidden="true">
-      {children ? (
-        <span className="glass">
-          <span className="well">{children}</span>
-        </span>
-      ) : null}
+      {children}
+      {tone ? <Mark tone={tone} /> : null}
     </span>
   );
 }
 
-/** When things happened. A failed try has no clock time, so only the rail shows it. */
+type Entry = {
+  id: string;
+  title: string;
+  tone: Tone;
+  detail?: string;
+  at?: string;
+  /** How long a try took. Tries have no clock time of their own. */
+  after?: number;
+};
+
+/** Everything that happened, in order: received, each try, then what came back. */
 function Story({
   send,
   events,
   providers,
 }: { send: SendRecord; events: SendEvent[]; providers: ProviderRecord[] }) {
   const many = send.to.length + send.cc.length + send.bcc.length > 1;
-  const by = providers.find((item) => item.id === send.provider)?.name;
-  const entries = [
+  const nameOf = (id: string | null) =>
+    providers.find((item) => item.id === id)?.name ?? id;
+  const accepted = events.find((event) => event.type === "accepted");
+  const entries: Entry[] = [
     {
       id: "received",
-      at: send.created_at,
-      tone: "",
       title: "Received from your app",
-      detail: "",
+      tone: "off",
+      at: send.created_at,
     },
-    ...events.map((event) => ({
-      id: event.id,
-      at: event.createdAt,
-      tone: toneOf(event.type),
-      title:
-        event.type === "accepted"
-          ? `Accepted by ${by ?? send.provider}`
-          : stateName(event.type),
-      detail: [many && event.email, event.reason].filter(Boolean).join(": "),
-    })),
+    ...send.attempts.map((attempt, index): Entry => {
+      const failed = attempt.status === "failed";
+      return {
+        id: `try-${index}`,
+        title: `${nameOf(attempt.provider)} ${failed ? "failed" : "accepted it"}`,
+        tone: failed ? "bad" : "good",
+        detail: failed ? (attempt.error ?? undefined) : undefined,
+        at: failed ? undefined : accepted?.createdAt,
+        after: attempt.duration_ms,
+      };
+    }),
+    ...(send.status === "failed"
+      ? [
+          {
+            id: "gave-up",
+            title: "Not sent",
+            tone: "bad" as const,
+            detail: send.error ?? undefined,
+          },
+        ]
+      : []),
+    ...events
+      .filter((event) => event.type !== "accepted")
+      .map((event) => ({
+        id: event.id,
+        title: stateName(event.type),
+        tone: toneOf(event.type),
+        detail: [many && event.email, event.reason].filter(Boolean).join(": "),
+        at: event.createdAt,
+      })),
   ];
   return (
     <section className="story">
       <h2>What happened</h2>
       <ol>
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <time dateTime={entry.at}>{stamp(entry.at)}</time>
+        {entries.map(({ id, title, tone, detail, at, after }) => (
+          <li key={id}>
+            <Mark tone={tone} />
             <div>
-              <strong className={entry.tone}>{entry.title}</strong>
-              {entry.detail ? <small>{entry.detail}</small> : null}
+              <strong>{title}</strong>
+              {detail ? <p>{detail}</p> : null}
+            </div>
+            <div>
+              {at ? <time dateTime={at}>{stamp(at)}</time> : null}
+              {after === undefined ? null : <small>took {took(after)}</small>}
             </div>
           </li>
         ))}
@@ -319,44 +331,28 @@ function Story({
 /** Holds the page's shape until the email is here. */
 function Bones() {
   return (
-    <>
-      <section className="stage bones" aria-busy="true">
-        <ol className="journey pending">
-          {[0, 1, 2].map((stop) => (
-            <li key={stop}>
-              <Seat />
-              <div>
-                <i className="bone" />
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <div className="lower record bones" aria-hidden="true">
-        <section className="story">
-          <h2>What happened</h2>
-          <ol>
-            {[0, 1, 2].map((row) => (
-              <li key={row}>
-                <i className="bone" />
-                <i className="bone" />
-              </li>
-            ))}
-          </ol>
-        </section>
-        <section className="facts">
-          <h2>Details</h2>
-          <dl>
+    <div className="bones" aria-busy="true">
+      <ol className="journey pending">
+        {[0, 1, 2].map((stop) => (
+          <li key={stop}>
+            <Seat />
+            <div>
+              <i className="bone" />
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="record">
+        {["What happened", "Details"].map((title) => (
+          <section key={title}>
+            <h2>{title}</h2>
             {[0, 1, 2, 3].map((row) => (
-              <div key={row}>
-                <i className="bone" />
-                <i className="bone" />
-              </div>
+              <i key={row} className="bone" />
             ))}
-          </dl>
-        </section>
+          </section>
+        ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -366,8 +362,8 @@ function Facts({ send, run }: { send: SendRecord; run: Shell["run"] }) {
     <section className="facts">
       <h2>Details</h2>
       <dl>
-        {/* The bar shows two lines of a subject at most. */}
-        {send.subject.length > 90 ? (
+        {/* The top of the page cuts a long subject off. */}
+        {send.subject.length > 48 ? (
           <Fact name="Subject">{send.subject}</Fact>
         ) : null}
         <Fact name="From">{send.from}</Fact>
@@ -423,40 +419,6 @@ function Facts({ send, run }: { send: SendRecord; run: Shell["run"] }) {
         ) : null}
       </dl>
     </section>
-  );
-}
-
-function Fact({
-  name,
-  copy,
-  run,
-  children,
-}: {
-  name: string;
-  copy?: string;
-  run?: Shell["run"];
-  children?: ReactNode;
-}) {
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd>
-        {copy ? <code>{copy}</code> : children}
-        {copy ? (
-          <button
-            type="button"
-            className="bare"
-            aria-label={`Copy the ${name}`}
-            title="Copy"
-            onClick={() =>
-              run?.(() => navigator.clipboard.writeText(copy), `${name} copied`)
-            }
-          >
-            <Icon name="copy" />
-          </button>
-        ) : null}
-      </dd>
-    </div>
   );
 }
 

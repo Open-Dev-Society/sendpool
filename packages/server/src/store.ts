@@ -54,6 +54,15 @@ export type DailyStat = { date: string; provider: string } & Record<
   StatField,
   number
 >;
+/**
+ * Whole emails per UTC day, each counted once however many providers were tried.
+ * Rescued ones went out after another provider failed. Bounced ones are in neither
+ * `delivered` nor `rescued`.
+ */
+export type DayTotal = { date: string } & Record<
+  "sent" | "delivered" | "rescued" | "bounced" | "failed",
+  number
+>;
 /** Money is in US dollars. */
 export type Savings = {
   currency: "USD";
@@ -96,6 +105,19 @@ export type StoredSend = {
   createdAt: string;
   updatedAt: string;
 };
+
+/** What can happen after the hand-over, the most telling first. Webhooks can arrive in any order. */
+const TELLING = [
+  "complained",
+  "bounced",
+  "unsubscribed",
+  "clicked",
+  "opened",
+  "delivered",
+  "deferred",
+];
+export const mostTelling = (types: string[]): string | null =>
+  TELLING.find((type) => types.includes(type)) ?? null;
 
 export type StoredEvent = {
   id: string;
@@ -554,12 +576,24 @@ export class Store {
     return row?.price_micros == null ? null : Number(row.price_micros) / 1e6;
   }
 
-  async listSends(limit: number): Promise<StoredSend[]> {
-    const rows = await this.db.all<SendRow>(
-      "SELECT * FROM sends ORDER BY created_at DESC LIMIT ?",
-      [limit],
-    );
-    return rows.map(toSend);
+  async listSends(
+    limit: number,
+  ): Promise<(StoredSend & { lastEvent: string | null })[]> {
+    const latest = "FROM sends ORDER BY created_at DESC LIMIT ?";
+    const [rows, events] = await Promise.all([
+      this.db.all<SendRow>(`SELECT * ${latest}`, [limit]),
+      this.db.all<{ send_id: string; type: string }>(
+        `SELECT DISTINCT send_id, type FROM events WHERE send_id IN (SELECT id ${latest})`,
+        [limit],
+      ),
+    ]);
+    const types = new Map<string, string[]>();
+    for (const { send_id, type } of events)
+      types.set(send_id, [...(types.get(send_id) ?? []), type]);
+    return rows.map((row) => ({
+      ...toSend(row),
+      lastEvent: mostTelling(types.get(row.id) ?? []),
+    }));
   }
 
   async findSendByProviderMessage(
@@ -709,6 +743,38 @@ export class Store {
     for (const row of events)
       add(row, row.type === "delivered" ? "delivered" : "bounced");
     return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  /** Whole emails per day, oldest first. Days with nothing are left out. */
+  async days(since: Date): Promise<DayTotal[]> {
+    const event = (types: string) =>
+      `EXISTS (SELECT 1 FROM events e WHERE e.send_id = s.id AND e.type IN (${types}))`;
+    const rows = await this.db.all<
+      { day: string } & Record<Exclude<keyof DayTotal, "date">, number>
+    >(
+      `SELECT day, COUNT(*) - SUM(failed) - SUM(pending) AS sent, SUM(failed) AS failed,
+         SUM(bounced) AS bounced,
+         SUM(CASE WHEN bounced = 0 THEN delivered ELSE 0 END) AS delivered,
+         SUM(CASE WHEN bounced = 0 THEN rescued ELSE 0 END) AS rescued
+       FROM (
+         SELECT substr(s.created_at, 1, 10) AS day,
+           CASE WHEN s.status = 'failed' THEN 1 ELSE 0 END AS failed,
+           CASE WHEN s.status = 'pending' THEN 1 ELSE 0 END AS pending,
+           CASE WHEN s.status = 'sent' AND s.attempts_json LIKE '%"status":"failed"%' THEN 1 ELSE 0 END AS rescued,
+           CASE WHEN s.status = 'sent' AND ${event("'bounced', 'complained'")} THEN 1 ELSE 0 END AS bounced,
+           CASE WHEN s.status = 'sent' AND ${event("'delivered', 'opened', 'clicked'")} THEN 1 ELSE 0 END AS delivered
+         FROM sends s WHERE s.created_at >= ?
+       ) AS emails GROUP BY day ORDER BY day`,
+      [since.toISOString()],
+    );
+    return rows.map((row) => ({
+      date: row.day,
+      sent: Number(row.sent),
+      delivered: Number(row.delivered),
+      rescued: Number(row.rescued),
+      bounced: Number(row.bounced),
+      failed: Number(row.failed),
+    }));
   }
 
   /** What sends since then cost, against sending the priced ones through the lowest priority number. */

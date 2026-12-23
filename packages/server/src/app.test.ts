@@ -349,6 +349,58 @@ describe("sendpool http", () => {
     });
   });
 
+  it("counts a rescued and then bounced email once, and lists it as bounced", async () => {
+    const app = testApp();
+    const events = async (id: string, types: string[]) => {
+      const provider = "mock-backup";
+      for (const type of types)
+        await store.addEvent({
+          sendId: id,
+          type,
+          providerId: provider,
+          providerMessageId: null,
+          email: null,
+          reason: null,
+          now: new Date(),
+        });
+    };
+    const idOf = async (to: string) =>
+      ((await (await send(app, { to: [to] })).json()) as { id: string }).id;
+    const plain = await idOf("a@example.com");
+    const delivered = await idOf("b@example.com");
+    await events(delivered, ["opened", "delivered"]);
+    const bounced = await idOf("c@example.com");
+    await events(bounced, ["bounced", "delivered"]);
+
+    const list = (await (await authed(app, "/emails")).json()) as {
+      data: { id: string; status: string; last_event: string | null }[];
+    };
+    const eventOf = (id: string) =>
+      list.data.find((item) => item.id === id)?.last_event;
+    expect([plain, delivered, bounced].map(eventOf)).toEqual([
+      null,
+      "opened",
+      "bounced",
+    ]);
+    const one = await authed(app, `/emails/${bounced}`);
+    expect(await one.json()).toMatchObject({
+      status: "sent",
+      last_event: "bounced",
+    });
+
+    // The first mock turned the first email away, so the second one rescued it.
+    const days = async () =>
+      (
+        (await (await authed(app, "/v1/stats?days=7")).json()) as {
+          days: unknown[];
+        }
+      ).days;
+    const day = { sent: 3, delivered: 1, failed: 0 };
+    expect(await days()).toMatchObject([{ ...day, rescued: 1, bounced: 1 }]);
+    await events(plain, ["bounced"]);
+    expect(await days()).toMatchObject([{ ...day, rescued: 0, bounced: 2 }]);
+  });
+
   it("freezes the price of each send and reports savings", async () => {
     let now = new Date("2026-11-30T10:00:00.000Z");
     store = new Store(openSqlite(":memory:"), SECRET);

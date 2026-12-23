@@ -24,6 +24,8 @@ export type SendRecord = {
   error: string | null;
   attempts: Attempt[];
   created_at: string;
+  /** The most telling thing reported since it was handed over, or null for nothing yet. */
+  last_event?: string | null;
   /** These two only come with a single send. */
   events?: SendEvent[];
   /** US dollars. Null when the price is unknown. */
@@ -64,6 +66,17 @@ export type DailyStat = {
   failed: number;
   delivered: number;
   bounced: number;
+};
+
+/** Whole emails a day, each counted once however many services were tried. */
+export type DayTotal = {
+  date: string;
+  sent: number;
+  delivered: number;
+  /** Went out after another service failed. */
+  rescued: number;
+  bounced: number;
+  failed: number;
 };
 
 export type Savings = {

@@ -90,7 +90,7 @@ Add `sendpool` to one email to override your settings:
 }
 ```
 
-Sendpool tries these services and no others. Without `fallback`, it tries only the first. **Copy service ID** in a service's menu gives you the ID.
+Sendpool tries these services and no others. Without `fallback`, it tries only the first. A service's page shows its **Service ID** under **Details**.
 
 To change only how it picks, use `"sendpool": { "strategy": "cost" }`. The names are `cost`, `failover` (**In order**), `quota` (**Most room left**) and `round-robin` (**Take turns**).
 

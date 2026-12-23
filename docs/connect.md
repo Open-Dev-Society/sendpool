@@ -45,7 +45,7 @@ Connect one account at each service. Many services forbid opening more accounts 
 
 ## Turn off or remove
 
-Open the service, then its menu:
+Open the service:
 
-- **Turn off** keeps the key and stops sending through it.
-- **Remove service** deletes the key. Past sends stay.
+- The switch at the top turns it off. Sendpool keeps the key and stops sending through it.
+- **Remove service** in its menu deletes the key. Past sends stay.

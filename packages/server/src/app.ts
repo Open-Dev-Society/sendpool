@@ -26,7 +26,7 @@ import {
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { type Runtime, deliver, ingestEvents, sendBody } from "./send.ts";
-import type { ProviderDraft, Store } from "./store.ts";
+import { type ProviderDraft, type Store, mostTelling } from "./store.ts";
 import { VERSION } from "./version.ts";
 
 type Variables = { requestId: string };
@@ -150,7 +150,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
   app.get("/emails", async (c) => {
     const limit = clampLimit(c.req.query("limit"), 25);
     const sends = await deps.store.listSends(limit);
-    return c.json({ data: sends.map(sendBody) });
+    return c.json({ data: sends.map(listed) });
   });
 
   app.get("/emails/:id", async (c) => {
@@ -160,7 +160,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
       deps.store.listEvents(send.id),
       deps.store.costOf(send.id),
     ]);
-    return c.json({ ...sendBody(send), events, cost });
+    const last_event = mostTelling(events.map((event) => event.type));
+    return c.json({ ...sendBody(send), last_event, events, cost });
   });
 
   app.get("/v1/meta", (c) => {
@@ -184,7 +185,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
       ]);
     return c.json({
       providers,
-      sends: sends.map(sendBody),
+      sends: sends.map(listed),
       suppressionCount,
       routes,
       webhooks: webhooks.map(maskWebhook),
@@ -194,7 +195,11 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
 
   app.get("/v1/stats", async (c) => {
     const since = sinceDays(c.req.query("days"), runtime().now());
-    return c.json({ data: await deps.store.stats(since) });
+    const [data, days] = await Promise.all([
+      deps.store.stats(since),
+      deps.store.days(since),
+    ]);
+    return c.json({ data, days });
   });
 
   app.get("/v1/savings", async (c) => {
@@ -707,6 +712,12 @@ function clampLimit(value: string | undefined, fallback: number): number {
 }
 
 /** Midnight UTC that starts a window of this many days, today included. */
+/** A send with the most telling thing that is known about it since. */
+const listed = (send: Awaited<ReturnType<Store["listSends"]>>[number]) => ({
+  ...sendBody(send),
+  last_event: send.lastEvent,
+});
+
 function sinceDays(value: string | undefined, now: Date): Date {
   const days = clampLimit(value, 30);
   const since = new Date(now.getTime() - (days - 1) * 86_400_000);

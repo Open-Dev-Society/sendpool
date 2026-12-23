@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { type DocPage, type DocSource, PAGES, slug } from "./docs-pages.ts";
-import { Icon, Logo } from "./ui.tsx";
+import { Brand, Icon } from "./ui.tsx";
 import "./docs.css";
 
 type Doc = DocSource & { page: DocPage };
@@ -100,17 +100,15 @@ export function Docs({ path }: { path: string }) {
   return (
     <div className="app docs">
       <div className="topbar">
-        <div className="glass">
-          <Brand />
-          <button
-            type="button"
-            className="bare"
-            aria-label="Open menu"
-            popoverTarget="menu"
-          >
-            <Icon name="menu" />
-          </button>
-        </div>
+        <Brand />
+        <button
+          type="button"
+          className="bare"
+          aria-label="Open menu"
+          popoverTarget="menu"
+        >
+          <Icon name="menu" />
+        </button>
       </div>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: only follows the links inside, which take keys */}
       <aside
@@ -140,76 +138,79 @@ export function Docs({ path }: { path: string }) {
             side.current.hidePopover();
         }}
       >
-        <div className="glass lists">
-          <header>
-            <Brand />
-            <button
-              type="button"
-              className="bare"
-              aria-label="Close menu"
-              popoverTarget="menu"
-              popoverTargetAction="hide"
-            >
-              <Icon name="x" />
-            </button>
-          </header>
-          <div className="well">
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                side.current?.querySelector<HTMLElement>("nav a")?.click();
-              }}
-            >
-              <input
-                type="search"
-                aria-label="Search the docs"
-                placeholder="Search"
-                autoComplete="off"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </form>
-            <nav aria-label="Docs">
-              {found
-                ? found.map(({ page, title, section, parent }) => (
-                    <a
-                      key={`${page} ${section}`}
-                      href={hrefOf(page, section)}
-                      className="hit"
-                      onClick={() => section && again(section)}
-                    >
-                      <span className="cut">{title}</span>
-                      {parent ? <small className="cut">{parent}</small> : null}
-                    </a>
-                  ))
-                : docs?.map((item) => (
-                    <div key={item.page}>
-                      <a
-                        href={hrefOf(item.page)}
-                        aria-current={item === doc ? "page" : undefined}
-                      >
-                        <span className="cut">{item.title}</span>
-                      </a>
-                      {item === doc
-                        ? item.sections
-                            .filter(({ level }) => level === 2)
-                            .map(({ id, title }) => (
-                              <a
-                                key={id}
-                                className="part"
-                                href={hrefOf(item.page, id)}
-                                onClick={() => again(id)}
-                              >
-                                <span className="cut">{title}</span>
-                              </a>
-                            ))
-                        : null}
-                    </div>
-                  ))}
-              {found?.length === 0 ? <p>Nothing found.</p> : null}
-            </nav>
-          </div>
-        </div>
+        <header>
+          <Brand />
+          <small>Docs</small>
+          <button
+            type="button"
+            className="bare close"
+            aria-label="Close menu"
+            popoverTarget="menu"
+            popoverTargetAction="hide"
+          >
+            <Icon name="x" />
+          </button>
+        </header>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            side.current?.querySelector<HTMLElement>("nav a")?.click();
+          }}
+        >
+          <input
+            type="search"
+            aria-label="Search the docs"
+            placeholder="Search"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </form>
+        <nav aria-label="Docs" className="scroll">
+          {found
+            ? found.map(({ page, title, section, parent }) => (
+                <a
+                  key={`${page} ${section}`}
+                  href={hrefOf(page, section)}
+                  className="hit"
+                  onClick={() => section && again(section)}
+                >
+                  <span className="cut">{title}</span>
+                  {parent ? <small className="cut">{parent}</small> : null}
+                </a>
+              ))
+            : docs?.map((item) => (
+                <div key={item.page}>
+                  <a
+                    href={hrefOf(item.page)}
+                    aria-current={item === doc ? "page" : undefined}
+                  >
+                    <span className="cut">{item.title}</span>
+                  </a>
+                  {item === doc
+                    ? item.sections
+                        .filter(({ level }) => level === 2)
+                        .map(({ id, title }) => (
+                          <a
+                            key={id}
+                            className="part"
+                            href={hrefOf(item.page, id)}
+                            onClick={() => again(id)}
+                          >
+                            <span className="cut">{title}</span>
+                          </a>
+                        ))
+                    : null}
+                </div>
+              ))}
+          {found?.length === 0 ? <p>Nothing found.</p> : null}
+        </nav>
+        <footer>
+          <a href="#/">
+            <Icon name="grid" />
+            <span>Dashboard</span>
+          </a>
+        </footer>
       </aside>
       <div className="scrim" />
       <main tabIndex={-1}>
@@ -247,15 +248,6 @@ export function Docs({ path }: { path: string }) {
         ) : null}
       </main>
     </div>
-  );
-}
-
-function Brand() {
-  return (
-    <a href="#/" className="brand">
-      <Logo />
-      Sendpool
-    </a>
   );
 }
 

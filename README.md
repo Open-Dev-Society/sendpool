@@ -143,3 +143,5 @@ Open Dev Society: [opendevsociety.org](https://opendevsociety.org) · [github.co
 ## License
 
 [Apache-2.0](LICENSE)
+
+The dashboard's icons are from [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The stroke of the line icons was changed. Its fonts are Inter, Hedvig Letters Serif and JetBrains Mono, under the [SIL Open Font License](packages/dashboard/src/fonts).

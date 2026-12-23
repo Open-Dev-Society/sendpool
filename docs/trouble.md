@@ -50,9 +50,9 @@ Every service was off, resting or full, or none is connected. Open **Services** 
 
 The address bounced, unsubscribed or marked an email as spam before. If that's no longer true, open **Suppressions** and press **Unblock**.
 
-### Last try failed: …
+### Last try failed
 
-This is on the page of a service, with the service's own words. The usual ones:
+This is next to a service, and its page has the service's own words. The usual ones:
 
 - The From address isn't verified there. See [Verify your address or domain](verify.md).
 - The account is new and still waits for approval, or can only send to your own address.
@@ -96,9 +96,9 @@ Sendpool can't do this step for that service. [Set it up by hand](delivery.md#se
 
 You see this in the service's webhook log. The secret there and in Sendpool are different. Copy it again into **Webhook secret**, under **Settings**, then **More settings**.
 
-### Last delivery failed: …
+### Failing
 
-This is on **Webhooks**, about your own app's address. Your server didn't answer with success within 5 seconds. Sendpool doesn't send that event again.
+This is on **Webhooks**, about your own app's address, with what went wrong under **Last answer**. Your server didn't answer with success within 5 seconds. Sendpool doesn't send that event again.
 
 ## Still stuck
 

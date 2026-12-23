@@ -1,7 +1,6 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Shell } from "./App.tsx";
 import {
-  type ProviderRecord,
   type SendRecord,
   type Suppression,
   type WebhookRecord,
@@ -12,6 +11,23 @@ import {
 import { DocLink } from "./docs.tsx";
 import { STRATEGY } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
+import { SendRead } from "./send.tsx";
+import {
+  Badge,
+  isProblem,
+  isRescued,
+  sendState,
+  stateName,
+  toneOf,
+} from "./status.tsx";
+import {
+  type Head,
+  List,
+  SEND_HEADS,
+  SendList,
+  SendTable,
+  useMore,
+} from "./table.tsx";
 import {
   Bar,
   Dialog,
@@ -19,14 +35,13 @@ import {
   Field,
   Icon,
   Menu,
-  Round,
-  ago,
+  Switch,
   decode,
+  full,
   text,
+  useMedia,
+  when,
 } from "./ui.tsx";
-import "./styles.css";
-// After the shared styles, which it adds to.
-import "./pages.css";
 
 /** Loads a list, and again when `version` changes. Says so when it can't. */
 export function useList<T>(path: string, run: Shell["run"], version?: string) {
@@ -58,8 +73,7 @@ export function useList<T>(path: string, run: Shell["run"], version?: string) {
 
 function CouldNotLoad({ retry }: { retry: () => void }) {
   return (
-    <Empty>
-      <p>Sendpool couldn't load this list.</p>
+    <Empty title="This list didn't load">
       <button type="button" className="primary" onClick={retry}>
         Try again
       </button>
@@ -80,287 +94,216 @@ export function useSearch() {
   const search = (next: string) => {
     const [, page, filter = ""] = location.hash.split("/");
     // Replaced, so typing doesn't fill the Back button with letters.
-    history.replaceState(null, "", hashFor(page ?? "", filter, next));
+    history.replaceState(
+      null,
+      "",
+      `#/${page}${filter || next ? `/${filter}` : ""}${next ? `/${encodeURIComponent(next)}` : ""}`,
+    );
     setQuery(next);
   };
   return [query, search] as const;
 }
 
-/** `filter` is already encoded, the search text is not. */
-const hashFor = (page: string, filter: string, query: string) =>
-  `#/${page}${filter || query ? `/${filter}` : ""}${query ? `/${encodeURIComponent(query)}` : ""}`;
+type Filter = { provider: string; query: string; show: string };
 
-/** The first 50 of a long list, and the button that shows more of it. */
-export function useMore<T>(rows: T[], reset = "") {
-  const [open, setOpen] = useState({ reset, count: 50 });
-  // A new search starts from the top again.
-  const count = open.reset === reset ? open.count : 50;
-  return {
-    shown: rows.slice(0, count),
-    more:
-      rows.length > count ? (
-        <button
-          type="button"
-          className="show-more"
-          onClick={() => setOpen({ reset, count: count + 50 })}
-        >
-          Show more
-        </button>
-      ) : null,
-  };
-}
-
-/** A column's name and class. "go" and "act" columns are named for screen readers only. */
-type Head = [string, ("date" | "most" | "go" | "act")?];
-
-/** A list page's table. Without rows it holds the place of what is loading. */
-function List({ heads, children }: { heads: Head[]; children?: ReactNode }) {
-  return (
-    <div className="table" aria-busy={children ? undefined : true}>
-      <table>
-        <thead>
-          <tr>
-            {heads.map(([name, kind]) => (
-              <th key={name} className={kind}>
-                {kind === "go" || kind === "act" ? (
-                  <span className="sr">{name}</span>
-                ) : (
-                  name
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {children ??
-            [...Array(12).keys()].map((row) => (
-              <tr key={row} className="bones">
-                {heads.map(([name, kind]) => (
-                  <td key={name}>
-                    {kind === "go" || kind === "act" ? null : (
-                      <i className="bone" />
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-        </tbody>
-      </table>
-    </div>
+/** The filter is in the address: #/sends/service/text/problems. An open email has none of its own. */
+const filterInHash = (): Filter | null => {
+  const [, page, provider = "", query = "", show = ""] = location.hash
+    .split("/")
+    .map(decode);
+  return page === "sends" ? { provider, query, show } : null;
+};
+const hashOf = ({ provider, query, show }: Filter) =>
+  `#/sends/${[provider, query, show].map(encodeURIComponent).join("/")}`.replace(
+    /\/+$/,
+    "",
   );
-}
 
-const when = (value: string) =>
-  new Date(value).toLocaleString("en", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+const SHOW = [
+  ["", "All", () => true],
+  ["problems", "Problems", isProblem],
+  ["rescued", "Rescued", isRescued],
+] as const;
 
-export function SendsPage({
-  overview,
-  run,
-  provider,
-  go,
-}: Shell & { provider: string }) {
+/** Every send in a table. With one open, the table becomes a narrow list beside it. */
+export function SendsPage(props: Shell & { open: string }) {
+  const { overview, run, go, open } = props;
+  const { providers } = overview;
   const {
     rows: sends,
     failed,
     load,
   } = useList<SendRecord>("/emails?limit=200", run);
-  const serviceOf = (id: string | null) =>
-    overview.providers.find((item) => item.id === id);
-  const [query, search] = useSearch();
-  const picked = serviceOf(provider);
-  const filter = (id: string) =>
-    go(hashFor("sends", encodeURIComponent(id), query).slice(2));
+  const [filter, setFilter] = useState<Filter>(
+    () => filterInHash() ?? { provider: "", query: "", show: "" },
+  );
+  useEffect(() => {
+    // Opening an email keeps the filter, so the list beside it stays the same.
+    const sync = () => setFilter((now) => filterInHash() ?? now);
+    addEventListener("hashchange", sync);
+    return () => removeEventListener("hashchange", sync);
+  }, []);
+  const change = (part: Partial<Filter>) => {
+    const next = { ...filter, ...part };
+    setFilter(next);
+    if (open) return;
+    // Replaced, so typing doesn't fill the Back button with letters.
+    if (part.query !== undefined) history.replaceState(null, "", hashOf(next));
+    else go(hashOf(next).slice(2));
+  };
   // Follows the app's own refresh, so there is nothing to press.
   // biome-ignore lint/correctness/useExhaustiveDependencies: overview is the tick
   useEffect(() => {
     if (sends) load().catch(() => undefined);
   }, [overview]);
-  const rows = (sends ?? []).filter(
+
+  const words = filter.query.trim().toLowerCase();
+  const matching = (sends ?? []).filter(
     (send) =>
-      (!provider || triedBy(send, provider)) &&
+      (!filter.provider || triedBy(send, filter.provider)) &&
       `${send.subject} ${send.to.join(" ")} ${send.from} ${send.id}`
         .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+        .includes(words),
   );
-  const { shown, more } = useMore(rows, `${provider}/${query}`);
-  const heads: Head[] = [
-    ["Subject"],
-    ["To"],
-    ["Service"],
-    ["Sent", "date"],
-    ["Open", "go"],
-  ];
+  const wanted = SHOW.find(([id]) => id === filter.show)?.[2] ?? SHOW[0][2];
+  const rows = matching.filter(wanted);
+  const { shown, more } = useMore(rows, JSON.stringify(filter));
+
+  const picked = providers.find((item) => item.id === filter.provider);
+  const tools = (
+    <div className="tools">
+      <div className="tabs">
+        {SHOW.map(([id, name, test]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={wanted === test}
+            onClick={() => change({ show: id })}
+          >
+            {name}
+            {sends ? <small>{matching.filter(test).length}</small> : null}
+          </button>
+        ))}
+      </div>
+      <Menu
+        label={`Service: ${picked?.name ?? "All services"}`}
+        className="pick"
+        trigger={
+          <>
+            {picked ? (
+              <Avatar name={picked.name} seed={seedOf(picked)} />
+            ) : (
+              <Icon name="server" />
+            )}
+            <span className="cut">{picked?.name ?? "All services"}</span>
+            <Icon name="chevron" />
+          </>
+        }
+        items={[
+          {
+            label: "All services",
+            icon: "server",
+            chosen: !picked,
+            onSelect: () => change({ provider: "" }),
+          },
+          ...providers.map((item) => ({
+            label: item.name,
+            icon: <Avatar name={item.name} seed={seedOf(item)} />,
+            chosen: item === picked,
+            onSelect: () => change({ provider: item.id }),
+          })),
+        ]}
+      />
+      <input
+        type="search"
+        aria-label="Search sends"
+        placeholder="Search"
+        value={filter.query}
+        onChange={(event) => change({ query: event.target.value })}
+      />
+    </div>
+  );
+  const nothing = failed ? (
+    <CouldNotLoad retry={() => run(load)} />
+  ) : sends?.length === 0 ? (
+    <Empty title="Nothing sent yet">
+      <p>
+        Every email your app sends shows here, with the services that were
+        tried.
+      </p>
+    </Empty>
+  ) : sends ? (
+    <Empty title="No email matches">
+      <p>Only the latest 200 emails are searched.</p>
+    </Empty>
+  ) : null;
+
+  // The list beside an open email needs the room.
+  const wide = useMedia("(min-width: 1280px)");
+  const [read, setRead] = useState<SendRecord | null>(null);
+  if (open) {
+    const known =
+      read?.id === open
+        ? read
+        : [...(sends ?? []), ...overview.sends].find(({ id }) => id === open);
+    const state = known ? sendState(known) : null;
+    return (
+      <>
+        <Bar
+          back={["Sends", hashOf(filter)]}
+          title={
+            <span className="cut" title={known?.subject}>
+              {known?.subject ?? "Email"}
+            </span>
+          }
+          mark={
+            state ? (
+              <Badge tone={toneOf(state)}>{stateName(state)}</Badge>
+            ) : null
+          }
+        />
+        <div className="inbox">
+          {wide ? (
+            <aside aria-label="Other sends">
+              {tools}
+              {rows.length ? (
+                <div className="scroll">
+                  <SendList sends={shown} providers={providers} open={open} />
+                  {more}
+                </div>
+              ) : (
+                nothing
+              )}
+            </aside>
+          ) : null}
+          <SendRead key={open} {...props} id={open} onLoad={setRead} />
+        </div>
+      </>
+    );
+  }
   return (
     <>
-      <Bar title="Sends">
-        <input
-          type="search"
-          aria-label="Search sends"
-          placeholder="Search"
-          value={query}
-          onChange={(event) => search(event.target.value)}
-        />
-        <Menu
-          label={`Service: ${picked?.name ?? "All services"}`}
-          className="filter"
-          trigger={
-            <>
-              {picked ? (
-                <Avatar name={picked.name} seed={seedOf(picked)} />
-              ) : null}
-              <span className="cut">{picked?.name ?? "All services"}</span>
-              <Icon name="chevron" />
-            </>
-          }
-          items={[
-            { label: "All services", onSelect: () => filter("") },
-            ...overview.providers.map((item) => ({
-              label: item.name,
-              icon: <Avatar name={item.name} seed={seedOf(item)} />,
-              onSelect: () => filter(item.id),
-            })),
-          ]}
-        />
-      </Bar>
-      {rows.length > 0 ? (
+      <Bar
+        title="Sends"
+        count={
+          sends?.length === 200
+            ? "Latest 200"
+            : sends?.length
+              ? full(sends.length)
+              : undefined
+        }
+      />
+      {tools}
+      {rows.length ? (
         <>
-          <List heads={heads}>
-            {shown.map((send) => {
-              const service = serviceOf(send.provider);
-              const name = service?.name ?? send.provider;
-              return (
-                <tr key={send.id} className="open">
-                  <td>
-                    <span className="named">
-                      <a
-                        className="link cut"
-                        title={`${send.subject}\n${send.to.join(", ")}`}
-                        href={`#/send/${encodeURIComponent(send.id)}`}
-                      >
-                        {send.subject}
-                      </a>
-                      <Flag status={send.status} />
-                    </span>
-                  </td>
-                  <td data-label="To">{send.to.join(", ")}</td>
-                  <td data-label="Service">
-                    {name ? (
-                      <span className="named">
-                        <Avatar
-                          name={name}
-                          seed={service ? seedOf(service) : name}
-                        />
-                        <span className="cut">{name}</span>
-                      </span>
-                    ) : (
-                      "None"
-                    )}
-                  </td>
-                  <td data-label="Sent">{when(send.created_at)}</td>
-                  <td className="go">
-                    <Icon name="chevron" />
-                  </td>
-                </tr>
-              );
-            })}
-          </List>
+          <SendTable sends={shown} providers={providers} />
           {more}
         </>
-      ) : failed ? (
-        <CouldNotLoad retry={() => run(load)} />
-      ) : sends === null ? (
-        <List heads={heads} />
       ) : (
-        <Empty>
-          <p>
-            {sends.length === 0
-              ? "Nothing sent yet."
-              : "Nothing in the latest 200 sends matches."}
-          </p>
-        </Empty>
+        (nothing ?? <List heads={SEND_HEADS} className="sends" />)
       )}
     </>
   );
-}
-
-/** Sends as one-line rows. Each opens its own page. */
-export function Log({
-  sends,
-  providers,
-}: {
-  sends: SendRecord[];
-  providers: ProviderRecord[];
-}) {
-  return (
-    <ul className="log">
-      {sends.map((send) => (
-        <li key={send.id}>
-          <a href={`#/send/${encodeURIComponent(send.id)}`}>
-            <time dateTime={send.created_at}>{ago(send.created_at)}</time>
-            <span>
-              <strong className="cut">{send.subject}</strong>
-              <small className="cut">{send.to.join(", ")}</small>
-            </span>
-            <Path send={send} providers={providers} />
-            <Icon name="chevron" />
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Which services this email went through. A failed one is struck out. */
-function Path({
-  send,
-  providers,
-}: { send: SendRecord; providers: ProviderRecord[] }) {
-  return (
-    <span className="path">
-      {send.attempts.length === 0 ? (
-        <span className="none">No service took it</span>
-      ) : null}
-      {send.attempts.slice(-3).map((hop, index) => {
-        const provider = providers.find((item) => item.id === hop.provider);
-        const failed = hop.status === "failed";
-        const name = provider?.name ?? hop.provider;
-        return (
-          <span
-            key={`${hop.provider}-${index}`}
-            className={failed ? "missed" : undefined}
-            title={hop.error ?? `Accepted by ${name}`}
-          >
-            <Avatar
-              name={name}
-              seed={provider ? seedOf(provider) : hop.provider}
-            />
-            {failed ? <span className="sr">{name} failed</span> : <b>{name}</b>}
-          </span>
-        );
-      })}
-      {send.attempts.length && send.status === "failed" ? (
-        <Flag status="failed" />
-      ) : null}
-    </span>
-  );
-}
-
-/** Only what needs a look. A send that went out says nothing. */
-function Flag({ status }: { status: string }) {
-  const [text, tone] =
-    {
-      failed: ["Not sent", "bad"],
-      bounced: ["Bounced", "bad"],
-      complained: ["Marked as spam", "bad"],
-      pending: ["Sending", ""],
-    }[status] ?? [];
-  return text ? <span className={`flag ${tone}`}>{text}</span> : null;
 }
 
 export function RoutesPage({ overview, meta, run }: Shell) {
@@ -373,12 +316,13 @@ export function RoutesPage({ overview, meta, run }: Shell) {
   );
   return (
     <>
-      <Bar title="Routes">
-        <DocLink
-          page="routing"
-          section="Different rules for different email"
-          className="more-link"
-        >
+      <Bar
+        title="Routes"
+        count={
+          overview.routes.length ? full(overview.routes.length) : undefined
+        }
+      >
+        <DocLink page="routing" section="Different rules for different email">
           When to add one
         </DocLink>
         {overview.routes.length ? add : null}
@@ -386,25 +330,22 @@ export function RoutesPage({ overview, meta, run }: Shell) {
       {overview.routes.length ? (
         <>
           <List
+            className="routes"
             heads={[
               ["Route"],
               ["Used when"],
               ["Picks by"],
               ["Services"],
+              ["On"],
               ["Actions", "act"],
             ]}
           >
             {shown.map((route) => (
               <tr key={route.id}>
                 <td>
-                  <span className="named">
-                    <strong className="cut" title={route.name}>
-                      {route.name}
-                    </strong>
-                    {route.enabled ? null : <span className="flag">Off</span>}
-                  </span>
+                  <strong title={route.name}>{route.name}</strong>
                 </td>
-                <td data-label="Used when" className="wrap">
+                <td data-label="Used when">
                   {[
                     route.tag && `Tag is ${route.tag}`,
                     route.fromDomain && `Sender is ${route.fromDomain}`,
@@ -438,25 +379,29 @@ export function RoutesPage({ overview, meta, run }: Shell) {
                     "All"
                   )}
                 </td>
-                <td className="end">
+                <td data-label="On">
+                  <Switch
+                    quiet
+                    label={`${route.name} is on`}
+                    on={route.enabled}
+                    onChange={(enabled) =>
+                      run(
+                        () =>
+                          api(`/v1/routes/${route.id}`, {
+                            method: "PATCH",
+                            body: { ...route, enabled },
+                          }),
+                        `${route.name} is ${enabled ? "on" : "off"}`,
+                      )
+                    }
+                  />
+                </td>
+                <td>
                   <Menu
                     label={`${route.name} actions`}
-                    className="round"
+                    className="bare"
                     trigger={<Icon name="dots" />}
                     items={[
-                      {
-                        label: route.enabled ? "Turn off" : "Turn on",
-                        icon: "power",
-                        onSelect: () =>
-                          run(
-                            () =>
-                              api(`/v1/routes/${route.id}`, {
-                                method: "PATCH",
-                                body: { ...route, enabled: !route.enabled },
-                              }),
-                            "Route saved",
-                          ),
-                      },
                       {
                         label: "Delete route",
                         icon: "trash",
@@ -479,8 +424,11 @@ export function RoutesPage({ overview, meta, run }: Shell) {
           {more}
         </>
       ) : (
-        <Empty>
-          <p>No routes yet.</p>
+        <Empty title="No routes yet">
+          <p>
+            Every email takes the order on the Overview. A route gives some of
+            them their own.
+          </p>
           {add}
         </Empty>
       )}
@@ -546,9 +494,11 @@ export function RoutesPage({ overview, meta, run }: Shell) {
                 <span>Make this the default route</span>
               </label>
             </fieldset>
-            <button type="submit" className="primary full">
-              Add route
-            </button>
+            <div className="actions full">
+              <button type="submit" className="primary">
+                Add route
+              </button>
+            </div>
           </form>
         </Dialog>
       ) : null}
@@ -582,10 +532,15 @@ export function SuppressionsPage({ overview, run }: Shell) {
   ];
   return (
     <>
-      <Bar title="Suppressions">
-        <DocLink page="delivery" section="Suppressions" className="more-link">
+      <Bar
+        title="Suppressions"
+        count={rows?.length ? full(overview.suppressionCount) : undefined}
+      >
+        <DocLink page="delivery" section="Suppressions">
           How addresses get here
         </DocLink>
+      </Bar>
+      <div className="tools">
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -612,18 +567,16 @@ export function SuppressionsPage({ overview, run }: Shell) {
             Block address
           </button>
         </form>
-      </Bar>
+      </div>
       {rows?.length ? (
         <>
-          <List heads={heads}>
+          <List heads={heads} className="blocked">
             {shown.map((row) => (
               <tr key={row.email}>
                 <td title={row.email}>{row.email}</td>
-                <td data-label="Why" className="wrap">
-                  <span>
-                    {why(row)}
-                    {row.detail ? `: ${row.detail}` : ""}
-                  </span>
+                <td data-label="Why" title={row.detail ?? undefined}>
+                  {why(row)}
+                  {row.detail ? `: ${row.detail}` : ""}
                 </td>
                 <td data-label="Since">{when(row.createdAt)}</td>
                 <td>
@@ -651,8 +604,11 @@ export function SuppressionsPage({ overview, run }: Shell) {
       ) : failed ? (
         <CouldNotLoad retry={() => run(load)} />
       ) : rows ? (
-        <Empty>
-          <p>Nobody is blocked.</p>
+        <Empty title="Nobody is blocked">
+          <p>
+            Addresses that bounce for good, complain or unsubscribe land here by
+            themselves.
+          </p>
         </Empty>
       ) : (
         <List heads={heads} />
@@ -666,14 +622,17 @@ export function WebhooksPage({ overview, run }: Shell) {
   const { shown, more } = useMore(overview.webhooks);
   return (
     <>
-      <Bar title="Webhooks">
-        <DocLink
-          page="delivery"
-          section="Send events to your app"
-          className="more-link"
-        >
+      <Bar
+        title="Webhooks"
+        count={
+          overview.webhooks.length ? full(overview.webhooks.length) : undefined
+        }
+      >
+        <DocLink page="delivery" section="Send events to your app">
           What your app receives
         </DocLink>
+      </Bar>
+      <div className="tools">
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -701,25 +660,46 @@ export function WebhooksPage({ overview, run }: Shell) {
             Add webhook
           </button>
         </form>
-      </Bar>
+      </div>
       {overview.webhooks.length ? (
         <>
           <List
+            className="hooks"
             heads={[
-              ["URL", "most"],
-              ["Problem", "go"],
+              ["Address"],
+              ["Status", "state"],
+              ["Last answer"],
               ["Actions", "act"],
             ]}
           >
             {shown.map((hook) => (
               <tr key={hook.id}>
-                <td title={hook.url}>{hook.url}</td>
-                <td className="wrap">
-                  {hook.lastError ? (
-                    <span className="flag bad">
-                      Last delivery failed: {hook.lastError}
-                    </span>
-                  ) : null}
+                <td title={hook.url}>
+                  <code>{hook.url}</code>
+                </td>
+                <td data-label="Status">
+                  <Badge
+                    tone={
+                      hook.lastError
+                        ? "bad"
+                        : hook.lastStatus === null
+                          ? "off"
+                          : "good"
+                    }
+                  >
+                    {hook.lastError
+                      ? "Failing"
+                      : hook.lastStatus === null
+                        ? "Not used yet"
+                        : "Working"}
+                  </Badge>
+                </td>
+                <td
+                  data-label="Last answer"
+                  title={hook.lastError ?? undefined}
+                >
+                  {hook.lastError ??
+                    (hook.lastStatus === null ? "None" : hook.lastStatus)}
                 </td>
                 <td>
                   <button
@@ -744,8 +724,11 @@ export function WebhooksPage({ overview, run }: Shell) {
           {more}
         </>
       ) : (
-        <Empty>
-          <p>No webhooks yet.</p>
+        <Empty title="No webhooks yet">
+          <p>
+            Add an address in your app to hear about deliveries and bounces as
+            they happen.
+          </p>
         </Empty>
       )}
       {created ? (

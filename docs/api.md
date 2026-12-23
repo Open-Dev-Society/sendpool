@@ -51,7 +51,7 @@ A success looks like:
 }
 ```
 
-`GET /emails/:id` adds `events` and `cost`. `cost` is what this email cost in US dollars, fixed when a provider accepted it: `0` is free, `null` is unknown or not sent. See [Cost](#cost). `GET /emails?limit=25` lists recent sends. Bodies are not stored.
+`GET /emails/:id` adds `events` and `cost`. `cost` is what this email cost in US dollars, fixed when a provider accepted it: `0` is free, `null` is unknown or not sent. See [Cost](#cost). `GET /emails?limit=25` lists recent sends. Both add `last_event`, the most telling thing that has happened to the email since: `complained`, `bounced`, `unsubscribed`, `clicked`, `opened`, `delivered`, `deferred`, or `null` when nothing has been reported. `status` stays `sent` for an email that bounced later. Bodies are not stored.
 
 ## Batch
 
@@ -216,7 +216,7 @@ Header `X-Sendpool-Signature` is `t=<unix>,v1=<hex>`. The hex is HMAC-SHA256 of 
 | GET | `/health` | `{ "ok": true, "version": "0.1.0" }` |
 | GET | `/v1/meta` | Strategies and the provider catalog, including form fields |
 | GET | `/v1/overview` | Providers with quota, recent sends, routes, webhook endpoints |
-| GET | `/v1/stats?days=30` | Sent, failed, delivered, and bounced per provider per UTC day, up to 200 days. Empty days are left out |
+| GET | `/v1/stats?days=30` | `data`: sent, failed, delivered, and bounced per provider per UTC day, where every try counts. `days`: whole emails per day, each counted once, with the ones another provider `rescued`. Up to 200 days. Empty days are left out |
 | GET | `/v1/savings?days=30` | What sends cost against using only your first provider. See [Cost](#cost) |
 | GET, POST | `/v1/providers` | List or connect. Secrets are write-only. Takes `includedMonthly` and `costPerThousand`. |
 | POST | `/v1/providers/check` | Test a key before saving it. See [Checking a key](#checking-a-key). |
