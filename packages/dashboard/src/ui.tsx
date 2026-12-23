@@ -322,11 +322,14 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Field({
   label,
   hint,
+  link,
   full,
   children,
 }: {
   label: string;
   hint?: ReactNode;
+  /** Sits across from the label. */
+  link?: ReactNode;
   full?: boolean;
   children: ReactNode;
 }) {
@@ -337,6 +340,7 @@ export function Field({
         <span>{label}</span>
         {children}
       </label>
+      {link}
       {hint ? <p className="hint">{hint}</p> : null}
     </div>
   );

@@ -92,6 +92,8 @@ export type SmtpService = {
   host?: string;
   username: string;
   docsUrl: string;
+  /** Where a person creates this login. */
+  keyUrl?: string;
   note?: string;
   preset?: { daily?: number; monthly?: number; note: string };
 };
@@ -101,6 +103,10 @@ export type CatalogEntry = {
   name: string;
   summary: string;
   docsUrl: string;
+  /** Where a person creates this key. */
+  keyUrl?: string;
+  /** How every key of this service starts. */
+  keyPrefix?: string;
   secretFields: CatalogField[];
   configFields: CatalogField[];
   tosNote?: string;
@@ -174,6 +180,10 @@ export function clearKey(): void {
 
 export class KeyRejected extends Error {}
 export class NotFound extends Error {}
+/** Sendpool, or the service it asked, says the input is wrong. */
+export class Invalid extends Error {}
+
+export type KeyCheck = { status: "ok" | "unknown"; domains: string[] };
 
 /** What the provider's tile colour comes from: the service, not just "smtp". */
 export const seedOf = (provider: ProviderRecord): string =>
@@ -200,8 +210,12 @@ export async function api<T>(
     return {};
   })) as { message?: string };
   if (!response.ok)
-    throw new (response.status === 404 ? NotFound : Error)(
-      data.message || `Request failed (${response.status}).`,
-    );
+    throw new (
+      response.status === 404
+        ? NotFound
+        : response.status === 422
+          ? Invalid
+          : Error
+    )(data.message || `Request failed (${response.status}).`);
   return data as T;
 }

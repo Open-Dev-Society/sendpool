@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Shell } from "./App.tsx";
 import {
   type CatalogEntry,
   type CatalogField,
+  Invalid,
+  type KeyCheck,
   type ProviderRecord,
   type SendRecord,
   type SmtpService,
@@ -35,12 +37,17 @@ function providerBody(entry: CatalogEntry, data: FormData) {
   };
 }
 
-function Secret({ field, saved }: { field: CatalogField; saved: boolean }) {
+function Secret({
+  field,
+  saved,
+  value,
+}: { field: CatalogField; saved: boolean; value?: string }) {
   return (
     <input
       name={`secret.${field.key}`}
       type="password"
       autoComplete="off"
+      defaultValue={value}
       required={field.required && !saved}
       title={[saved && "Saved. Type to replace it.", field.hint]
         .filter(Boolean)
@@ -104,11 +111,17 @@ function Fields({
   provider,
   service,
   name,
+  pasted,
+  problem,
 }: {
   entry: CatalogEntry;
   provider?: ProviderRecord;
   service?: SmtpService;
   name?: string;
+  /** The key they pasted to get here. */
+  pasted?: string;
+  /** Why the service turned the key down. */
+  problem?: string;
 }) {
   const plan = provider ? undefined : planOf(entry, service);
   const [free, setFree] = useState(true);
@@ -133,8 +146,16 @@ function Fields({
         !provider?.config[field.key]
       ),
   );
+  const keyUrl = service ? service.keyUrl : entry.keyUrl;
+  const getKey =
+    keyUrl && !provider ? (
+      <a className="get" href={keyUrl} target="_blank" rel="noreferrer">
+        {service ? "Get your login" : "Get your key"}
+      </a>
+    ) : undefined;
   const control = (field: CatalogField) => (
     <Field
+      link={login && field.key === "apiSecret" ? getKey : undefined}
       key={field.key}
       label={(login && field.key === "apiSecret" && login[1]) || field.label}
       full
@@ -222,11 +243,16 @@ function Fields({
       {login ? (
         <input type="hidden" name="secret.apiKey" value={login[0]} />
       ) : main ? (
-        <Field label={main.label} hint={service?.username} full>
-          <Secret field={main} saved={Boolean(provider)} />
+        <Field label={main.label} hint={service?.username} link={getKey} full>
+          <Secret field={main} saved={Boolean(provider)} value={pasted} />
         </Field>
       ) : null}
       {required.map(control)}
+      {problem ? (
+        <p className="notice bad" role="alert">
+          {problem}
+        </p>
+      ) : null}
       {plan ? (
         <fieldset className="plan full">
           <legend className="sr">Your plan</legend>
@@ -387,15 +413,17 @@ export const STRATEGY: Record<string, [string, string]> = {
 };
 
 export function NewProvider({
-  overview,
-  meta,
-  run,
-  go,
   onClose,
+  ...shell
 }: Shell & { onClose: () => void }) {
+  const { overview, meta, run, go } = shell;
   const [picked, setPicked] = useState<Service | null>(null);
   const [region, setRegion] = useState("");
   const [query, setQuery] = useState("");
+  const [pasted, setPasted] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [made, setMade] = useState<[ProviderRecord, KeyCheck] | null>(null);
   const services = meta.providers.flatMap((entry): Service[] => [
     {
       id: entry.id,
@@ -416,7 +444,34 @@ export function NewProvider({
   const pick = (item: Service | null) => {
     setPicked(item);
     setRegion(item?.regions[0]?.id ?? "");
+    setPasted("");
+    setProblem("");
   };
+  /** A pasted key says which service it belongs to. */
+  const search = (value: string) => {
+    const key = value.trim();
+    const owner = services.find(
+      ({ entry, regions }) =>
+        !regions.length &&
+        entry.keyPrefix &&
+        key.startsWith(entry.keyPrefix) &&
+        // Long enough to be a key, not a word being typed.
+        key.length >= entry.keyPrefix.length + 12,
+    );
+    setQuery(owner ? "" : value);
+    if (!owner) return;
+    pick(owner);
+    setPasted(key);
+  };
+  if (made)
+    return (
+      <TestSend
+        {...shell}
+        provider={made[0]}
+        checked={made[1]}
+        onClose={onClose}
+      />
+    );
   if (!picked) {
     const free = (item: Service) => {
       const plan = planOf(item.entry, item.regions[0]);
@@ -440,10 +495,16 @@ export function NewProvider({
       <Dialog key="pick" title="Connect service" onClose={onClose} size="wide">
         <input
           type="search"
-          aria-label="Search services"
-          placeholder="Search"
+          aria-label="Search services or paste an API key"
+          placeholder={
+            meta.providers.some((entry) => entry.keyPrefix)
+              ? "Search or paste an API key"
+              : "Search"
+          }
+          autoComplete="off"
+          spellCheck={false}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => search(event.target.value)}
         />
         {found.length > 0 ? (
           <div className="picker">
@@ -525,18 +586,41 @@ export function NewProvider({
         className="fields"
         onSubmit={async (event) => {
           event.preventDefault();
-          const body = providerBody(entry, new FormData(event.currentTarget));
-          let id = "";
-          const connected = await run(async () => {
-            const created = await api<ProviderRecord>("/v1/providers", {
+          if (checking) return;
+          const form = event.currentTarget;
+          const body = {
+            ...providerBody(entry, new FormData(form)),
+            kind: entry.id,
+            enabled: true,
+          };
+          setChecking(true);
+          setProblem("");
+          let check: KeyCheck = { status: "unknown", domains: [] };
+          try {
+            check = await api<KeyCheck>("/v1/providers/check", {
               method: "POST",
-              body: { ...body, kind: entry.id, enabled: true },
+              body,
             });
-            id = created.id;
-          }, `${body.name} connected`);
-          if (!connected) return;
-          onClose();
-          go(`p/${encodeURIComponent(id)}`);
+          } catch (err) {
+            if (err instanceof Invalid) {
+              setProblem(err.message);
+              setChecking(false);
+              form.querySelector<HTMLElement>("input[type=password]")?.focus();
+              return;
+            }
+            // Only a clear no stops it. If the check itself failed, saving still can work.
+          }
+          let created: ProviderRecord | undefined;
+          await run(async () => {
+            created = await api<ProviderRecord>("/v1/providers", {
+              method: "POST",
+              body,
+            });
+          });
+          setChecking(false);
+          if (!created) return;
+          setMade([created, check]);
+          go(`p/${encodeURIComponent(created.id)}`);
         }}
       >
         {regions.length > 1 ? (
@@ -560,20 +644,24 @@ export function NewProvider({
           entry={entry}
           service={service}
           name={entry.id === "smtp" && !service ? "SMTP" : picked.name}
+          pasted={pasted}
+          problem={problem}
         />
         <div className="actions full">
-          <a
-            href={service?.docsUrl ?? entry.docsUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Setup guide
-          </a>
+          {(service ?? entry).keyUrl ? null : (
+            <a
+              href={service?.docsUrl ?? entry.docsUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Setup guide
+            </a>
+          )}
           <button type="button" onClick={() => pick(null)}>
             Back
           </button>
-          <button type="submit" className="primary">
-            Connect service
+          <button type="submit" className="primary" aria-disabled={checking}>
+            {checking ? "Checking" : "Connect service"}
           </button>
         </div>
       </form>
@@ -605,11 +693,59 @@ function grouped(list: SmtpService[]): [string, SmtpService[]][] {
   ]);
 }
 
+/** Services list verified domains, and sometimes single addresses. */
+const addressAt = (domain: string) =>
+  domain.includes("@") ? domain : `hello@${domain}`;
+const senderOf = (check?: KeyCheck) =>
+  check?.domains[0] ? addressAt(check.domains[0]) : "";
+
+// Tests nearly always go to the same inbox, so this browser remembers it.
+const TEST_TO = "sendpool.testTo";
+const lastTo = () => {
+  try {
+    return localStorage.getItem(TEST_TO) ?? "";
+  } catch {
+    return "";
+  }
+};
+const remember = (to: string) => {
+  try {
+    localStorage.setItem(TEST_TO, to);
+  } catch {}
+};
+
 export function TestSend({
   provider,
   run,
   onClose,
-}: Shell & { provider: ProviderRecord | null; onClose: () => void }) {
+  checked,
+}: Shell & {
+  provider: ProviderRecord | null;
+  onClose: () => void;
+  /** What the service said when it was connected a moment ago. */
+  checked?: KeyCheck;
+}) {
+  const [check, setCheck] = useState(checked);
+  const [problem, setProblem] = useState("");
+  const [from, setFrom] = useState(() => senderOf(checked));
+  const id = provider?.id;
+  useEffect(() => {
+    if (!id || checked) return;
+    let open = true;
+    api<KeyCheck>("/v1/providers/check", { method: "POST", body: { id } }).then(
+      (answer) => {
+        if (!open) return;
+        setCheck(answer);
+        setFrom((typed) => typed || senderOf(answer));
+      },
+      (err: unknown) => {
+        if (open && err instanceof Invalid) setProblem(err.message);
+      },
+    );
+    return () => {
+      open = false;
+    };
+  }, [id, checked]);
   const [result, setResult] = useState<SendRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const off = provider?.enabled === false;
@@ -626,6 +762,7 @@ export function TestSend({
           const data = new FormData(event.currentTarget);
           setBusy(true);
           setResult(null);
+          remember(text(data.get("to")));
           await run(async () => {
             const sent = await api<SendRecord>("/emails", {
               method: "POST",
@@ -642,19 +779,41 @@ export function TestSend({
           setBusy(false);
         }}
       >
+        {checked && !result ? (
+          <p className="notice good full">
+            <Icon name="check" />
+            {checked.status === "ok"
+              ? "Connected, and the key works."
+              : "Connected. Send a test to check the key."}
+          </p>
+        ) : null}
+        {problem ? (
+          <p className="notice bad" role="alert">
+            {problem}
+          </p>
+        ) : null}
         <Field label="From" full>
           <input
             name="from"
             required
+            list="senders"
+            value={from}
+            onChange={(event) => setFrom(event.target.value)}
             title="An address this service has verified"
             placeholder="Ada <ada@example.com>"
           />
+          <datalist id="senders">
+            {check?.domains.map((domain) => (
+              <option key={domain} value={addressAt(domain)} />
+            ))}
+          </datalist>
         </Field>
         <Field label="To" full>
           <input
             name="to"
             type="email"
             required
+            defaultValue={lastTo()}
             placeholder="you@example.com"
           />
         </Field>
