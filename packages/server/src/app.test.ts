@@ -803,6 +803,18 @@ describe("sendpool http", () => {
     expect(forged.status).toBe(401);
     expect(forged.headers.get("www-authenticate")).toMatch(/^Basic /);
     expect((await app.request("/v1/providers/re/domains")).status).toBe(401);
+
+    // Elastic Email reports with a GET that carries the secret in its address.
+    await store.createProvider({
+      secrets: { apiKey: "k", webhookSecret: "tok" },
+      id: "el",
+      kind: "elasticemail",
+      name: "E",
+    });
+    const hook = "/hooks/providers/el?status=Unsubscribed&to=a@example.com";
+    expect((await app.request(hook)).status).toBe(401);
+    const taken = await app.request(`${hook}&token=tok`);
+    expect(await taken.json()).toEqual({ received: 1 });
   });
 
   it("never calls the global fetch as a method, which Workers refuse", async () => {
