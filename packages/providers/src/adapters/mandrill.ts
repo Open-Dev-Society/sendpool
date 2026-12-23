@@ -1,5 +1,4 @@
 import {
-  type NormalizedEvent,
   type ProviderAdapter,
   ProviderSendError,
   timingSafeEqualString,
@@ -9,12 +8,15 @@ import {
   asRecord,
   asString,
   event,
+  eventMap,
   hmacBase64,
   parseJson,
+  unixTime,
 } from "../webhook.ts";
 import { people, probe, requireKey, verified } from "./shared.ts";
 
-const EVENTS: Record<string, NormalizedEvent["type"]> = {
+/** https://mailchimp.com/developer/transactional/docs/webhooks/#message-events */
+const mandrillEvents = eventMap({
   delivered: "delivered",
   open: "opened",
   click: "clicked",
@@ -24,7 +26,7 @@ const EVENTS: Record<string, NormalizedEvent["type"]> = {
   reject: "bounced",
   spam: "complained",
   unsub: "unsubscribed",
-};
+});
 
 /**
  * Mailchimp Transactional.
@@ -162,10 +164,9 @@ export const mandrill: ProviderAdapter = {
     return (Array.isArray(batch) ? batch : []).flatMap((item) => {
       const record = asRecord(item);
       const message = asRecord(record.msg);
-      const name = asString(record.event) ?? "";
-      const type = EVENTS[name];
+      const name = asString(record.event);
+      const type = mandrillEvents.get(name);
       if (!type) return [];
-      const ts = Number(record.ts);
       return event(type, {
         providerMessageId: asString(record._id) ?? asString(message._id),
         email: asString(message.email),
@@ -173,9 +174,9 @@ export const mandrill: ProviderAdapter = {
           name === "click"
             ? asString(record.url)
             : (asString(message.diag) ?? asString(message.bounce_description)),
-        occurredAt: ts ? new Date(ts * 1000).toISOString() : undefined,
+        occurredAt: unixTime(record.ts),
         // "reject" covers Mandrill's own rules too, which say nothing about the address.
-        ...(name === "reject" ? { suppress: false } : {}),
+        suppress: name === "reject" ? false : undefined,
       });
     });
   },

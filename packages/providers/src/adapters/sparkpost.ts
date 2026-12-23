@@ -1,5 +1,4 @@
 import {
-  type NormalizedEvent,
   type ProviderAdapter,
   ProviderSendError,
 } from "@opendevsociety/sendpool-core";
@@ -8,12 +7,15 @@ import {
   asRecord,
   asString,
   event,
+  eventMap,
   parseJson,
+  unixTime,
   verifySharedSecret,
 } from "../webhook.ts";
 import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
 
-const EVENTS: Record<string, NormalizedEvent["type"]> = {
+/** https://developers.sparkpost.com/api/webhooks/#header-webhook-event-types */
+const sparkpostEvents = eventMap({
   delivery: "delivered",
   delay: "deferred",
   bounce: "bounced",
@@ -26,7 +28,15 @@ const EVENTS: Record<string, NormalizedEvent["type"]> = {
   click: "clicked",
   list_unsubscribe: "unsubscribed",
   link_unsubscribe: "unsubscribed",
-};
+});
+
+/**
+ * https://docs.sparkpost.com/docs/deliverability/bounce-classification-codes/
+ * Its "Hard" codes: invalid recipient, no recipient, and an unsubscribe request.
+ */
+const HARD = ["10", "30", "90"];
+/** Its "Soft" codes, but for 60, an out-of-office reply. */
+const SOFT = ["20", "21", "22", "23", "24", "40", "70", "100"];
 
 /**
  * SparkPost runs its template language over the whole message. Two braces in a row would be
@@ -164,13 +174,11 @@ export const sparkpost: ProviderAdapter = {
     return (Array.isArray(batch) ? batch : []).flatMap((item) => {
       // One key per entry: message_event, track_event and so on.
       const record = asRecord(Object.values(asRecord(asRecord(item).msys))[0]);
-      const name = asString(record.type) ?? "";
-      const type = EVENTS[name];
-      if (!type) return [];
-      const at = Number(record.timestamp);
-      // Bounce class 10 is "invalid recipient", 30 a permanent failure of the address.
-      // NOTE(unverified): the class list is SparkPost's, but was not re-read for this release.
-      const gone = ["10", "30"].includes(asString(record.bounce_class) ?? "");
+      const name = asString(record.type);
+      let type = sparkpostEvents.get(name);
+      const code = asString(record.bounce_class) ?? "";
+      if (!type || code === "60") return [];
+      if (type === "bounced" && SOFT.includes(code)) type = "deferred";
       return event(type, {
         providerMessageId: asString(record.transmission_id),
         email: asString(record.rcpt_to),
@@ -178,8 +186,9 @@ export const sparkpost: ProviderAdapter = {
           name === "click"
             ? asString(record.target_link_url)
             : (asString(record.raw_reason) ?? asString(record.reason)),
-        occurredAt: at ? new Date(at * 1000).toISOString() : undefined,
-        ...(type === "bounced" ? { suppress: gone } : {}),
+        occurredAt: unixTime(record.timestamp),
+        // The other codes are about the message, the sender or SparkPost's own rules.
+        suppress: type === "bounced" ? HARD.includes(code) : undefined,
       });
     });
   },
