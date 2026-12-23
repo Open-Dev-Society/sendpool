@@ -5,13 +5,13 @@ import {
   type Service,
   type ServiceSetup,
   type SetupDomain,
-  SetupError,
   caller,
   existing,
   list,
   notThere,
   present,
   record,
+  saidNo,
   sameUrl,
   sharedSecret,
 } from "./shared.ts";
@@ -63,16 +63,6 @@ async function get(
       }),
     ),
   };
-}
-
-/** Undefined when `error` is Brevo saying no. Anything else, such as a wrong key, goes on up. */
-function saidNo(error: unknown): undefined {
-  if (
-    error instanceof SetupError &&
-    ["refused", "not_found"].includes(error.reason)
-  )
-    return undefined;
-  throw error;
 }
 
 /** https://developers.brevo.com/reference/get-senders */

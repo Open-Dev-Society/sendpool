@@ -1,5 +1,8 @@
 import { brevo } from "./brevo.ts";
+import { mailgun } from "./mailgun.ts";
+import { postmark } from "./postmark.ts";
 import { resend } from "./resend.ts";
+import { sendgrid } from "./sendgrid.ts";
 import type { ServiceSetup } from "./shared.ts";
 
 export {
@@ -14,7 +17,13 @@ export {
   parseEmail,
 } from "./shared.ts";
 
-const services: Record<string, ServiceSetup> = { resend, brevo };
+const services: Record<string, ServiceSetup> = {
+  resend,
+  brevo,
+  sendgrid,
+  mailgun,
+  postmark,
+};
 
 /** What Sendpool can set up at this service. An empty object when that is nothing. */
 export function getSetup(kind: string): ServiceSetup {

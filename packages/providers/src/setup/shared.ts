@@ -21,6 +21,8 @@ export type SetupDomain = {
   /** Ready to send from. */
   verified: boolean;
   records: DnsRecord[];
+  /** What else the service waits for, when it isn't DNS. */
+  note?: string;
 };
 
 export type WebhookSetup = {
@@ -28,7 +30,7 @@ export type WebhookSetup = {
   secret?: string;
   /** The URL was registered already, so nothing was created. */
   existing: boolean;
-  /** Why the one that exists won't report everything. Sendpool never edits it. */
+  /** What the person still has to do by hand, such as turning on one that Sendpool didn't make. */
   problem?: string;
   /** Settings Sendpool must save with it. */
   config?: Record<string, string>;
@@ -47,7 +49,7 @@ export type SetupSender = {
  * Nothing deletes or edits. A part that is left out can't be done through that service's API.
  */
 export type ServiceSetup = {
-  /** Records are filled in for domains that aren't verified yet. addDomain returns the rest. */
+  /** Records can be missing for domains that are verified. addDomain returns those too. */
   domains?(ctx: ProviderCallContext): Promise<SetupDomain[]>;
   addDomain?(ctx: ProviderCallContext, name: string): Promise<SetupDomain>;
   verifyDomain?(ctx: ProviderCallContext, name: string): Promise<SetupDomain>;
@@ -133,7 +135,10 @@ export function fullName(name: string, domain: string): string {
   return `${host}.${domain}`;
 }
 
-/** Undefined when the service left out the name or the value. */
+/**
+ * Undefined when the service left out the name or the value. Also for an MX record at the domain
+ * itself: it only brings mail in, and adding it would cut off the mailboxes already there.
+ */
 export function record(
   domain: string,
   fields: {
@@ -148,6 +153,7 @@ export function record(
   const value = asString(fields.value)?.replace(/^"(.*)"$/s, "$1");
   if (!name || !value) return undefined;
   const type = (asString(fields.type) ?? "TXT").toUpperCase();
+  if (type === "MX" && fullName(name, domain) === domain) return undefined;
   const priority = Number(fields.priority);
   return {
     type,
@@ -181,7 +187,7 @@ export type Service = {
 };
 
 export type Call = (
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "PATCH",
   path: string,
   body?: unknown,
 ) => Promise<unknown>;
@@ -191,6 +197,7 @@ export function caller(ctx: ProviderCallContext, service: Service): Call {
   return async (method, path, body) => {
     try {
       const form = body instanceof FormData ? body : undefined;
+      const pairs = body instanceof URLSearchParams ? body : undefined;
       const { json } = await requestJson({
         providerId: ctx.providerId,
         url: endpoint(ctx.config.baseUrl, service.base(ctx), path),
@@ -199,10 +206,14 @@ export function caller(ctx: ProviderCallContext, service: Service): Call {
           accept: "application/json",
           ...(body === undefined || form
             ? {}
-            : { "content-type": "application/json" }),
+            : {
+                "content-type": pairs
+                  ? "application/x-www-form-urlencoded"
+                  : "application/json",
+              }),
           ...service.headers(ctx),
         },
-        ...(form ? { form } : { body }),
+        ...(form ? { form } : pairs ? { rawBody: String(pairs) } : { body }),
         fetch: ctx.fetch,
         timeoutMs: ctx.timeoutMs,
       });
@@ -267,6 +278,16 @@ function clean(text: string, ctx: ProviderCallContext): string {
   for (const secret of Object.values(ctx.secrets))
     if (secret && secret.length > 3) out = out.replaceAll(secret, "[key]");
   return out.slice(0, 300);
+}
+
+/** Undefined when `error` is the service saying no. A wrong key and the like go on up. */
+export function saidNo(error: unknown): undefined {
+  if (
+    error instanceof SetupError &&
+    ["refused", "not_found"].includes(error.reason)
+  )
+    return undefined;
+  throw error;
 }
 
 export function notThere(service: Service, name: string): SetupError {

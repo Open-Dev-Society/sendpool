@@ -147,12 +147,15 @@ A domain:
 
 - Record names are always the full name, domain included, without a dot at the end. If your DNS editor adds the domain by itself, paste only the part before it.
 - `ok` is whether the service has found that record. It is left out when the service doesn't say.
-- The list has no records for domains that are verified. Adding a domain that is there already changes nothing and returns it with its records.
+- The list can leave out the records of domains that are verified. Adding a domain that is there already changes nothing and returns it with its records.
+- A domain can only have one TXT record that starts with `v=spf1`. If there is one at that name already, add the `include:` part to it instead of making a second.
+- An MX record at the domain itself is left out, because it only receives mail and would cut off the mailboxes already there.
+- `note`, when present, says what else the service is waiting for.
 - Some services check DNS in the background, so read the domains again a little later if the first answer isn't verified yet.
 
 `senders` in the list says whether the service can verify one address by email instead, with no DNS. A sender is `{ "email", "verified", "confirm" }`. `confirm` is `code` when the service emails a code to send to `/confirm`, or `link` when the person has to open a link in that email. For a link, post the address again to read `verified`.
 
-The webhook needs `SENDPOOL_PUBLIC_URL` to be an https address, or it answers 422. It is registered for the events Sendpool understands, and its secret is saved with the service and never returned. If the URL is registered there already, `existing` is true and nothing is created. `problem` then says what to change by hand, if anything.
+The webhook needs `SENDPOOL_PUBLIC_URL` to be an https address, or it answers 422. It is registered for the events Sendpool understands, and its secret is saved with the service and never returned. If the URL is registered there already, `existing` is true and nothing is created. `problem`, when present, says what is left to do by hand.
 
 Errors have a sentence you can show as it is. `name` is `wrong_key`, `no_permission` (such as a sending-only key), `refused`, or `validation_error` with HTTP 422, `not_found` with 404, and `unavailable` with 503.
 

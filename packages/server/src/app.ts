@@ -575,6 +575,8 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
       now: runtime().now(),
     };
     if (adapter.verifyWebhook && !(await adapter.verifyWebhook(input, call))) {
+      // Amazon SNS only sends the login in its URL after being asked for it.
+      c.header("www-authenticate", 'Basic realm="sendpool"');
       return error(
         c,
         401,

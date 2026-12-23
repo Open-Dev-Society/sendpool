@@ -33,9 +33,9 @@ function fake(kind: string, answers: Answers, over = {}) {
         body:
           body instanceof FormData
             ? [...body.entries()].map(([key, value]) => `${key}=${value}`)
-            : body
+            : String(body ?? "").startsWith("{")
               ? JSON.parse(String(body))
-              : undefined,
+              : (body ?? undefined),
         headers: init?.headers as Record<string, string>,
       });
       const queue = left.get(call);
@@ -182,6 +182,8 @@ type Case = {
   limited?: { answers: Answers; says: RegExp };
   /** What the service really answered to a fake key on 23 December 2026. */
   wrong: Answer;
+  /** The same answer goes to a key that may only send, so it never says "wrong". */
+  unclear?: true;
 };
 
 const CASES: Case[] = [
@@ -341,7 +343,220 @@ const CASES: Case[] = [
     },
     wrong: [401, { message: "Key not found", code: "unauthorized" }],
   },
+  {
+    id: "sendgrid",
+    list: {
+      "GET /v3/whitelabel/domains?limit=50&offset=0": [
+        200,
+        [sendgridDomain(true), sendgridDomain(false)],
+      ],
+    },
+    listed: [
+      {
+        name: "example.com",
+        verified: true,
+        records: sendgridRecords(true),
+      },
+      {
+        name: "example.com",
+        verified: false,
+        records: sendgridRecords(false),
+      },
+    ],
+    add: {
+      "GET /v3/whitelabel/domains?limit=50&offset=0&domain=example.com": [
+        200,
+        [{ id: 9, domain: "mail.example.com", valid: true, dns: {} }],
+      ],
+      "POST /v3/whitelabel/domains": [201, sendgridDomain(false)],
+    },
+    adds: "POST /v3/whitelabel/domains",
+    added: {
+      name: "example.com",
+      verified: false,
+      records: sendgridRecords(false),
+    },
+    addAgain: {
+      "GET /v3/whitelabel/domains?limit=50&offset=0&domain=example.com": [
+        200,
+        [sendgridDomain(false)],
+      ],
+    },
+    verify: {
+      "GET /v3/whitelabel/domains?limit=50&offset=0&domain=example.com": [
+        200,
+        [sendgridDomain(false)],
+      ],
+      "POST /v3/whitelabel/domains/302183/validate": [
+        200,
+        { id: 302183, valid: true, validation_results: {} },
+      ],
+      "GET /v3/whitelabel/domains/302183": [200, sendgridDomain(true)],
+    },
+    verifies: "POST /v3/whitelabel/domains/302183/validate",
+    verified: {
+      name: "example.com",
+      verified: true,
+      records: sendgridRecords(true),
+    },
+    limited: {
+      answers: {
+        "GET /v3/whitelabel/domains?limit=50&offset=0": [
+          403,
+          { errors: [{ field: null, message: "access forbidden" }] },
+        ],
+      },
+      says: /^SendGrid doesn't let this key do that\./,
+    },
+    wrong: [
+      401,
+      { errors: [{ field: null, message: "authorization required" }] },
+    ],
+  },
+  {
+    id: "mailgun",
+    over: { config: { domain: "example.com", region: "eu" } },
+    list: {
+      "GET /v4/domains?limit=1000": [
+        200,
+        {
+          total_count: 2,
+          items: [
+            { id: "2", name: "ok.example.com", state: "active" },
+            { id: "1", name: "example.com", state: "unverified" },
+          ],
+        },
+      ],
+      "GET /v4/domains/example.com": [200, mailgunDomain(false)],
+    },
+    listed: [
+      { name: "ok.example.com", verified: true, records: [] },
+      { name: "example.com", verified: false, records: mailgunRecords(false) },
+    ],
+    add: {
+      "GET /v4/domains/example.com": [404, { message: "Domain not found" }],
+      "POST /v4/domains": [200, mailgunDomain(false)],
+    },
+    adds: "POST /v4/domains",
+    added: {
+      name: "example.com",
+      verified: false,
+      records: mailgunRecords(false),
+    },
+    addAgain: { "GET /v4/domains/example.com": [200, mailgunDomain(false)] },
+    verify: {
+      "PUT /v4/domains/example.com/verify": [200, mailgunDomain(true)],
+    },
+    verifies: "PUT /v4/domains/example.com/verify",
+    verified: {
+      name: "example.com",
+      verified: true,
+      records: mailgunRecords(true),
+    },
+    unclear: true,
+    wrong: [401, { message: "Invalid private key" }],
+  },
 ];
+
+/** From https://www.twilio.com/docs/sendgrid/api-reference/domain-authentication/authenticate-a-domain */
+function sendgridDomain(valid: boolean) {
+  return {
+    id: 302183,
+    subdomain: "example",
+    domain: "example.com",
+    automatic_security: true,
+    valid,
+    dns: {
+      mail_cname: {
+        valid,
+        type: "cname",
+        host: "example.example.com",
+        data: "u1446226.wl.sendgrid.net",
+      },
+      dkim1: {
+        valid,
+        type: "cname",
+        host: "s1._domainkey.example.com",
+        data: "s1.domainkey.u1446226.wl.sendgrid.net",
+      },
+    },
+  };
+}
+
+function sendgridRecords(ok: boolean) {
+  return [
+    {
+      type: "CNAME",
+      name: "example.example.com",
+      value: "u1446226.wl.sendgrid.net",
+      ok,
+    },
+    {
+      type: "CNAME",
+      name: "s1._domainkey.example.com",
+      value: "s1.domainkey.u1446226.wl.sendgrid.net",
+      ok,
+    },
+  ];
+}
+
+/** From https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/domains/get-v4-domains-name */
+function mailgunDomain(ok: boolean) {
+  const valid = ok ? "valid" : "unknown";
+  return {
+    domain: {
+      id: "123456789012345678901234",
+      name: "example.com",
+      state: ok ? "active" : "unverified",
+    },
+    receiving_dns_records: [
+      {
+        priority: "10",
+        record_type: "MX",
+        valid,
+        value: "mxa.mailgun.org",
+      },
+    ],
+    sending_dns_records: [
+      {
+        name: "example.com",
+        record_type: "TXT",
+        valid,
+        value: "v=spf1 include:mailgun.org ~all",
+      },
+      {
+        name: "mx._domainkey.example.com",
+        record_type: "TXT",
+        valid,
+        value: "k=rsa; p=M......",
+      },
+      {
+        name: "email.example.com",
+        record_type: "CNAME",
+        valid,
+        value: "mailgun.org",
+      },
+    ],
+  };
+}
+
+function mailgunRecords(ok: boolean) {
+  return [
+    {
+      type: "TXT",
+      name: "example.com",
+      value: "v=spf1 include:mailgun.org ~all",
+      ok,
+    },
+    {
+      type: "TXT",
+      name: "mx._domainkey.example.com",
+      value: "k=rsa; p=M......",
+      ok,
+    },
+    { type: "CNAME", name: "email.example.com", value: "mailgun.org", ok },
+  ];
+}
 
 function resendRecords(ok: boolean) {
   return [
@@ -430,7 +645,10 @@ describe.each(CASES)("$id domains", (one) => {
       setup.verifyDomain?.(ctx, "example.com"),
       setup.addWebhook?.(ctx, HOOK),
     ])
-      if (run) await expect(run).rejects.toMatchObject({ reason: "wrong_key" });
+      if (run)
+        await expect(run).rejects.toMatchObject({
+          reason: one.unclear ? "no_permission" : "wrong_key",
+        });
   });
 
   it("says when the key may not do this", async () => {
@@ -484,6 +702,8 @@ const HOOKS: HookCase[] = [
         "email.opened",
         "email.clicked",
         "email.delivery_delayed",
+        "email.failed",
+        "email.suppressed",
       ],
     },
     secret: "whsec_new",
@@ -568,6 +788,160 @@ const HOOKS: HookCase[] = [
     },
     thereSecret: "their-token",
   },
+  {
+    id: "sendgrid",
+    fresh: {
+      "GET /v3/user/webhooks/event/settings/all": [
+        200,
+        { max_allowed: 5, webhooks: [{}] },
+      ],
+      "POST /v3/user/webhooks/event/settings": [
+        201,
+        { enabled: true, url: HOOK, id: "77d4" },
+      ],
+      "PATCH /v3/user/webhooks/event/settings/signed/77d4": [
+        200,
+        { id: "77d4", public_key: "123publickeyabc" },
+      ],
+    },
+    creates: "POST /v3/user/webhooks/event/settings",
+    body: {
+      enabled: true,
+      url: HOOK,
+      friendly_name: "Sendpool",
+      processed: false,
+      group_resubscribe: false,
+      delivered: true,
+      bounce: true,
+      dropped: true,
+      deferred: true,
+      open: true,
+      click: true,
+      spam_report: true,
+      unsubscribe: true,
+      group_unsubscribe: true,
+    },
+    secret: "123publickeyabc",
+    there: {
+      "GET /v3/user/webhooks/event/settings/all": [
+        200,
+        {
+          webhooks: [
+            { id: "77d4", enabled: true, url: HOOK, public_key: "their-key" },
+          ],
+        },
+      ],
+    },
+    thereSecret: "their-key",
+    off: {
+      answers: {
+        "GET /v3/user/webhooks/event/settings/all": [
+          200,
+          { webhooks: [{ id: "77d4", enabled: false, url: HOOK }] },
+        ],
+      },
+      problem: /^This webhook is turned off at SendGrid/,
+    },
+  },
+  {
+    id: "mailgun",
+    over: { config: { domain: "example.com" } },
+    fresh: {
+      "GET /v3/domains/example.com/webhooks": [
+        200,
+        { webhooks: { delivered: { urls: ["https://foo.com"] } } },
+      ],
+      "GET /v1/webhooks": [403, { message: "Forbidden" }],
+      "GET /v5/accounts/http_signing_key": [
+        200,
+        { http_signing_key: "key-55c5" },
+      ],
+      "POST /v4/domains/example.com/webhooks": [200, { webhooks: {} }],
+    },
+    creates: "POST /v4/domains/example.com/webhooks",
+    body: new URLSearchParams([
+      ["url", HOOK],
+      ["event_types", "delivered"],
+      ["event_types", "opened"],
+      ["event_types", "clicked"],
+      ["event_types", "unsubscribed"],
+      ["event_types", "complained"],
+      ["event_types", "permanent_fail"],
+      ["event_types", "temporary_fail"],
+    ]).toString(),
+    secret: "key-55c5",
+    there: {
+      "GET /v3/domains/example.com/webhooks": [200, { webhooks: {} }],
+      "GET /v1/webhooks": [
+        200,
+        { webhooks: [{ url: HOOK, event_types: ["delivered"] }] },
+      ],
+      "GET /v5/accounts/http_signing_key": [
+        200,
+        { http_signing_key: "key-55c5" },
+      ],
+    },
+    thereSecret: "key-55c5",
+    off: {
+      answers: {
+        "GET /v3/domains/example.com/webhooks": [
+          200,
+          { webhooks: { delivered: { urls: ["https://foo.com", HOOK] } } },
+        ],
+        "GET /v1/webhooks": [200, { webhooks: [] }],
+        "GET /v5/accounts/http_signing_key": [403, { message: "Forbidden" }],
+      },
+      problem: /also turn on: opened, /,
+    },
+  },
+  {
+    id: "postmark",
+    fresh: {
+      "GET /webhooks?MessageStream=outbound": [200, { Webhooks: [] }],
+      "POST /webhooks": [200, { ID: 1234567, Url: HOOK }],
+    },
+    creates: "POST /webhooks",
+    body: {
+      Url: HOOK,
+      MessageStream: "outbound",
+      HttpAuth: { Username: "sendpool", Password: random },
+      Triggers: {
+        Delivery: { Enabled: true },
+        Bounce: { Enabled: true },
+        SpamComplaint: { Enabled: true },
+        Open: { Enabled: true },
+        Click: { Enabled: true },
+        SubscriptionChange: { Enabled: true },
+      },
+    },
+    secret: random,
+    there: {
+      "GET /webhooks?MessageStream=outbound": [
+        200,
+        {
+          Webhooks: [
+            {
+              ID: 1234567,
+              Url: HOOK,
+              Status: "verified",
+              HttpAuth: { Username: "user", Password: "pass" },
+              Triggers: { Open: { Enabled: true } },
+            },
+          ],
+        },
+      ],
+    },
+    thereSecret: "pass",
+    off: {
+      answers: {
+        "GET /webhooks?MessageStream=outbound": [
+          200,
+          { Webhooks: [{ ID: 1, Url: HOOK, Status: "unverified" }] },
+        ],
+      },
+      problem: /^Postmark paused this webhook/,
+    },
+  },
 ];
 
 describe.each(HOOKS)("$id webhook", (one) => {
@@ -630,9 +1004,68 @@ describe("one address, without DNS", () => {
     ).toEqual({ ...waiting, verified: true });
     expect(again.sent.at(-1)?.body).toEqual({ otp: 123456 });
   });
+
+  it("sendgrid emails a link, once", async () => {
+    const sender = {
+      email: "orders@example.com",
+      verified: false,
+      confirm: "link",
+    };
+    const added = fake("sendgrid", {
+      "GET /v3/verified_senders?limit=50": [200, { results: [] }],
+      "POST /v3/verified_senders": [201, { id: 1234, verified: false }],
+    });
+    expect(await added.setup.addSender?.(added.ctx, sender.email)).toEqual(
+      sender,
+    );
+    const done = fake("sendgrid", {
+      "GET /v3/verified_senders?limit=50": [
+        200,
+        {
+          results: [{ id: 1234, from_email: sender.email, verified: true }],
+        },
+      ],
+    });
+    expect(await done.setup.addSender?.(done.ctx, sender.email)).toEqual({
+      ...sender,
+      verified: true,
+    });
+  });
 });
 
 describe("failures", () => {
+  it("says when Postmark can't reach Sendpool", async () => {
+    const { setup, ctx } = fake("postmark", {
+      "GET /webhooks?MessageStream=outbound": [200, { Webhooks: [] }],
+      "POST /webhooks": [
+        422,
+        { Success: false, Message: "4/5 triggers verified successfully" },
+      ],
+    });
+    await expect(setup.addWebhook?.(ctx, HOOK)).rejects.toMatchObject({
+      reason: "refused",
+      message: expect.stringMatching(/^Postmark couldn't reach https:/),
+    });
+    expect(setup.domains).toBeUndefined();
+  });
+
+  it("asks for Mailgun's signing key when the key can't read it", async () => {
+    const { setup, ctx } = fake(
+      "mailgun",
+      {
+        "GET /v3/domains/example.com/webhooks": [200, { webhooks: {} }],
+        "GET /v1/webhooks": [403, { message: "Forbidden" }],
+        "GET /v5/accounts/http_signing_key": [403, { message: "Forbidden" }],
+        "POST /v4/domains/example.com/webhooks": [200, { webhooks: {} }],
+      },
+      { config: { domain: "example.com" } },
+    );
+    expect(await setup.addWebhook?.(ctx, HOOK)).toEqual({
+      existing: false,
+      problem: expect.stringContaining("HTTP webhook signing key"),
+    });
+  });
+
   it("repeats the service's own reason, without the key", async () => {
     const { setup, ctx } = fake("resend", {
       "GET /domains?limit=100": [200, { data: [] }],

@@ -33,6 +33,8 @@ const EVENTS = [
   "email.opened",
   "email.clicked",
   "email.delivery_delayed",
+  "email.failed",
+  "email.suppressed",
 ];
 
 /** https://resend.com/docs/api-reference/pagination */

@@ -801,6 +801,7 @@ describe("sendpool http", () => {
       body: "{}",
     });
     expect(forged.status).toBe(401);
+    expect(forged.headers.get("www-authenticate")).toMatch(/^Basic /);
     expect((await app.request("/v1/providers/re/domains")).status).toBe(401);
   });
 
