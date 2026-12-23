@@ -30,6 +30,8 @@ export type WebhookSetup = {
   existing: boolean;
   /** Why the one that exists won't report everything. Sendpool never edits it. */
   problem?: string;
+  /** Settings Sendpool must save with it. */
+  config?: Record<string, string>;
 };
 
 /** One address the service lets you send from without any DNS, once its mailbox confirms. */
@@ -93,6 +95,26 @@ export function parseDomain(value: unknown): string | undefined {
     new RegExp(`^(?:${label}\\.)+(?!\\d+$)${label}$`).test(name)
     ? name
     : undefined;
+}
+
+const MAILBOXES = new Set(
+  "gmail.com googlemail.com outlook.com outlook.in hotmail.com hotmail.co.uk hotmail.fr live.com live.in msn.com icloud.com me.com mac.com yahoo.com yahoo.in yahoo.co.in yahoo.co.uk yahoo.fr yahoo.de ymail.com rocketmail.com aol.com proton.me protonmail.com pm.me gmx.com gmx.net gmx.de web.de mail.com mail.ru yandex.com yandex.ru zoho.com zohomail.com zohomail.in fastmail.com hey.com rediffmail.com qq.com 163.com 126.com".split(
+    " ",
+  ),
+);
+
+/** Whether this is a public mailbox service, where nobody else can add DNS records. */
+export function isMailboxDomain(name: string): boolean {
+  return MAILBOXES.has(name);
+}
+
+/** One plain address, lowercase, or undefined. */
+export function parseEmail(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const [, local, host] =
+    /^([a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64})@([^@]+)$/i.exec(value.trim()) ?? [];
+  const domain = parseDomain(host);
+  return local && domain ? `${local.toLowerCase()}@${domain}` : undefined;
 }
 
 /**

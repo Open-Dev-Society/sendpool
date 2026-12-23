@@ -623,6 +623,187 @@ describe("sendpool http", () => {
     expect(anonymous.status).toBe(401);
   });
 
+  it("adds a domain, a sender and the webhook at the service, only when asked", async () => {
+    let answers: Record<string, [number, unknown]> = {};
+    const asked: { call: string; body: unknown }[] = [];
+    const deps: AppDeps = {
+      store,
+      apiKey: API_KEY,
+      publicUrl: "https://pool.example.net/",
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        const call = `${init?.method} ${url.pathname}`;
+        asked.push({ call, body: init?.body && JSON.parse(String(init.body)) });
+        const [status, body] = answers[call] ?? [500, {}];
+        return new Response(status === 204 ? null : JSON.stringify(body), {
+          status,
+        });
+      },
+    };
+    const app = createApp(deps);
+    const call = async (path: string, body?: unknown, on = app) => {
+      const response = await authed(on, `/v1/providers/${path}`, {
+        method: body ? "POST" : "GET",
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return [response.status, await response.json()] as const;
+    };
+    const saved = { secrets: { apiKey: "key-1234" } };
+    await store.createProvider({
+      ...saved,
+      id: "re",
+      kind: "resend",
+      name: "R",
+    });
+    await store.createProvider({
+      ...saved,
+      id: "bv",
+      kind: "brevo",
+      name: "B",
+    });
+    await store.createProvider({ ...saved, id: "sm", kind: "smtp", name: "S" });
+    expect(asked).toEqual([]);
+
+    const domain = {
+      id: "d1",
+      name: "example.com",
+      status: "pending",
+      records: [
+        {
+          record: "SPF",
+          name: "send",
+          type: "MX",
+          value: "feedback-smtp.us-east-1.amazonses.com",
+          priority: 10,
+          status: "pending",
+        },
+      ],
+    };
+    const shown = {
+      name: "example.com",
+      verified: false,
+      records: [
+        {
+          type: "MX",
+          name: "send.example.com",
+          value: "feedback-smtp.us-east-1.amazonses.com",
+          priority: 10,
+          ok: false,
+        },
+      ],
+    };
+    answers = {
+      "GET /domains": [200, { data: [domain] }],
+      "GET /domains/d1": [200, domain],
+      "POST /domains/d1/verify": [200, { id: "d1" }],
+    };
+    expect(await call("re/domains")).toEqual([
+      200,
+      { supported: true, senders: false, data: [shown] },
+    ]);
+    const one = [200, { supported: true, domain: shown }];
+    expect(await call("re/domains", { name: "Example.com" })).toEqual(one);
+    expect(await call("re/domains/example.com/verify", {})).toEqual(one);
+    expect(await call("re/domains/other.com/verify", {})).toMatchObject([
+      404,
+      { name: "not_found" },
+    ]);
+    expect(await call("re/senders", { email: "a@example.com" })).toEqual([
+      200,
+      { supported: false },
+    ]);
+
+    // Refused before anything leaves Sendpool.
+    asked.length = 0;
+    for (const name of ["../user", "gmail.com", "yahoo.co.in", "", 5])
+      expect((await call("re/domains", { name }))[0]).toBe(422);
+    expect((await call("bv/senders", { email: "nobody" }))[0]).toBe(422);
+    expect(
+      (await call("bv/senders/a@example.com/confirm", { code: "abc" }))[0],
+    ).toBe(422);
+    for (const publicUrl of [undefined, "http://localhost:8787"])
+      expect(
+        await call("re/webhook", {}, createApp({ ...deps, publicUrl })),
+      ).toMatchObject([
+        422,
+        { message: expect.stringContaining("SENDPOOL_PUBLIC_URL") },
+      ]);
+    for (const path of ["sm/domains", "sm/webhook"])
+      expect(await call(path, path.endsWith("k") ? {} : undefined)).toEqual([
+        200,
+        { supported: false },
+      ]);
+    expect((await call("gone/domains"))[0]).toBe(404);
+    expect(asked).toEqual([]);
+
+    answers = {
+      "GET /domains": [
+        401,
+        { message: "This API key is restricted to only send emails." },
+      ],
+    };
+    expect(await call("re/domains")).toEqual([
+      422,
+      {
+        statusCode: 422,
+        name: "no_permission",
+        message:
+          "This Resend key can only send. Use a full access key to do this here.",
+      },
+    ]);
+    answers = {
+      "GET /v3/senders/domains": [401, { message: "Key not found" }],
+    };
+    expect(await call("bv/domains")).toMatchObject([
+      422,
+      { name: "wrong_key", message: "Brevo says this API key is wrong." },
+    ]);
+
+    // An address of any mailbox service is fine: its owner only has to read the mail.
+    const senders = [{ id: 3, email: "ada@gmail.com", active: false }];
+    answers = {
+      "GET /v3/senders": [200, { senders }],
+      "PUT /v3/senders/3/validate": [204, null],
+    };
+    const sender = { email: "ada@gmail.com", verified: false, confirm: "code" };
+    expect(await call("bv/senders", { email: "Ada@gmail.com" })).toEqual([
+      200,
+      { supported: true, sender },
+    ]);
+    expect(
+      await call("bv/senders/ada%40gmail.com/confirm", { code: "123456" }),
+    ).toEqual([
+      200,
+      { supported: true, sender: { ...sender, verified: true } },
+    ]);
+
+    answers = {
+      "GET /webhooks": [200, { data: [] }],
+      "POST /webhooks": [201, { id: "w1", signing_secret: "whsec_c2VjcmV0" }],
+    };
+    asked.length = 0;
+    const url = "https://pool.example.net/hooks/providers/re";
+    expect(await call("re/webhook", {})).toEqual([
+      200,
+      { supported: true, url, existing: false },
+    ]);
+    expect(asked[1]?.body).toMatchObject({ endpoint: url });
+    const after = await store.getProvider("re");
+    expect(after?.name).toBe("R");
+    expect(after?.secrets).toMatchObject({
+      apiKey: "key-1234",
+      webhookSecret: "whsec_c2VjcmV0",
+    });
+    expect(JSON.stringify(await store.listProviders())).not.toContain("whsec_");
+    // From now on an unsigned event is turned away.
+    const forged = await app.request("/hooks/providers/re", {
+      method: "POST",
+      body: "{}",
+    });
+    expect(forged.status).toBe(401);
+    expect((await app.request("/v1/providers/re/domains")).status).toBe(401);
+  });
+
   it("never calls the global fetch as a method, which Workers refuse", async () => {
     const real = globalThis.fetch;
     let self: unknown = "not called";

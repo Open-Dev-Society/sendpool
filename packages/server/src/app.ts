@@ -1,4 +1,5 @@
 import {
+  type ProviderCallContext,
   ProviderSendError,
   type SendOptions,
   type Strategy,
@@ -14,6 +15,14 @@ import {
   getAdapter,
   smtpTarget,
 } from "@opendevsociety/sendpool-providers";
+import {
+  type ServiceSetup,
+  SetupError,
+  getSetup,
+  isMailboxDomain,
+  parseDomain,
+  parseEmail,
+} from "@opendevsociety/sendpool-providers/setup";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { type Runtime, deliver, ingestEvents, sendBody } from "./send.ts";
@@ -300,6 +309,142 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
     const removed = await deps.store.deleteProvider(c.req.param("id"));
     if (!removed) return error(c, 404, "not_found", "Provider not found.");
     return c.json({ deleted: true });
+  });
+
+  // These act on the user's account at the service, so nothing else in Sendpool calls them.
+  const atService = async (
+    c: Parameters<typeof error>[0],
+    id: string,
+    run: (
+      setup: ServiceSetup,
+      ctx: ProviderCallContext,
+    ) => Promise<object> | undefined,
+  ): Promise<Response> => {
+    const provider = await deps.store.getProvider(id);
+    if (!provider) return error(c, 404, "not_found", "Provider not found.");
+    try {
+      const done = await run(getSetup(provider.kind), {
+        providerId: provider.id,
+        secrets: provider.secrets,
+        config: provider.config,
+        fetch: runtime().fetch,
+        now: runtime().now(),
+      });
+      return c.json(
+        done ? { supported: true, ...done } : { supported: false },
+        200,
+      );
+    } catch (err) {
+      if (!(err instanceof SetupError)) throw err;
+      const status =
+        err.reason === "unavailable"
+          ? 503
+          : err.reason === "not_found"
+            ? 404
+            : 422;
+      return error(
+        c,
+        status,
+        err.reason,
+        err.reason === "wrong_key"
+          ? rejection(provider.kind, provider.config)
+          : err.message,
+      );
+    }
+  };
+  const field = async (
+    c: { req: { json(): Promise<unknown> } },
+    name: string,
+  ): Promise<unknown> => {
+    const body = await readJson(c);
+    return body.ok && body.value && typeof body.value === "object"
+      ? (body.value as Record<string, unknown>)[name]
+      : undefined;
+  };
+  const NOT_A_DOMAIN = "Enter a domain name, such as example.com.";
+  const NOT_AN_ADDRESS = "Enter one email address, such as you@example.com.";
+
+  app.get("/v1/providers/:id/domains", (c) =>
+    atService(c, c.req.param("id"), (setup, ctx) =>
+      setup.domains?.(ctx).then((data) => ({
+        senders: Boolean(setup.addSender),
+        data,
+      })),
+    ),
+  );
+
+  app.post("/v1/providers/:id/domains", async (c) => {
+    const name = parseDomain(await field(c, "name"));
+    if (!name) return error(c, 422, "validation_error", NOT_A_DOMAIN);
+    if (isMailboxDomain(name))
+      return error(
+        c,
+        422,
+        "validation_error",
+        `Only ${name} itself can add DNS records there. Use a domain you own.`,
+      );
+    return atService(c, c.req.param("id"), (setup, ctx) =>
+      setup.addDomain?.(ctx, name).then((domain) => ({ domain })),
+    );
+  });
+
+  app.post("/v1/providers/:id/domains/:name/verify", (c) => {
+    const name = parseDomain(c.req.param("name"));
+    if (!name) return error(c, 422, "validation_error", NOT_A_DOMAIN);
+    return atService(c, c.req.param("id"), (setup, ctx) =>
+      setup.verifyDomain?.(ctx, name).then((domain) => ({ domain })),
+    );
+  });
+
+  app.post("/v1/providers/:id/senders", async (c) => {
+    const email = parseEmail(await field(c, "email"));
+    if (!email) return error(c, 422, "validation_error", NOT_AN_ADDRESS);
+    return atService(c, c.req.param("id"), (setup, ctx) =>
+      setup.addSender?.(ctx, email).then((sender) => ({ sender })),
+    );
+  });
+
+  app.post("/v1/providers/:id/senders/:email/confirm", async (c) => {
+    const email = parseEmail(c.req.param("email"));
+    if (!email) return error(c, 422, "validation_error", NOT_AN_ADDRESS);
+    const code = String((await field(c, "code")) ?? "").trim();
+    if (!/^\d{4,10}$/.test(code))
+      return error(c, 422, "validation_error", "Enter the code in that email.");
+    return atService(c, c.req.param("id"), (setup, ctx) =>
+      setup.confirmSender?.(ctx, email, code).then((sender) => ({ sender })),
+    );
+  });
+
+  app.post("/v1/providers/:id/webhook", (c) => {
+    const id = c.req.param("id");
+    return atService(c, id, (setup, ctx) => {
+      if (!setup.addWebhook) return undefined;
+      const base = deps.publicUrl?.trim().replace(/\/+$/, "");
+      if (!base || !URL.canParse(base) || !base.startsWith("https://"))
+        throw new SetupError(
+          "refused",
+          base
+            ? "Services only report to an https address. Set SENDPOOL_PUBLIC_URL to Sendpool's own https address."
+            : "Set SENDPOOL_PUBLIC_URL to Sendpool's own https address, so services know where to report.",
+        );
+      const url = `${base}/hooks/providers/${encodeURIComponent(id)}`;
+      return setup.addWebhook(ctx, url).then(async (made) => {
+        const { secret, config, existing, problem } = made;
+        if (secret || config)
+          await deps.store.updateProvider(
+            id,
+            {
+              id,
+              kind: "",
+              name: "",
+              secrets: { webhookSecret: secret },
+              config,
+            },
+            runtime().now(),
+          );
+        return { url, existing, ...(problem ? { problem } : {}) };
+      });
+    });
   });
 
   app.get("/v1/routes", async (c) =>
