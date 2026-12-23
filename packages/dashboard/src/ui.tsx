@@ -349,6 +349,15 @@ export function Field({
   );
 }
 
+/** One part of the address. A broken one is used as it stands. */
+export function decode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 const compact = new Intl.NumberFormat("en", {
   notation: "compact",
   maximumFractionDigits: 1,

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Shell } from "./App.tsx";
 import {
   type ProviderRecord,
@@ -8,6 +8,7 @@ import {
   api,
   seedOf,
 } from "./api.ts";
+import { DocLink } from "./docs.tsx";
 import { STRATEGY } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import {
@@ -19,14 +20,15 @@ import {
   Menu,
   Round,
   ago,
+  decode,
   text,
 } from "./ui.tsx";
 import "./styles.css";
 // After the shared styles, which it adds to.
 import "./pages.css";
 
-/** Loads a list once, and says so when it can't. */
-export function useList<T>(path: string, run: Shell["run"]) {
+/** Loads a list, and again when `version` changes. Says so when it can't. */
+export function useList<T>(path: string, run: Shell["run"], version?: string) {
   const [rows, setRows] = useState<T[] | null>(null);
   const [failed, setFailed] = useState(false);
   const load = async () => {
@@ -42,6 +44,14 @@ export function useList<T>(path: string, run: Shell["run"]) {
   useEffect(() => {
     run(load);
   }, []);
+  const seen = useRef(version);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new version reloads
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    // The rows on screen are still right, so a failure here can stay quiet.
+    load().catch(() => {});
+  }, [version]);
   return { rows, failed, load };
 }
 
@@ -56,8 +66,7 @@ function CouldNotLoad({ retry }: { retry: () => void }) {
   );
 }
 
-const searchInHash = () =>
-  decodeURIComponent(location.hash.split("/")[3] ?? "");
+const searchInHash = () => decode(location.hash.split("/")[3] ?? "");
 
 /** The search text, kept as the third part of the address: #/page/filter/text. */
 export function useSearch() {
@@ -361,7 +370,16 @@ export function RoutesPage({ overview, meta, run }: Shell) {
   );
   return (
     <>
-      <Bar title="Routes">{overview.routes.length ? add : null}</Bar>
+      <Bar title="Routes">
+        <DocLink
+          page="routing"
+          section="Different rules for different email"
+          className="more-link"
+        >
+          When to add one
+        </DocLink>
+        {overview.routes.length ? add : null}
+      </Bar>
       {overview.routes.length ? (
         <>
           <List
@@ -562,6 +580,9 @@ export function SuppressionsPage({ overview, run }: Shell) {
   return (
     <>
       <Bar title="Suppressions">
+        <DocLink page="delivery" section="Suppressions" className="more-link">
+          How addresses get here
+        </DocLink>
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -643,6 +664,13 @@ export function WebhooksPage({ overview, run }: Shell) {
   return (
     <>
       <Bar title="Webhooks">
+        <DocLink
+          page="delivery"
+          section="Send events to your app"
+          className="more-link"
+        >
+          What your app receives
+        </DocLink>
         <form
           onSubmit={async (event) => {
             event.preventDefault();

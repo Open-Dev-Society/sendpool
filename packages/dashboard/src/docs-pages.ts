@@ -17,7 +17,9 @@ export type DocPage = (typeof PAGES)[number];
 /** One Markdown file, as docs.ts converts it during the build. */
 export type DocSource = {
   title: string;
-  sections: { id: string; title: string; level: number }[];
+  /** The words before the first section, for the search. */
+  text: string;
+  sections: { id: string; title: string; level: number; text: string }[];
   html: string;
 };
 

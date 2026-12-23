@@ -616,7 +616,11 @@ export function NewProvider({
   }
   const { entry, regions } = picked;
   const service = regions.find((item) => item.id === region);
-  const note = service ? service.note : entry.tosNote;
+  // The account rules only matter to someone adding a second account.
+  const again = overview.providers.some(
+    (provider) => seedOf(provider) === picked.id,
+  );
+  const note = service ? service.note : again ? entry.tosNote : undefined;
   return (
     <Dialog
       key="form"
@@ -809,6 +813,7 @@ export function TestSend({
     (Senders & { supported: true }) | null | undefined
   >(provider && !checked?.domains.length ? undefined : null);
   const [tracking, setTracking] = useState(false);
+  const [confirmed, setConfirmed] = useState("");
   useEffect(() => {
     if (provider && known === undefined)
       unverified(provider).then((answer) => {
@@ -853,6 +858,7 @@ export function TestSend({
           known={known}
           onReady={(address) => {
             setFrom(address);
+            setConfirmed(address);
             setKnown(null);
           }}
           onSkip={() => setKnown(null)}
@@ -890,7 +896,12 @@ export function TestSend({
           setBusy(false);
         }}
       >
-        {checked && !result ? (
+        {confirmed && !result ? (
+          <p className="notice good full">
+            <Icon name="check" />
+            You can send from {confirmed}.
+          </p>
+        ) : checked && !result ? (
           <p className="notice good full">
             <Icon name="check" />
             {checked.status === "ok"
@@ -950,7 +961,7 @@ export function TestSend({
               section="Turn on delivery tracking"
               className="more-link full"
             >
-              See when emails arrive
+              Delivery tracking needs a public address
             </DocLink>
           ) : (
             <button

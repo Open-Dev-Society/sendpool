@@ -21,7 +21,12 @@ export function convert(markdown: string, page: string): DocSource {
   const md = new MarkdownIt({ html: false });
   // Notes to whoever edits the file are not for readers.
   const tokens = md.parse(markdown.replace(/^<!--.*?-->\s*/s, ""), {});
-  const doc: DocSource = { title: page, sections: [], html: "" };
+  const doc: DocSource = {
+    title: page,
+    text: "",
+    sections: [],
+    html: "",
+  };
 
   for (const [index, token] of tokens.entries()) {
     if (token.type === "heading_open") {
@@ -34,8 +39,14 @@ export function convert(markdown: string, page: string): DocSource {
       else {
         const id = slug(title);
         token.attrSet("id", id);
-        doc.sections.push({ id, title, level });
+        doc.sections.push({ id, title, level, text: "" });
       }
+    } else if (token.type === "fence" || token.type === "inline") {
+      if (tokens[index - 1]?.type === "heading_open") continue;
+      const words = token.children
+        ? token.children.map(({ content }) => content || " ").join("")
+        : token.content;
+      (doc.sections.at(-1) ?? doc).text += `${words}\n`;
     }
     for (const child of token.children ?? []) {
       if (child.type !== "link_open") continue;

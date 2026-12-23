@@ -77,7 +77,11 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
   const [testing, setTesting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const { rows, failed, load } = useList<SendRecord>("/emails?limit=200", run);
+  const { rows, failed, load } = useList<SendRecord>(
+    "/emails?limit=200",
+    run,
+    props.overview.sends[0]?.id,
+  );
   const recent = (rows ?? [])
     .filter((send) => send.provider === provider.id)
     .slice(0, 8);

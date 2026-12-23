@@ -63,6 +63,17 @@ describe("docs", () => {
     },
   );
 
+  it("keeps the words of each section for the search", () => {
+    const { text, sections } = convert(
+      "# A\n\nFirst.\n\n## B\n\nOne `two`.\n\n```\nport 25\n```\n",
+      "a",
+    );
+    expect(text).toBe("First.\n");
+    expect(sections).toMatchObject([
+      { id: "b", text: "One two.\nport 25\n\n" },
+    ]);
+  });
+
   it("links from the program to a section that exists", () => {
     const links = [
       ...source.matchAll(/<DocLink page="([\w-]+)"(?: section="([^"]+)")?/g),

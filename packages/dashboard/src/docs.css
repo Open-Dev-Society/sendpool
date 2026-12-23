@@ -247,3 +247,18 @@
     }
   }
 }
+@media (max-width: 639px) {
+  /* Below the code, so it covers none of it. */
+  .reading-page .code {
+    flex-direction: column;
+  }
+  .reading-page .code pre {
+    width: 100%;
+  }
+  .reading-page .code button {
+    align-self: flex-end;
+  }
+  .reading-page .wide td {
+    min-width: 118px;
+  }
+}

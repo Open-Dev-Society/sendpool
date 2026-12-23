@@ -31,7 +31,16 @@ import {
 import { ServicePage, ServicesPage } from "./providers.tsx";
 import { SendPage } from "./send.tsx";
 import { stateOf } from "./table.tsx";
-import { Field, Icon, Logo, Menu, Toast, clock, keepFocus } from "./ui.tsx";
+import {
+  Field,
+  Icon,
+  Logo,
+  Menu,
+  Toast,
+  clock,
+  decode,
+  keepFocus,
+} from "./ui.tsx";
 
 export type Data = {
   overview: Overview;
@@ -203,7 +212,7 @@ export function App() {
       </Gate>
     );
 
-  const [page = "", argument = ""] = path.split("/").map(decodeURIComponent);
+  const [page = "", argument = ""] = path.split("/").map(decode);
   const shell: Shell = { ...data, refresh, run, go };
   const selected = data.overview.providers.find((item) => item.id === argument);
   const connect = () => setConnecting(true);
@@ -331,6 +340,10 @@ function Side({
                 <span>{name}</span>
               </a>
             ))}
+            <a href="#/docs/start">
+              <Icon name="book" />
+              <span>Docs</span>
+            </a>
           </nav>
           {overview.providers.length ? (
             <nav className="connected" aria-label="Connected services">
@@ -482,7 +495,7 @@ function Login({
           <Field
             label="API key"
             link={
-              <DocLink page="start" section="Run it" className="get">
+              <DocLink page="start" section="Your sign-in key" className="get">
                 Where is my key?
               </DocLink>
             }

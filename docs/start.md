@@ -38,6 +38,10 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/), or [Node.js]
 
 4. Open <http://localhost:8787> and sign in with your `SENDPOOL_API_KEY`.
 
+## Your sign-in key
+
+It is the `SENDPOOL_API_KEY` that whoever set up Sendpool chose, in the `.env` file next to the code. Your programs send with the same key.
+
 ## Connect two services
 
 With two, one can take over when the other fails.

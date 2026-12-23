@@ -98,13 +98,13 @@ function noteOf(
 ): [string, string] | null {
   const state = stateOf(provider);
   if (state[1] !== "good") return state;
+  if (provider.kind === "mock") return ["Only for tests", "off"];
   if (position >= 0) return null;
   const { dailyLimit, dailyUsed, monthlyLimit, monthlyUsed } = provider;
   if (dailyLimit !== null && dailyUsed >= dailyLimit)
     return ["Daily limit reached", "warn"];
   if (monthlyLimit !== null && monthlyUsed >= monthlyLimit)
     return ["Monthly limit reached", "warn"];
-  if (provider.kind === "mock") return ["Only for tests", "off"];
   return ["Not in this route", "off"];
 }
 

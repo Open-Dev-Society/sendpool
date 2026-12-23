@@ -1,5 +1,5 @@
 import type { Shell } from "./App.tsx";
-import type { ProviderRecord } from "./api.ts";
+import { type ProviderRecord, savedKey } from "./api.ts";
 import { Reading } from "./cards.tsx";
 import { Volume, totals } from "./charts.tsx";
 import { DocLink } from "./docs.tsx";
@@ -59,7 +59,7 @@ function Figures({ overview, stats, savings }: Shell) {
   const base = overview.providers.find(
     (provider) => provider.id === savings?.baselineProvider,
   );
-  const first = overview.providers[0];
+  const first = overview.providers.find(({ kind }) => kind !== "mock");
   const unpriced = overview.providers.find(
     (provider) => provider.costPerThousand === null,
   );
@@ -84,7 +84,9 @@ function Figures({ overview, stats, savings }: Shell) {
           ? `of ${full(included)} this month`
           : first
             ? settings(first, "Add free limits")
-            : "No services yet"}
+            : overview.providers.length
+              ? "Only test services so far"
+              : "No services yet"}
       </Reading>
       <Reading
         title={saved !== null && saved < 0 ? "Extra spent" : "Saved"}
@@ -102,8 +104,9 @@ function Figures({ overview, stats, savings }: Shell) {
 }
 
 function Latest({ overview, meta, run }: Shell) {
-  const snippet = `curl ${meta.publicUrl ?? location.origin}/emails \\
-  -H "Authorization: Bearer $SENDPOOL_API_KEY" \\
+  const example = (key: string) =>
+    `curl ${meta.publicUrl ?? location.origin}/emails \\
+  -H "Authorization: Bearer ${key}" \\
   -H "Content-Type: application/json" \\
   -d '{"from":"you@your-domain.com","to":"you@example.com",
        "subject":"Hello","text":"It works"}'`;
@@ -119,14 +122,17 @@ function Latest({ overview, meta, run }: Shell) {
         <Log sends={overview.sends} providers={overview.providers} />
       ) : (
         <div className="first-send">
-          <pre>{snippet}</pre>
+          <pre>{example("YOUR_SENDPOOL_API_KEY")}</pre>
           <button
             type="button"
             onClick={() =>
-              run(() => navigator.clipboard.writeText(snippet), "Copied")
+              run(
+                () => navigator.clipboard.writeText(example(savedKey())),
+                "Copied with your key",
+              )
             }
           >
-            <Icon name="copy" /> Copy
+            <Icon name="copy" /> Copy with your key
           </button>
         </div>
       )}

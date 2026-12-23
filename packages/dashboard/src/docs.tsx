@@ -124,6 +124,15 @@ export function Docs({ path }: { path: string }) {
           ))
             part.inert = event.newState === "open";
         }}
+        onToggle={(event) => {
+          if (
+            event.newState === "closed" &&
+            document.activeElement === document.body
+          )
+            document
+              .querySelector<HTMLElement>(".topbar button")
+              ?.focus({ preventScroll: true });
+        }}
         onClick={(event) => {
           if (!(event.target as Element).closest("a")) return;
           setQuery("");
@@ -286,19 +295,26 @@ const Article = memo(({ doc }: { doc: Doc }) => {
 
 type Hit = { page: DocPage; title: string; section?: string; parent?: string };
 
-/** Pages first, then headings. Those that start with the words come before the rest. */
+/** Titles first, then headings, then the text under them. */
 function search(docs: Doc[], words: string): Hit[] {
-  const hits = [
-    ...docs.map(({ page, title }): Hit => ({ page, title })),
-    ...docs.flatMap(({ page, title: parent, sections }) =>
-      sections.map(
-        ({ id, title }): Hit => ({ page, title, section: id, parent }),
-      ),
-    ),
-  ].filter(({ title }) => title.toLowerCase().includes(words));
-  const first = (hit: Hit) => hit.title.toLowerCase().startsWith(words);
-  return [...hits.filter(first), ...hits.filter((hit) => !first(hit))].slice(
-    0,
-    12,
-  );
+  const has = (value: string) => value.toLowerCase().includes(words);
+  const all = docs.flatMap(({ page, title, text, sections }) => [
+    { hit: { page, title } as Hit, text },
+    ...sections.map((section) => ({
+      hit: { page, title: section.title, section: section.id, parent: title },
+      text: section.text,
+    })),
+  ]);
+  const rank = ({ hit, text }: (typeof all)[number]) =>
+    hit.title.toLowerCase().startsWith(words)
+      ? 0
+      : has(hit.title)
+        ? 1
+        : has(text)
+          ? 2
+          : 3;
+  return [0, 1, 2]
+    .flatMap((wanted) => all.filter((item) => rank(item) === wanted))
+    .slice(0, 12)
+    .map(({ hit }) => hit);
 }
