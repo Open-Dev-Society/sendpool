@@ -108,12 +108,14 @@ export const smtp: ProviderAdapter = {
         ctx,
       );
       // Not proof of a wrong password: a login method the relay doesn't have, and Microsoft's
-      // 5.7.139, which also means SMTP logins are switched off for the mailbox.
+      // 5.7.139, which also means SMTP logins are switched off for the mailbox. 5.7.8 always is
+      // (RFC 4954), even next to an odd code such as Yandex's 538.
       const refused =
         code === "EAUTH" &&
         responseCode >= 500 &&
-        ![502, 503, 504, 530, 538].includes(responseCode) &&
-        !/\b5\.7\.139\b/.test(response);
+        (/\b5\.7\.8\b/.test(response) ||
+          (![502, 503, 504, 530, 538].includes(responseCode) &&
+            !/\b5\.7\.139\b/.test(response)));
       throw new ProviderSendError(
         message,
         ctx.providerId,

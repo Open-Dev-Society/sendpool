@@ -10,7 +10,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey } from "./shared.ts";
 
 /**
  * https://docs.useplunk.com/api-reference/public-api/sendEmail
@@ -96,6 +96,27 @@ export const plunk: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId, messageIds: ids };
+  },
+  /**
+   * https://docs.useplunk.com/api-reference/public-api/verifyEmail
+   * Looks at an address without mailing it. https://docs.useplunk.com/api-keys : it "reads no
+   * project data" and any secret key may call it, while lists refuse a sending-only key.
+   */
+  async check(ctx) {
+    await probe(ctx, {
+      url: endpoint(
+        ctx.config.baseUrl,
+        "https://next-api.useplunk.com",
+        "/v1/verify",
+      ),
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${requireKey(ctx)}`,
+        "content-type": "application/json",
+      },
+      body: { email: "user@example.com" },
+    });
+    return {};
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

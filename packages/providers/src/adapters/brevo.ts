@@ -83,7 +83,8 @@ export const brevo: ProviderAdapter = {
   },
   /**
    * https://developers.brevo.com/reference/get-domains
-   * A valid key used from an IP address Brevo doesn't know also gets 401.
+   * A wrong key gets 401 "Key not found". So does a valid key used from an IP address Brevo
+   * doesn't know, with another message.
    */
   async check(ctx) {
     const { json } = await probe(
@@ -96,7 +97,7 @@ export const brevo: ProviderAdapter = {
         ),
         headers: { "api-key": requireKey(ctx), accept: "application/json" },
       },
-      ({ status, message }) => status === 401 && !/\bIP\b/i.test(message),
+      ({ message }) => /key not found/i.test(message),
     );
     return {
       domains: verified(

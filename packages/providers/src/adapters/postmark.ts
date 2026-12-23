@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { requireKey } from "./shared.ts";
+import { probe, requireKey } from "./shared.ts";
 
 /** https://postmarkapp.com/developer/api/email-api */
 export const postmark: ProviderAdapter = {
@@ -75,6 +75,24 @@ export const postmark: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://postmarkapp.com/developer/api/server-api
+   * Listing domains needs the account token, which Sendpool never asks for.
+   */
+  async check(ctx) {
+    await probe(ctx, {
+      url: endpoint(
+        ctx.config.baseUrl,
+        "https://api.postmarkapp.com",
+        "/server",
+      ),
+      headers: {
+        "x-postmark-server-token": requireKey(ctx),
+        accept: "application/json",
+      },
+    });
+    return {};
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { requireKey } from "./shared.ts";
+import { probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://developers.smtp2go.com/reference/send-standard-email
@@ -79,6 +79,46 @@ export const smtp2go: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://developers.smtp2go.com/reference/view-api-key-permissions (open to every key)
+   * https://developers.smtp2go.com/reference/view-sender-domains
+   * The docs say a wrong key gets 401. It really gets 400 or 403 with one of these sentences.
+   */
+  async check(ctx) {
+    const headers = {
+      "x-smtp2go-api-key": requireKey(ctx),
+      "content-type": "application/json",
+      accept: "application/json",
+    };
+    const call = (path: string) => ({
+      url: endpoint(ctx.config.baseUrl, "https://api.smtp2go.com", path),
+      method: "POST" as const,
+      headers,
+      body: {},
+    });
+    const { json } = await probe(
+      ctx,
+      call("/v3/api_keys/permissions"),
+      ({ status, message }) =>
+        status === 401 || /'api_key'( parameter)? was not found/i.test(message),
+    );
+    const allowed = asRecord(json).data;
+    if (!Array.isArray(allowed) || !allowed.includes("/domain/view")) return {};
+    const list = await probe(ctx, call("/v3/domain/view")).catch(
+      () => undefined,
+    );
+    const { domains } = asRecord(asRecord(list?.json).data);
+    return {
+      domains: verified(
+        Array.isArray(domains)
+          ? domains.map((item) => asRecord(item).domain)
+          : [],
+        "fulldomain",
+        ({ dkim_verified, rpath_verified }) =>
+          dkim_verified === true && rpath_verified === true,
+      ),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

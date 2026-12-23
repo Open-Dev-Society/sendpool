@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey, verified } from "./shared.ts";
 
 const EVENTS: Record<string, NormalizedEvent["type"]> = {
   delivery: "delivered",
@@ -112,6 +112,36 @@ export const sparkpost: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: id };
+  },
+  /**
+   * https://developers.sparkpost.com/api/sending-domains/
+   * Never "wrong": https://developers.sparkpost.com/api/#header-errors says 401 can also mean a
+   * valid key without the permission, and the answer doesn't say which.
+   */
+  async check(ctx) {
+    const { json } = await probe(
+      ctx,
+      {
+        url: endpoint(
+          ctx.config.baseUrl,
+          ctx.config.region === "eu"
+            ? "https://api.eu.sparkpost.com"
+            : "https://api.sparkpost.com",
+          "/api/v1/sending-domains?ownership_verified=true",
+        ),
+        headers: { authorization: requireKey(ctx) },
+      },
+      () => false,
+    );
+    return {
+      domains: verified(asRecord(json).results, "domain", (item) => {
+        const status = asRecord(item.status);
+        return (
+          status.ownership_verified === true &&
+          status.compliance_status === "valid"
+        );
+      }),
+    };
   },
   /** SparkPost does not sign webhooks. Set basic auth on the webhook, with this secret. */
   verifyWebhook(input, ctx) {

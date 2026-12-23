@@ -11,7 +11,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://developers.mailersend.com/api/v1/email
@@ -79,6 +79,27 @@ export const mailersend: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId };
+  },
+  /** https://developers.mailersend.com/api/v1/domains : 403 is a token without that permission. */
+  async check(ctx) {
+    const { json } = await probe(ctx, {
+      url: endpoint(
+        ctx.config.baseUrl,
+        "https://api.mailersend.com",
+        "/v1/domains?limit=100",
+      ),
+      headers: {
+        authorization: `Bearer ${requireKey(ctx)}`,
+        accept: "application/json",
+      },
+    });
+    return {
+      domains: verified(
+        asRecord(json).data,
+        "name",
+        ({ is_verified }) => is_verified === true,
+      ),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

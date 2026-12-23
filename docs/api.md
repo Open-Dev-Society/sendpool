@@ -115,7 +115,7 @@ The price of a send is stored when the provider accepts it, so editing a price l
 ```
 
 - `ok`: the service accepted the key. `domains` holds the domains or sender addresses it says are verified, and is empty when it doesn't say.
-- `unknown`: Sendpool couldn't tell. The service has no read-only call, the key may send but not read (normal for sending-only keys), or the service didn't answer.
+- `unknown`: Sendpool couldn't tell. The service has no read-only call, the key may send but not read (normal for sending-only keys), or the service didn't answer. ZeptoMail is always `unknown`. Mailgun and SparkPost answer `ok` or `unknown` but never 422, because they give a wrong key and a limited key the same answer.
 - HTTP 422 with a message such as `Resend says this API key is wrong.`: the service refused the key. Invalid settings also answer 422, as they do on save.
 
 ## Webhooks in

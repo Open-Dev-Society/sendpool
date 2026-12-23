@@ -14,6 +14,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
+import { probe, verified } from "./shared.ts";
 
 const SERVICE = "ses";
 
@@ -200,6 +201,50 @@ export const ses: ProviderAdapter = {
       );
     }
     return { providerMessageId: messageId };
+  },
+  /**
+   * https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_ListEmailIdentities.html
+   * https://docs.aws.amazon.com/ses/latest/APIReference-V2/CommonErrors.html : an IAM user who
+   * may only send gets 403 AccessDeniedException, so the message has to tell them apart.
+   */
+  async check(ctx) {
+    const region = ctx.config.region || "us-east-1";
+    const body = { PageSize: 1000 };
+    const url = new URL(
+      endpoint(
+        ctx.config.baseUrl,
+        `https://email.${region}.amazonaws.com`,
+        "/v2/email/list-identities",
+      ),
+    );
+    const { json } = await probe(
+      ctx,
+      {
+        url: url.toString(),
+        method: "POST",
+        headers: await signSesRequest({
+          url,
+          body: JSON.stringify(body),
+          accessKeyId: ctx.secrets.apiKey,
+          secretAccessKey: ctx.secrets.apiSecret ?? "",
+          region,
+          now: ctx.now ?? new Date(),
+        }),
+        body,
+      },
+      ({ message }) =>
+        /security token included in the request is (invalid|expired)|signature we calculated does not match/i.test(
+          message,
+        ),
+    );
+    return {
+      domains: verified(
+        asRecord(json).EmailIdentities,
+        "IdentityName",
+        ({ VerificationStatus, SendingEnabled }) =>
+          VerificationStatus === "SUCCESS" && SendingEnabled === true,
+      ),
+    };
   },
   async verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

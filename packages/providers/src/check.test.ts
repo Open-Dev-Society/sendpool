@@ -7,7 +7,7 @@ import {
   fakeSmtp,
   throwawayIdentity,
 } from "./fake-smtp.ts";
-import { getAdapter } from "./index.ts";
+import { getAdapter, listAdapters } from "./index.ts";
 
 type Answer = [status: number, body: unknown];
 type Case = {
@@ -17,8 +17,10 @@ type Case = {
   calls: string[];
   good: Answer[];
   domains?: string[];
-  /** What the service really answered to a fake key, or what its docs show. */
+  /** What the service really answered to a fake key on 23 December 2026. */
   bad: Answer;
+  /** The docs don't let a wrong key be told from a limited one, so it is never "wrong". */
+  unclear?: true;
   /** Valid keys that can't read: never "wrong". */
   restricted: Answer[];
 };
@@ -88,6 +90,353 @@ const CASES: Case[] = [
       ],
     ],
   },
+  {
+    id: "ses",
+    config: { region: "eu-west-1" },
+    calls: [
+      "POST https://email.eu-west-1.amazonaws.com/v2/email/list-identities",
+    ],
+    good: [
+      [
+        200,
+        {
+          EmailIdentities: [
+            {
+              IdentityName: "example.com",
+              VerificationStatus: "SUCCESS",
+              SendingEnabled: true,
+            },
+            {
+              IdentityName: "ada@example.org",
+              VerificationStatus: "SUCCESS",
+              SendingEnabled: true,
+            },
+            {
+              IdentityName: "new.example.com",
+              VerificationStatus: "PENDING",
+              SendingEnabled: false,
+            },
+          ],
+        },
+      ],
+    ],
+    domains: ["example.com", "ada@example.org"],
+    bad: [
+      403,
+      { message: "The security token included in the request is invalid." },
+    ],
+    restricted: [
+      [
+        403,
+        {
+          Message:
+            "User: arn:aws:iam::123456789012:user/mail is not authorized to perform: ses:ListEmailIdentities",
+        },
+      ],
+    ],
+  },
+  {
+    id: "postmark",
+    calls: ["GET https://api.postmarkapp.com/server"],
+    good: [[200, { ID: 1, Name: "Production" }]],
+    bad: [
+      401,
+      {
+        ErrorCode: 10,
+        Message: "Request does not contain a valid Server token.",
+      },
+    ],
+    restricted: [[403, { ErrorCode: 0, Message: "Forbidden" }]],
+  },
+  {
+    id: "mailgun",
+    config: { domain: "mg.example.com", region: "eu" },
+    calls: [
+      "GET https://api.eu.mailgun.net/v4/domains?state=active&limit=1000",
+    ],
+    good: [
+      [
+        200,
+        {
+          items: [
+            { name: "mg.example.com", state: "active", is_disabled: false },
+            { name: "off.example.com", state: "active", is_disabled: true },
+          ],
+        },
+      ],
+    ],
+    domains: ["mg.example.com"],
+    bad: [401, { message: "Invalid private key" }],
+    unclear: true,
+    restricted: [
+      [401, "Forbidden"],
+      [403, { message: "Forbidden" }],
+    ],
+  },
+  {
+    id: "sendgrid",
+    calls: [
+      "GET https://api.sendgrid.com/v3/scopes",
+      "GET https://api.sendgrid.com/v3/whitelabel/domains",
+    ],
+    good: [
+      [200, { scopes: ["mail.send", "whitelabel.read"] }],
+      [
+        200,
+        [
+          { domain: "example.com", valid: true },
+          { domain: "new.example.com", valid: false },
+        ],
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [401, { errors: [{ field: null, message: "unauthorized" }] }],
+    restricted: [
+      [200, { scopes: ["mail.send"] }],
+      [403, { errors: [{ field: null, message: "access forbidden" }] }],
+    ],
+  },
+  {
+    id: "mailersend",
+    calls: ["GET https://api.mailersend.com/v1/domains?limit=100"],
+    good: [
+      [
+        200,
+        {
+          data: [
+            { name: "example.com", is_verified: true },
+            { name: "new.example.com", is_verified: false },
+          ],
+        },
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [401, { message: "Unauthenticated." }],
+    restricted: [[403, { message: "This action is unauthorized. #MS40301" }]],
+  },
+  {
+    id: "smtp2go",
+    calls: [
+      "POST https://api.smtp2go.com/v3/api_keys/permissions",
+      "POST https://api.smtp2go.com/v3/domain/view",
+    ],
+    good: [
+      [200, { data: ["/email/send", "/domain/view"] }],
+      [
+        200,
+        {
+          data: {
+            domains: [
+              {
+                domain: {
+                  fulldomain: "example.com",
+                  dkim_verified: true,
+                  rpath_verified: true,
+                },
+              },
+              {
+                domain: {
+                  fulldomain: "new.example.com",
+                  dkim_verified: false,
+                  rpath_verified: true,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [
+      400,
+      {
+        request_id: "4281b69d-54d9-4d48-ba60-75ae9562ef7d",
+        data: {
+          error:
+            "An API User matching the passed 'api_key' was not found, Please check the key is correct and try again",
+          error_code: "E_ApiResponseCodes.API_EXCEPTION",
+        },
+      },
+    ],
+    restricted: [
+      [200, { data: ["/email/send"] }],
+      [
+        400,
+        {
+          data: {
+            error: "You do not have permission to access this API endpoint",
+            error_code: "E_ApiResponseCodes.ENDPOINT_PERMISSION_DENIED",
+          },
+        },
+      ],
+    ],
+  },
+  {
+    id: "mailjet",
+    calls: [
+      "GET https://api.mailjet.com/v3/REST/sender?Status=Active&Limit=100",
+    ],
+    good: [
+      [
+        200,
+        {
+          Data: [
+            { Email: "*@example.com", Status: "Active" },
+            { Email: "ada@example.org", Status: "Active" },
+            { Email: "x@example.net", Status: "Inactive" },
+          ],
+        },
+      ],
+    ],
+    domains: ["example.com", "ada@example.org"],
+    bad: [401, ""],
+    restricted: [[403, { ErrorMessage: "Operation not allowed" }]],
+  },
+  {
+    id: "mailtrap",
+    config: { baseUrl: "https://bulk.api.mailtrap.io" },
+    calls: ["GET https://mailtrap.io/api/domains"],
+    good: [
+      [
+        200,
+        {
+          data: [
+            {
+              domain_name: "example.com",
+              dns_verified: true,
+              compliance_status: "compliant",
+            },
+            {
+              domain_name: "new.example.com",
+              dns_verified: true,
+              compliance_status: "under_review",
+            },
+          ],
+        },
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [401, { error: "Incorrect API token" }],
+    restricted: [[403, { errors: "Access forbidden" }]],
+  },
+  {
+    id: "elasticemail",
+    calls: ["GET https://api.elasticemail.com/v4/domains"],
+    good: [
+      [
+        200,
+        [
+          { Domain: "example.com", Spf: true, Dkim: true },
+          { Domain: "new.example.com", Spf: true, Dkim: false },
+        ],
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [400, { Error: "APIKey Expired" }],
+    restricted: [[400, { Error: "Access Denied." }]],
+  },
+  {
+    id: "plunk",
+    calls: ["POST https://next-api.useplunk.com/v1/verify"],
+    good: [[200, { success: true, data: { valid: true } }]],
+    bad: [
+      401,
+      {
+        success: false,
+        error: { code: "INVALID_API_KEY", message: "Invalid secret API key." },
+      },
+    ],
+    restricted: [
+      [
+        403,
+        {
+          success: false,
+          error: {
+            code: "API_KEY_PERMISSION_DENIED",
+            message: "This API key needs emails: read.",
+          },
+        },
+      ],
+    ],
+  },
+  {
+    id: "mandrill",
+    calls: ["POST https://mandrillapp.com/api/1.4/senders/domains"],
+    good: [
+      [
+        200,
+        [
+          {
+            domain: "example.com",
+            valid_signing: true,
+            verified_at: "2026-01-01 00:00:00",
+          },
+          {
+            domain: "new.example.com",
+            valid_signing: false,
+            verified_at: null,
+          },
+        ],
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [
+      401,
+      {
+        status: "error",
+        code: 401,
+        name: "Invalid_Key",
+        message: "Invalid API key",
+      },
+    ],
+    restricted: [
+      [
+        401,
+        {
+          status: "error",
+          message: "This key does not have permission to call senders/domains",
+        },
+      ],
+      [
+        401,
+        {
+          status: "error",
+          message: "IP does not have permission to use this key",
+        },
+      ],
+    ],
+  },
+  {
+    id: "sparkpost",
+    config: { region: "eu" },
+    calls: [
+      "GET https://api.eu.sparkpost.com/api/v1/sending-domains?ownership_verified=true",
+    ],
+    good: [
+      [
+        200,
+        {
+          results: [
+            {
+              domain: "example.com",
+              status: { ownership_verified: true, compliance_status: "valid" },
+            },
+            {
+              domain: "held.example.com",
+              status: {
+                ownership_verified: true,
+                compliance_status: "pending",
+              },
+            },
+          ],
+        },
+      ],
+    ],
+    domains: ["example.com"],
+    bad: [401, { errors: [{ message: "Unauthorized." }] }],
+    unclear: true,
+    restricted: [[403, { errors: [{ message: "Forbidden." }] }]],
+  },
 ];
 
 function run(item: Case, answers: Answer[]) {
@@ -118,7 +467,7 @@ describe.each(CASES)("$id check", (item) => {
 
   it("calls a refused key wrong", async () => {
     await expect(run(item, [item.bad]).result).rejects.toMatchObject({
-      kind: "auth",
+      kind: item.unclear ? "permanent" : "auth",
     });
   });
 
@@ -128,6 +477,25 @@ describe.each(CASES)("$id check", (item) => {
       expect(error?.kind ?? "ok").not.toBe("auth");
     }
   });
+});
+
+it("leaves check out only where no key could prove itself", () => {
+  const tested = ["smtp", ...CASES.map(({ id }) => id)];
+  expect(
+    listAdapters().flatMap(({ id, check }) =>
+      Boolean(check) === tested.includes(id) ? [] : [id],
+    ),
+  ).toEqual([]);
+});
+
+it("keeps a good key good when the second read fails", async () => {
+  for (const id of ["sendgrid", "smtp2go"]) {
+    const item = CASES.find((each) => each.id === id) as Case;
+    const [first] = item.good as [Answer];
+    expect(await run(item, [first, [401, "no"]]).result).toEqual({
+      domains: [],
+    });
+  }
 });
 
 describe("smtp check", () => {
@@ -169,6 +537,15 @@ describe("smtp check", () => {
       expect(server.commands.join("\n")).not.toMatch(/MAIL|RCPT|DATA/);
     },
   );
+
+  it.each([
+    ["538 5.7.8 Authentication credentials invalid", "auth"],
+    ["535 5.7.139 SmtpClientAuthentication is disabled", "permanent"],
+    ["504 5.5.4 Unrecognized authentication type", "permanent"],
+    ["454 4.7.0 Temporary authentication failure", "retryable"],
+  ])("reads the login reply %s", async (refusal, kind) => {
+    expect((await check("bad", { refusal })).result).toBe(kind);
+  });
 
   it("tells a wrong password from a relay it can't log in to", async () => {
     expect((await check("bad")).result).toBe("auth");

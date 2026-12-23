@@ -10,7 +10,7 @@ import {
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
-import { people, requireKey } from "./shared.ts";
+import { people, probe, requireKey, verified } from "./shared.ts";
 
 /**
  * https://docs.mailtrap.io/developers/email-sending/transactional/send-transactional-email
@@ -83,6 +83,31 @@ export const mailtrap: ProviderAdapter = {
         "permanent",
       );
     return { providerMessageId: messageId, messageIds: ids };
+  },
+  /**
+   * https://docs.mailtrap.io/developers/email-sending/domains/list-domains
+   * Mailtrap's own sending hosts don't serve this, only mailtrap.io does.
+   */
+  async check(ctx) {
+    const { baseUrl = "" } = ctx.config;
+    const { json } = await probe(ctx, {
+      url: endpoint(
+        /^https:\/\/(send|bulk)\.api\.mailtrap\.io\/?$/.test(baseUrl.trim())
+          ? undefined
+          : baseUrl,
+        "https://mailtrap.io",
+        "/api/domains",
+      ),
+      headers: { authorization: `Bearer ${requireKey(ctx)}` },
+    });
+    return {
+      domains: verified(
+        asRecord(json).data,
+        "domain_name",
+        ({ dns_verified, compliance_status }) =>
+          dns_verified === true && compliance_status === "compliant",
+      ),
+    };
   },
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);

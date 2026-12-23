@@ -37,6 +37,8 @@ export type FakeOptions = {
   /** Stop answering at this command. HANDSHAKE: agree to STARTTLS, then never do it. */
   stallAt?: string;
   greeting?: string;
+  /** The answer to a wrong password. */
+  refusal?: string;
   port?: number;
 };
 
@@ -113,7 +115,11 @@ export async function fakeSmtp(
     const checkLogin = (name: string, password: string) => {
       user = name;
       authed = password === "good";
-      say(authed ? "235 2.7.0 Accepted" : "535 5.7.8 Bad credentials");
+      say(
+        authed
+          ? "235 2.7.0 Accepted"
+          : (options.refusal ?? "535 5.7.8 Bad credentials"),
+      );
     };
 
     const command = (line: string) => {
