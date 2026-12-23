@@ -593,15 +593,17 @@ describe.each(CASES)("$id domains", (one) => {
     ctx.fetch = async () =>
       new Response(JSON.stringify(one.wrong[1]), { status: one.wrong[0] });
     for (const run of [
-      setup.domains?.(ctx),
-      setup.addDomain?.(ctx, "example.com"),
-      setup.verifyDomain?.(ctx, "example.com"),
-      setup.addWebhook?.(ctx, HOOK),
-    ])
-      if (run)
-        await expect(run).rejects.toMatchObject({
+      () => setup.domains?.(ctx),
+      () => setup.addDomain?.(ctx, "example.com"),
+      () => setup.verifyDomain?.(ctx, "example.com"),
+      () => setup.addWebhook?.(ctx, HOOK),
+    ]) {
+      const asked = run();
+      if (asked)
+        await expect(asked).rejects.toMatchObject({
           reason: one.unclear ? "no_permission" : "wrong_key",
         });
+    }
   });
 
   it("says when the key may not do this", async () => {

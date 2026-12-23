@@ -157,13 +157,32 @@ A domain:
 
 The webhook needs `SENDPOOL_PUBLIC_URL` to be an https address, or it answers 422. It is registered for the events Sendpool understands, and its secret is saved with the service and never returned. If the URL is registered there already, `existing` is true and nothing is created. `problem`, when present, says what is left to do by hand.
 
+What each service allows:
+
+| Service | Domains | One address by email | Webhook | What the key needs |
+| --- | --- | --- | --- | --- |
+| Resend | Yes | No | Yes | Full access |
+| Brevo | Yes | Code | Yes | Any API key |
+| SendGrid | Yes | Link | Yes | Full access |
+| Mailgun | Yes | No | Yes, for the domain this service sends from | An account API key, not a sending key |
+| Postmark | No, needs the account token | No, needs the account token | Yes | Server token |
+| MailerSend | Yes | No | Yes, when the account has one domain | Full access |
+| Mailtrap | Yes, but it checks DNS by itself | No | Yes | Admin access |
+| SMTP2GO | Yes | No | Yes | Sender domain and webhook endpoints allowed |
+| Mailjet | Yes | Link | Yes, for events that don't go elsewhere already | API key and secret key |
+| Elastic Email | Yes | No | Yes | Full access |
+| Mandrill | Yes | No | Yes, without "delivered" events | Calls to senders and webhooks allowed |
+| SparkPost | Yes | Link, for the whole domain | Yes | Sending domains and webhooks allowed |
+| Amazon SES | Yes, but it checks DNS by itself | Link | No, needs Amazon SNS | `ses:ListEmailIdentities`, `ses:GetEmailIdentity`, `ses:CreateEmailIdentity` |
+| Plunk, ZeptoMail, SMTP | No | No | No | |
+
 Errors have a sentence you can show as it is. `name` is `wrong_key`, `no_permission` (such as a sending-only key), `refused`, or `validation_error` with HTTP 422, `not_found` with 404, and `unavailable` with 503.
 
 ## Webhooks in
 
 `POST /v1/providers/:id/webhook` registers this for you where the [service allows it](#setting-up-a-service). To do it by hand, point the service at `POST /hooks/providers/<provider id>`.
 
-Resend: set the provider webhook secret to the `whsec_…` signing secret. Mailgun: set it to the HTTP webhook signing key. Everyone else: set a shared secret and send it as `X-Sendpool-Webhook-Secret`, `Authorization: Bearer <secret>`, or HTTP basic auth (the password is the secret). Postmark can use the basic-auth fields in its webhook settings.
+Set the provider webhook secret to what the service signs with: Resend's `whsec_…` secret, SendGrid's verification key, Mailgun's HTTP webhook signing key, the signing secret of MailerSend, Mailtrap or a signed Elastic Email webhook, Mandrill's webhook key, ZeptoMail's authentication key. Everyone else: a shared secret, sent as `X-Sendpool-Webhook-Secret`, `Authorization: Bearer <secret>`, or HTTP basic auth (the password is the secret). Postmark can use the basic-auth fields in its webhook settings.
 
 Events are normalised to `email.delivered`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `email.deferred`, `email.unsubscribed`. Hard bounces, complaints, and unsubscribes join the suppression list. Soft bounces and deferrals do not. Sendpool also emits `email.accepted` when a provider accepts a send. That is not a delivery.
 

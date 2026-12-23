@@ -424,9 +424,10 @@ const WRONG: [id: string, reason: string, status: number, body: unknown][] = [
     "wrong_key",
     400,
     {
+      request_id: "94b2944f-94aa-47e7-92b7-8c510f81a34a",
       data: {
         error:
-          "An API User matching the passed 'api_key' was not found, Please check the key is correct and try again",
+          "An API User matching the passed 'api_key' was not found, Please check the key is correct and try again, The full API key can be found in the API Keys section in the admin console - Code(01JKVS9D5DPXZZZ0TM7KM84EGD)",
         error_code: "E_ApiResponseCodes.API_EXCEPTION",
       },
     },
@@ -495,13 +496,15 @@ describe("keys", () => {
       ctx.fetch = async () =>
         new Response(body === null ? null : JSON.stringify(body), { status });
       for (const run of [
-        setup.domains?.(ctx),
-        setup.addDomain?.(ctx, NAME),
-        setup.verifyDomain?.(ctx, NAME),
-        setup.addSender?.(ctx, "ada@example.com"),
-        setup.addWebhook?.(ctx, HOOK),
-      ])
-        if (run) await expect(run).rejects.toMatchObject({ reason });
+        () => setup.domains?.(ctx),
+        () => setup.addDomain?.(ctx, NAME),
+        () => setup.verifyDomain?.(ctx, NAME),
+        () => setup.addSender?.(ctx, "ada@example.com"),
+        () => setup.addWebhook?.(ctx, HOOK),
+      ]) {
+        const asked = run();
+        if (asked) await expect(asked).rejects.toMatchObject({ reason });
+      }
     },
   );
 });

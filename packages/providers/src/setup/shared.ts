@@ -195,6 +195,13 @@ export type Call = (
 /** Calls one service and turns every failure into a SetupError. */
 export function caller(ctx: ProviderCallContext, service: Service): Call {
   return async (method, path, body) => {
+    // requestJson cuts what it can't read to 300 characters, which breaks longer JSON errors.
+    let refusal: string | undefined;
+    const fetch: typeof ctx.fetch = async (...args) => {
+      const response = await ctx.fetch(...args);
+      if (!response.ok) refusal = await response.clone().text();
+      return response;
+    };
     try {
       const form = body instanceof FormData ? body : undefined;
       const pairs = body instanceof URLSearchParams ? body : undefined;
@@ -214,12 +221,12 @@ export function caller(ctx: ProviderCallContext, service: Service): Call {
           ...service.headers(ctx),
         },
         ...(form ? { form } : pairs ? { rawBody: String(pairs) } : { body }),
-        fetch: ctx.fetch,
+        fetch,
         timeoutMs: ctx.timeoutMs,
       });
       return json;
     } catch (error) {
-      throw explain(error, ctx, service);
+      throw explain(error, ctx, service, refusal);
     }
   };
 }
@@ -228,10 +235,11 @@ export function explain(
   error: unknown,
   ctx: ProviderCallContext,
   { name, needs, wrongKey, limitedKey }: Service,
+  body?: string,
 ): unknown {
   if (!(error instanceof ProviderSendError)) return error;
   const { status = 0 } = error;
-  const said = messageIn(error.message);
+  const said = messageIn(error.message) ?? (body && messageIn(body));
   const text = said ?? "";
   if ((!status && error.kind === "auth") || wrongKey(status, text))
     return new SetupError("wrong_key", `${name} says this API key is wrong.`);
