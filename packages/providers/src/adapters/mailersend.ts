@@ -7,8 +7,9 @@ import {
   asRecord,
   asString,
   event,
-  isSoft,
+  eventMap,
   parseJson,
+  verifyHmacHex,
   verifySharedSecret,
 } from "../webhook.ts";
 import { extra, people, plan, probe, requireKey, verified } from "./shared.ts";
@@ -113,82 +114,66 @@ export const mailersend: ProviderAdapter = {
       }),
     };
   },
-  verifyWebhook(input, ctx) {
-    return verifySharedSecret(input, ctx.secrets.webhookSecret);
+  /**
+   * https://developers.mailersend.com/api/v1/account/webhooks : "Signature" is the hex HMAC of
+   * the body. A webhook can only be saved if its test request gets a 2xx, and that one is signed
+   * with a secret printed in the docs. It never becomes an event, so it may pass.
+   */
+  async verifyWebhook(input, ctx) {
+    const secret = ctx.secrets.webhookSecret;
+    if (!secret) return true;
+    if (await verifyHmacHex(input, "signature", secret)) return true;
+    if (asRecord(parseJson(input.rawBody)).type === "webhook.test")
+      return verifyHmacHex(
+        input,
+        "signature",
+        "test_Am3L1GuOIc4blLUuHqAPxxwkZaJyEk8G",
+      );
+    return verifySharedSecret(input, secret);
   },
   parseWebhook(input) {
-    // NOTE(unverified): activity.* payloads follow MailerSend's webhook docs and were not replayed live.
     const body = asRecord(parseJson(input.rawBody));
-    const type = asString(body.type) ?? "";
+    const name = asString(body.type);
+    const type = mailersendEvents.get(name);
+    if (!type) return [];
     const data = asRecord(body.data);
-    const emailObject = asRecord(data.email);
-    const recipient = asRecord(emailObject.recipient);
-    const morph = asRecord(data.morph);
-    const name = type.startsWith("activity.")
-      ? type.slice("activity.".length)
-      : type;
-    const providerMessageId =
-      asString(emailObject.id) ?? asString(data.message_id);
-    const email = asString(recipient.email) ?? asString(data.email);
-    const reason = asString(morph.reason) ?? asString(data.reason);
-    const occurredAt = asString(body.created_at);
-    if (name === "delivered" || name === "sent") {
-      if (name === "sent") return [];
-      return [
-        event("delivered", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    }
-    if (name === "opened" || name === "opened_unique")
-      return [
-        event("opened", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "clicked" || name === "clicked_unique")
-      return [
-        event("clicked", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "soft_bounced")
-      return [
-        event("deferred", {
-          providerMessageId,
-          email,
-          reason,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "hard_bounced")
-      return [
-        event("bounced", {
-          providerMessageId,
-          email,
-          reason,
-          occurredAt,
-          suppress: !isSoft(reason),
-        }),
-      ];
-    if (name === "spam_complaint")
-      return [
-        event("complained", { providerMessageId, email, reason, occurredAt }),
-      ];
-    if (name === "unsubscribed")
-      return [
-        event("unsubscribed", { providerMessageId, email, reason, occurredAt }),
-      ];
-    return [];
+    const meta = asRecord(data.meta);
+    return [
+      event(type, {
+        // x-message-id on the send. data.email_id is another id, one per recipient.
+        providerMessageId: asString(data.message_id),
+        email: asString(data.recipient),
+        reason:
+          asString(meta.bounce_reason) ??
+          asString(meta.suppression_reason) ??
+          asString(meta.unsubscribe_reason) ??
+          asString(meta.url),
+        occurredAt: asString(body.created_at),
+        // "on_hold" is a pause. The other reasons are an earlier bounce, complaint or unsubscribe.
+        suppress:
+          name === "activity.suppressed"
+            ? [
+                "hard_bounced",
+                "spam_complained",
+                "unsubscribed",
+                "blocklisted",
+              ].includes(asString(meta.suppression_reason) ?? "")
+            : undefined,
+      }),
+    ];
   },
 };
+
+const mailersendEvents = eventMap({
+  "activity.delivered": "delivered",
+  "activity.soft_bounced": "deferred",
+  "activity.deferred": "deferred",
+  "activity.hard_bounced": "bounced",
+  "activity.suppressed": "bounced",
+  "activity.spam_complaint": "complained",
+  "activity.unsubscribed": "unsubscribed",
+  "activity.opened": "opened",
+  "activity.opened_unique": "opened",
+  "activity.clicked": "clicked",
+  "activity.clicked_unique": "clicked",
+});

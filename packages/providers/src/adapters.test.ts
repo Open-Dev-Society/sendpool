@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   type OutboundEmail,
@@ -370,199 +371,6 @@ describe("adapter sends", () => {
 
 describe("adapter webhooks", () => {
   const call = { providerId: "p", secrets: { apiKey: "k" }, config: {}, fetch };
-
-  it("parses provider payloads into one event vocabulary", async () => {
-    const first = async (value: ReturnType<ProviderAdapter["parseWebhook"]>) =>
-      (await value)[0];
-    expect(
-      await first(
-        resend.parseWebhook(
-          raw({
-            type: "email.bounced",
-            data: {
-              email_id: "1",
-              to: ["a@b.co"],
-              bounce: { type: "Permanent", message: "unknown" },
-            },
-          }),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "bounced",
-      suppress: true,
-      email: "a@b.co",
-    });
-    expect(
-      await first(
-        postmark.parseWebhook(
-          raw({
-            RecordType: "Bounce",
-            Type: "HardBounce",
-            MessageID: "pm",
-            Email: "a@b.co",
-            Description: "gone",
-          }),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "bounced",
-      suppress: true,
-    });
-    expect(
-      (
-        await first(
-          postmark.parseWebhook(
-            raw({
-              RecordType: "Bounce",
-              Type: "Transient",
-              MessageID: "pm",
-              Email: "a@b.co",
-            }),
-            call,
-          ),
-        )
-      )?.type,
-    ).toBe("deferred");
-    expect(
-      await first(
-        sendgrid.parseWebhook(
-          raw([
-            {
-              event: "spamreport",
-              email: "a@b.co",
-              sg_message_id: "sg.1",
-              timestamp: 1,
-            },
-          ]),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "complained",
-      suppress: true,
-    });
-    expect(
-      await first(
-        mailgun.parseWebhook(
-          raw({
-            "event-data": {
-              event: "failed",
-              severity: "permanent",
-              recipient: "a@b.co",
-              reason: "bounce",
-              message: { headers: { "message-id": "mg" } },
-            },
-          }),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "bounced",
-      suppress: true,
-    });
-    expect(
-      (
-        await first(
-          brevo.parseWebhook(
-            raw({ event: "hardBounce", email: "a@b.co", "message-id": "br" }),
-            call,
-          ),
-        )
-      )?.type,
-    ).toBe("bounced");
-    expect(
-      await first(
-        mailersend.parseWebhook(
-          raw({
-            type: "activity.soft_bounced",
-            data: { email: { id: "ms", recipient: { email: "a@b.co" } } },
-          }),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "deferred",
-      suppress: false,
-    });
-    expect(
-      (
-        await first(
-          smtp2go.parseWebhook(
-            raw({ event: "unsubscribe", rcpt: "a@b.co", email_id: "s" }),
-            call,
-          ),
-        )
-      )?.type,
-    ).toBe("unsubscribed");
-    expect(
-      (
-        await first(
-          mailjet.parseWebhook(
-            raw({ event: "unsub", email: "a@b.co", MessageID: 9 }),
-            call,
-          ),
-        )
-      )?.type,
-    ).toBe("unsubscribed");
-    expect(
-      (
-        await first(
-          mailtrap.parseWebhook(
-            raw({
-              events: [
-                { event: "delivery", email: "a@b.co", message_id: "mt" },
-              ],
-            }),
-            call,
-          ),
-        )
-      )?.type,
-    ).toBe("delivered");
-    expect(
-      await first(
-        elasticemail.parseWebhook(
-          raw({
-            status: "Error",
-            to: "a@b.co",
-            messageid: "ee",
-            category: "NoMailbox",
-          }),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "bounced",
-      suppress: true,
-    });
-    expect(
-      await first(
-        plunk.parseWebhook(
-          raw({
-            event: "email.bounce",
-            data: { email: "a@b.co", emailId: "pl" },
-          }),
-          call,
-        ),
-      ),
-    ).toMatchObject({
-      type: "bounced",
-      suppress: true,
-    });
-    await expect(
-      ses.parseWebhook(
-        raw({
-          notificationType: "Complaint",
-          mail: { messageId: "ses" },
-          complaint: { complainedRecipients: [{ emailAddress: "a@b.co" }] },
-        }),
-        call,
-      ),
-    ).resolves.toMatchObject([
-      { type: "complained", email: "a@b.co", suppress: true },
-    ]);
-  });
 
   it("parses and verifies Mandrill, SparkPost and ZeptoMail", async () => {
     const batch = JSON.stringify([
@@ -1200,6 +1008,226 @@ describe("webhook payloads copied from the official docs", () => {
       await confirm(other);
     await confirm(url);
     expect(visited).toEqual([url]);
+  });
+
+  const secret = "hunter2";
+  const signed = async (rawBody: string, header: string, key = secret) => ({
+    rawBody,
+    headers: {
+      [header]: createHmac("sha256", key).update(rawBody).digest("hex"),
+    },
+  });
+  const guarded = { ...call, secrets: { apiKey: "k", webhookSecret: secret } };
+
+  it("reads and verifies MailerSend", async () => {
+    const see = (name: string) => read(mailersend, example("mailersend", name));
+    const sent = await mailersend.send(
+      email,
+      ctx(
+        async () =>
+          new Response(null, {
+            status: 202,
+            headers: { "x-message-id": "6892766ae78995a317577aa1" },
+          }),
+      ),
+    );
+    const to = { ...sent, email: "test@mailersend.com" };
+    for (const [name, type, suppress] of [
+      ["delivered", "delivered", false],
+      ["hard_bounced", "bounced", true],
+      ["soft_bounced", "deferred", false],
+      ["deferred", "deferred", false],
+      ["spam_complaint", "complained", true],
+      ["unsubscribed", "unsubscribed", true],
+      ["clicked", "clicked", false],
+      // Its example is "on_hold", which isn't a bounce or a complaint.
+      ["suppressed", "bounced", false],
+    ] as const)
+      expect(await see(`activity.${name}`)).toMatchObject([
+        { ...to, type, suppress },
+      ]);
+    const held = example("mailersend", "activity.suppressed");
+    expect(
+      await read(mailersend, {
+        ...held,
+        data: { ...held.data, meta: { suppression_reason: "hard_bounced" } },
+      }),
+    ).toMatchObject([{ type: "bounced", suppress: true }]);
+
+    const { rawBody } = raw(example("mailersend", "activity.delivered"));
+    const test = raw(example("mailersend", "webhook.test")).rawBody;
+    const testKey = "test_Am3L1GuOIc4blLUuHqAPxxwkZaJyEk8G";
+    const verify = (input: { rawBody: string; headers: object }) =>
+      mailersend.verifyWebhook?.(input as never, guarded);
+    expect(await verify(await signed(rawBody, "signature"))).toBe(true);
+    expect(await verify(await signed(rawBody, "signature", "other"))).toBe(
+      false,
+    );
+    expect(await verify({ rawBody, headers: {} })).toBe(false);
+    // The printed test secret opens the door for the test request only.
+    expect(await verify(await signed(test, "signature", testKey))).toBe(true);
+    expect(await verify({ rawBody: test, headers: {} })).toBe(false);
+    expect(await verify(await signed(rawBody, "signature", testKey))).toBe(
+      false,
+    );
+    expect(await read(mailersend, JSON.parse(test))).toEqual([]);
+  });
+
+  it("reads and verifies Mailtrap", async () => {
+    const see = (name: string) => read(mailtrap, example("mailtrap", name));
+    const to = {
+      email: "receiver@example.com",
+      providerMessageId: "1df37d17-0286-4d8b-8edf-bc4ec5be86e6",
+      occurredAt: "2024-10-11T18:01:40.000Z",
+    };
+    for (const [name, type, suppress] of [
+      ["delivery", "delivered", false],
+      ["bounce", "bounced", true],
+      ["soft bounce", "deferred", false],
+      ["spam", "complained", true],
+      ["unsubscribe", "unsubscribed", true],
+      ["click", "clicked", false],
+      // "Your account has reached its daily sending limit."
+      ["suspension", "bounced", false],
+      // "Recipient in suppression list. Reason: unsubscription"
+      ["reject", "bounced", true],
+    ] as const)
+      expect(await see(name)).toMatchObject([{ ...to, type, suppress }]);
+
+    const lines = ["bounce", "soft bounce"]
+      .map((name) => JSON.stringify(example("mailtrap", name).events[0]))
+      .join("\n");
+    expect(
+      await mailtrap.parseWebhook({ rawBody: `${lines}\n`, headers: {} }, call),
+    ).toMatchObject([{ type: "bounced" }, { type: "deferred" }]);
+
+    const verify = (input: { rawBody: string; headers: object }) =>
+      mailtrap.verifyWebhook?.(input as never, guarded);
+    expect(await verify(await signed(lines, "mailtrap-signature"))).toBe(true);
+    expect(await verify(await signed(lines, "mailtrap-signature", "x"))).toBe(
+      false,
+    );
+    expect(await verify({ rawBody: lines, headers: {} })).toBe(false);
+  });
+
+  it("reads SMTP2GO", async () => {
+    // https://developers.smtp2go.com/docs/webhooks-overview lists the fields and shows no payload.
+    const see = (fields: Record<string, string>) =>
+      read(smtp2go, {
+        rcpt: "a@b.co",
+        email_id: "1er8bV-6Tw0Mi-7h",
+        ...fields,
+      });
+    const to = { email: "a@b.co", providerMessageId: "1er8bV-6Tw0Mi-7h" };
+    for (const [fields, type, suppress] of [
+      [{ event: "delivered" }, "delivered", false],
+      [{ event: "bounce", bounce: "hard" }, "bounced", true],
+      [{ event: "bounce", bounce: "soft" }, "deferred", false],
+      [{ event: "spam" }, "complained", true],
+      [{ event: "unsubscribe" }, "unsubscribed", true],
+      [{ event: "reject" }, "bounced", false],
+    ] as const)
+      expect(await see(fields)).toMatchObject([{ ...to, type, suppress }]);
+    for (const event of ["processed", "resubscribe", "sms_delivered"])
+      expect(await see({ event })).toEqual([]);
+    expect(
+      await smtp2go.parseWebhook(
+        {
+          rawBody: "event=bounce&bounce=hard&rcpt=a%40b.co&email_id=1",
+          headers: {},
+        },
+        call,
+      ),
+    ).toMatchObject([{ type: "bounced", suppress: true, email: "a@b.co" }]);
+  });
+
+  it("reads Mailjet", async () => {
+    const see = (name: string, change: object = {}) =>
+      read(mailjet, { ...example("mailjet", name), ...change });
+    for (const [name, type, suppress] of [
+      ["sent", "delivered", false],
+      ["bounce", "bounced", true],
+      ["blocked", "bounced", true],
+      ["spam", "complained", true],
+      ["unsub", "unsubscribed", true],
+      ["click", "clicked", false],
+    ] as const)
+      expect(await see(name)).toMatchObject([
+        { type, suppress, email: example("mailjet", name).email },
+      ]);
+    expect(await see("bounce", { hard_bounce: false })).toMatchObject([
+      { type: "deferred", suppress: false },
+    ]);
+    for (const error of [
+      "duplicate in campaign",
+      "content blocked",
+      "preblocked",
+    ])
+      expect(await see("blocked", { error })).toMatchObject([
+        { type: "bounced", suppress: false },
+      ]);
+
+    // The ids are past what a JavaScript number holds, and 1152921504606846977 is one of them.
+    const id = "1152921504606846977";
+    const recipient = (last: string) =>
+      `{"Email":"a@b.co","MessageUUID":"123","MessageID":${last},"MessageHref":"https://api.mailjet.com/v3/message/${last}"}`;
+    const sent = await mailjet.send(
+      email,
+      ctx(
+        async () =>
+          new Response(
+            `{"Messages":[{"Status":"success","To":[${recipient(id)}],"Cc":[${recipient("458")}],"Bcc":[]}]}`,
+          ),
+      ),
+    );
+    expect(sent).toEqual({ providerMessageId: id, messageIds: [id, "458"] });
+    expect(
+      await mailjet.parseWebhook(
+        {
+          rawBody: `[{"event":"sent","time":1433333949,"MessageID":${id},"email":"a@b.co"}]`,
+          headers: {},
+        },
+        call,
+      ),
+    ).toMatchObject([{ providerMessageId: id }]);
+  });
+
+  it("reads Plunk", async () => {
+    const payload = example("plunk", "default payload");
+    const see = (event: object, contact: object = {}) =>
+      read(plunk, {
+        ...payload,
+        contact: { ...payload.contact, ...contact },
+        event,
+      });
+    const to = {
+      email: "user@example.com",
+      providerMessageId: "ac32f08e-c6b9-45d3-9824-a73dff1e3bbf",
+    };
+    expect(await see(payload.event)).toMatchObject([
+      { ...to, type: "bounced", suppress: true },
+    ]);
+    for (const [name, type, suppress] of [
+      ["delivery", "delivered", false],
+      ["permanent bounce", "bounced", true],
+      ["transient bounce", "deferred", false],
+      ["complaint", "complained", true],
+      ["click", "clicked", false],
+    ] as const)
+      expect(await see(example("plunk", name))).toMatchObject([
+        { ...to, type, suppress },
+      ]);
+    const { bouncedAt: _, bounceType: __, ...base } = payload.event;
+    expect(await see({ ...base, suppressedByProvider: true })).toMatchObject([
+      { type: "bounced", suppress: true },
+    ]);
+    for (const event of [{}, { reason: "bounce" }])
+      expect(await see(event, { subscribed: false })).toMatchObject([
+        { type: "unsubscribed", suppress: true, email: to.email },
+      ]);
+    expect(await see({})).toEqual([]);
+    const segment = { segmentId: "seg_abc123", segmentName: "VIP Users" };
+    expect(await see(segment, { subscribed: false })).toEqual([]);
   });
 });
 
