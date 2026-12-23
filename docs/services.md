@@ -24,13 +24,15 @@ After you [turn on delivery tracking](delivery.md), Sendpool knows what happened
 - The key starts with `AKIA`.
 - Also needed: Secret access key, Region.
 - Before you pay or get approved: 200 emails a day. Sandbox ceiling only. Production quotas are account-specific. There is no reliable SES-specific monthly free quota on the current pricing page. ([source](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html), 22 December 2026)
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain and confirm one address.
+- On the service's own site: add the webhook.
 
 ### Postmark
 
 - Get the key: [account.postmarkapp.com](https://account.postmarkapp.com). Open your server, then API Tokens.
 - Free: 100 emails a month. Free Developer plan. The pricing page lists the daily email limit as unlimited. ([source](https://postmarkapp.com/pricing), 22 December 2026)
 - In Sendpool you can turn on delivery tracking.
+- On the service's own site: verify your domain.
 
 ### Mailgun
 
@@ -61,7 +63,7 @@ After you [turn on delivery tracking](delivery.md), Sendpool knows what happened
 - The key starts with `mlsn.`.
 - Free: 500 emails a month, 100 a day. Free plan, once MailerSend approves the account. The monthly figure is per 30-day period. ([source](https://www.mailersend.com/help/plans-features-and-limits), 22 December 2026)
 - Rule: MailerSend's terms forbid creating multiple accounts unless MailerSend allows it.
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain and turn on delivery tracking.
 
 ### SMTP2GO
 
@@ -69,7 +71,7 @@ After you [turn on delivery tracking](delivery.md), Sendpool knows what happened
 - The key starts with `api-`.
 - Free: 1,000 emails a month, 200 a day. Until a sender domain is verified there is also a 25 email per hour cap, which Sendpool does not track separately. ([source](https://developers.smtp2go.com/docs/rate-limiting), 22 December 2026)
 - Rule: SMTP2GO says businesses must not create more than 10 free-plan accounts.
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain and turn on delivery tracking.
 
 ### Mailjet
 
@@ -77,42 +79,42 @@ After you [turn on delivery tracking](delivery.md), Sendpool knows what happened
 - Also needed: Secret key.
 - Free: 6,000 emails a month, 200 a day. ([source](https://www.mailjet.com/pricing/), 22 December 2026)
 - Rule: Mailjet uses the Sinch acceptable use policy: one free account per platform without written consent.
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain, confirm one address and turn on delivery tracking.
 
 ### Mailtrap
 
 - Get the key: [mailtrap.io](https://mailtrap.io/api-tokens).
 - Free: 4,000 emails a month, 150 a day. Email Sending free plan. Inbound shares the monthly quota on Mailtrap's side. ([source](https://docs.mailtrap.io/account-and-organization/billing/plans), 22 December 2026)
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain and turn on delivery tracking.
 
 ### Elastic Email
 
 - Get the key: [app.elasticemail.com](https://app.elasticemail.com/marketing/settings/new/manage-api).
 - Free: 3,000 emails a month, 100 a day. Each attachment counts as one more email toward the daily 100 on Elastic Email's side. ([source](https://elasticemail.com/email-api-pricing), 22 December 2026)
 - Rule: Elastic Email allows only one account to receive free email credits.
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain and turn on delivery tracking.
 
 ### Plunk
 
 - Get the key: [next-app.useplunk.com](https://next-app.useplunk.com). Open Settings, then General, then API keys.
 - The key starts with `sk_`.
 - Free: 1,000 emails a month. Hosted free plan. Sends and inbound share the allowance. No daily cap was found on the official pages. ([source](https://docs.useplunk.com/billing), 22 December 2026)
-- Verify your domain and add the webhook on the service's own site.
+- On the service's own site: verify your domain and add the webhook.
 
 ### Mailchimp Transactional (Mandrill)
 
 - Get the key: [mandrillapp.com](https://mandrillapp.com/settings).
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain and turn on delivery tracking.
 
 ### SparkPost
 
 - Get the key: [app.sparkpost.com](https://app.sparkpost.com/account/api-keys).
-- Verify your domain and add the webhook on the service's own site.
+- In Sendpool you can verify a domain, confirm one address and turn on delivery tracking.
 
 ### Zoho ZeptoMail
 
 - Get the key: [cpaas.zoho.com](https://cpaas.zoho.com/). Open your Agent, then SMTP/API.
-- Verify your domain and add the webhook on the service's own site.
+- On the service's own site: verify your domain and add the webhook.
 
 ## Sending services over SMTP
 

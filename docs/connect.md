@@ -12,7 +12,7 @@ You need an account at the service. Sendpool sends with your key, on your plan.
 
 Sendpool checks the key before it saves it. A wrong key is refused. If the service can't be asked, the key is saved and the test email shows whether it works.
 
-A key that can only send is enough to send. To verify a domain or turn on delivery tracking from Sendpool, the key needs access to those too.
+A key that can only send is enough to send. To verify a domain or turn on delivery tracking from Sendpool, the key needs access to those too. See [what each key needs](api.md#setting-up-a-service).
 
 ## Any SMTP service
 

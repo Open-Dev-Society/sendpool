@@ -9,18 +9,16 @@ The service has to reach your Sendpool, so it needs a public https address. Set 
 1. Open the service, then its menu.
 2. Press **Turn on delivery tracking**.
 
-You can also do it right after a test email. The key needs access to the service's webhooks. [Services](services.md) says where this works.
+You can also do it right after a test email. The key needs access to the service's webhooks. [Services](services.md) says where this works, and for the others you can [set it up by hand](#set-it-up-by-hand).
 
 ## Set it up by hand
-
-For the other services:
 
 1. Open the service in Sendpool, then its menu, and press **Copy webhook URL**.
 2. Add that URL as a webhook on the service's own site, for delivered, bounced and spam events.
 3. If the service shows a signing key for the webhook, copy it. If it lets you add a header or a password, make up a long one.
 4. In Sendpool, open **Settings**, then **More settings**, and paste it in **Webhook secret**.
 
-A secret you made up can be sent as the header `X-Sendpool-Webhook-Secret`, as `Authorization: Bearer`, or as the password in the URL's login. Without a secret, anyone who knows the URL can report false bounces, so always set one.
+A secret you made up can be sent as the header `X-Sendpool-Webhook-Secret`, as `Authorization: Bearer`, or as the password in the URL's login. Without a secret, anyone who knows the URL can report false bounces, so always set one. The HTTP API page lists [which secret each service uses](api.md#webhooks-in).
 
 For Amazon SES, send the events to an SNS topic and subscribe the URL to it. Sendpool confirms the subscription.
 

@@ -167,6 +167,10 @@ function services(): string {
         addSender && "confirm one address",
         addWebhook && "turn on delivery tracking",
       ].filter(Boolean);
+      const elsewhere = [
+        !addDomain && "verify your domain",
+        !addWebhook && "add the webhook",
+      ].filter(Boolean);
       const more = [...entry.secretFields.slice(1), ...entry.configFields]
         .filter(({ required }) => required)
         .map(({ label }) => label);
@@ -178,9 +182,9 @@ function services(): string {
           more.length > 0 && `Also needed: ${more.join(", ")}.`,
           free(entry.preset),
           entry.tosNote && `Rule: ${entry.tosNote}`,
-          can.length > 0
-            ? `In Sendpool you can ${and(can as string[])}.`
-            : "Verify your domain and add the webhook on the service's own site.",
+          can.length > 0 && `In Sendpool you can ${and(can as string[])}.`,
+          elsewhere.length > 0 &&
+            `On the service's own site: ${and(elsewhere as string[])}.`,
         ]),
       ];
     }),

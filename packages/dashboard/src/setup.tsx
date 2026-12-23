@@ -38,7 +38,18 @@ export async function unverified(
     : null;
 }
 
-export async function track(provider: ProviderRecord) {
+const tracking = new Map<string, Promise<void>>();
+
+/** A second click waits for the first: two at once could register the webhook twice. */
+export function track(provider: ProviderRecord): Promise<void> {
+  const running =
+    tracking.get(provider.id) ??
+    turnOn(provider).finally(() => tracking.delete(provider.id));
+  tracking.set(provider.id, running);
+  return running;
+}
+
+async function turnOn(provider: ProviderRecord) {
   const answer = await api<{ supported: boolean; problem?: string }>(
     `${pathOf(provider)}/webhook`,
     { method: "POST" },
