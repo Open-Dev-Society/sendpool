@@ -147,6 +147,27 @@ export async function verifySvix(
   });
 }
 
+/** For services that sign the raw body with the webhook's own secret and send the hex of it. */
+export async function verifyHmacHex(
+  input: WebhookInput,
+  header: string,
+  secret: string,
+): Promise<boolean> {
+  const given = input.headers[header];
+  if (!given) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    utf8(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return timingSafeEqualString(
+    given.trim().toLowerCase(),
+    hex(await crypto.subtle.sign("HMAC", key, utf8(input.rawBody))),
+  );
+}
+
 /** SendGrid's "verification key": a P-256 public key as base64 SPKI. */
 export function isSendgridKey(secret: string | undefined): secret is string {
   return secret?.trim().startsWith("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD") ?? false;

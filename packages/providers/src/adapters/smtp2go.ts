@@ -7,17 +7,13 @@ import {
   asRecord,
   asString,
   event,
-  isSoft,
+  eventMap,
   parseJson,
   verifySharedSecret,
 } from "../webhook.ts";
 import { extra, plan, probe, requireKey, verified } from "./shared.ts";
 
-/**
- * https://developers.smtp2go.com/reference/send-standard-email
- * NOTE(unverified): the webhook object uses email_id / rcpt / bounce fields described in SMTP2GO's
- * webhook examples. It was not replayed from a live account.
- */
+/** https://developers.smtp2go.com/reference/send-standard-email */
 export const smtp2go: ProviderAdapter = {
   id: "smtp2go",
   async send(email, ctx) {
@@ -129,65 +125,38 @@ export const smtp2go: ProviderAdapter = {
   verifyWebhook(input, ctx) {
     return verifySharedSecret(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://developers.smtp2go.com/docs/webhooks-overview
+   * JSON or form fields, by the webhook's setting, with the same names.
+   */
   parseWebhook(input) {
-    const body = asRecord(parseJson(input.rawBody));
-    const name = asString(body.event)?.toLowerCase();
-    const email =
-      asString(body.rcpt) ?? asString(body.recipient) ?? asString(body.email);
-    const providerMessageId = asString(body.email_id);
-    const reason =
-      asString(body.bounce) ?? asString(body.message) ?? asString(body.reason);
-    const occurredAt = asString(body.time);
-    if (name === "delivered" || name === "processed") {
-      if (name === "processed") return [];
-      return [
-        event("delivered", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    }
-    if (name === "open")
-      return [
-        event("opened", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "click")
-      return [
-        event("clicked", {
-          providerMessageId,
-          email,
-          reason: asString(body.url),
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "bounce" || name === "reject") {
-      const soft = isSoft(reason);
-      return [
-        event(soft ? "deferred" : "bounced", {
-          providerMessageId,
-          email,
-          reason,
-          occurredAt,
-          suppress: !soft,
-        }),
-      ];
-    }
-    if (name === "spam")
-      return [
-        event("complained", { providerMessageId, email, reason, occurredAt }),
-      ];
-    if (name === "unsubscribe")
-      return [
-        event("unsubscribed", { providerMessageId, email, reason, occurredAt }),
-      ];
-    return [];
+    const body = asRecord(
+      parseJson(input.rawBody) ??
+        Object.fromEntries(new URLSearchParams(input.rawBody)),
+    );
+    const name = asString(body.event);
+    let type = smtp2goEvents.get(name);
+    if (!type) return [];
+    if (name === "bounce" && body.bounce === "soft") type = "deferred";
+    return [
+      event(type, {
+        providerMessageId: asString(body.email_id),
+        email: asString(body.rcpt),
+        reason: asString(body.message) ?? asString(body.context),
+        occurredAt: asString(body.time),
+        // A reject can also mean an unverified sender or a sandboxed key.
+        suppress: name === "reject" ? false : undefined,
+      }),
+    ];
   },
 };
+
+const smtp2goEvents = eventMap({
+  delivered: "delivered",
+  bounce: "bounced",
+  reject: "bounced",
+  spam: "complained",
+  unsubscribe: "unsubscribed",
+  open: "opened",
+  click: "clicked",
+});
