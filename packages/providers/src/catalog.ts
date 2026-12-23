@@ -19,6 +19,8 @@ export type CatalogEntry = {
    * dashboard's home page when the docs only describe the clicks from there.
    */
   keyUrl?: string;
+  /** What to open from keyUrl, in the service's own menu names. Absent when keyUrl is the exact page. */
+  keyPath?: string;
   /** What every new key starts with, only if the service's own docs show it. No two entries may clash. */
   keyPrefix?: string;
   secretFields: CatalogField[];
@@ -85,6 +87,7 @@ export const catalog: CatalogEntry[] = [
       "https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html",
     // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html
     keyUrl: "https://console.aws.amazon.com/iam/",
+    keyPath: "Open Users, pick a user, then Security credentials.",
     keyPrefix: "AKIA",
     secretFields: [
       {
@@ -124,8 +127,9 @@ export const catalog: CatalogEntry[] = [
     name: "Postmark",
     summary: "Server API token. Message stream defaults to outbound.",
     docsUrl: "https://postmarkapp.com/developer/api/email-api",
-    // Servers, a server, API Tokens: https://postmarkapp.com/support/article/1008-what-are-the-account-and-server-api-tokens
+    // https://postmarkapp.com/support/article/1008-what-are-the-account-and-server-api-tokens
     keyUrl: "https://account.postmarkapp.com",
+    keyPath: "Open your server, then API Tokens.",
     secretFields: [apiKey("server token"), webhook],
     configFields: [
       {
@@ -221,8 +225,9 @@ export const catalog: CatalogEntry[] = [
     summary:
       "Email API. A successful send returns 202 and an x-message-id header.",
     docsUrl: "https://developers.mailersend.com/api/v1/email",
-    // Pick a domain, then API tokens: https://www.mailersend.com/help/managing-api-tokens . Prefix: https://developers.mailersend.com/tools/cli
+    // https://www.mailersend.com/help/managing-api-tokens and https://developers.mailersend.com/tools/cli
     keyUrl: "https://app.mailersend.com/domains",
+    keyPath: "Open Developer Tools, then API tokens.",
     keyPrefix: "mlsn.",
     secretFields: [apiKey("mlsn...."), webhook],
     configFields: [],
@@ -241,8 +246,9 @@ export const catalog: CatalogEntry[] = [
     name: "SMTP2GO",
     summary: "Email API v3.",
     docsUrl: "https://developers.smtp2go.com/reference/send-standard-email",
-    // Sending, API Keys: https://developers.smtp2go.com/docs/getting-started
+    // https://developers.smtp2go.com/docs/getting-started
     keyUrl: "https://app.smtp2go.com/",
+    keyPath: "Open Sending, then API Keys.",
     keyPrefix: "api-",
     secretFields: [apiKey("api-..."), webhook],
     configFields: [],
@@ -328,8 +334,9 @@ export const catalog: CatalogEntry[] = [
     summary:
       "Hosted Plunk public API. cc and bcc are refused so they are not silently merged into To.",
     docsUrl: "https://docs.useplunk.com/api-reference/public-api/sendEmail",
-    // Settings, General, API keys: https://docs.useplunk.com/api-keys . New keys start sk_plunk_, older ones just sk_.
+    // https://docs.useplunk.com/api-keys . New keys start sk_plunk_, older ones just sk_.
     keyUrl: "https://next-app.useplunk.com",
+    keyPath: "Open Settings, then General, then API keys.",
     keyPrefix: "sk_",
     secretFields: [apiKey("sk_..."), webhook],
     configFields: [],
@@ -382,8 +389,9 @@ export const catalog: CatalogEntry[] = [
     summary:
       "Email API, now documented as Zoho CPaaS. Accounts outside the US data centre can use SMTP instead.",
     docsUrl: "https://www.zoho.com/cpaas/help/api/email-sending.html",
-    // Agents, SMTP/API, API Setup: https://www.zoho.com/cpaas/help/api/api-authentication.html
+    // https://www.zoho.com/cpaas/help/api/api-authentication.html
     keyUrl: "https://cpaas.zoho.com/",
+    keyPath: "Open your Agent, then SMTP/API.",
     secretFields: [apiKey("Zoho-enczapikey ..."), webhook],
     configFields: [
       {

@@ -11,6 +11,10 @@ export type SmtpService = {
   username: string;
   /** The provider's own page that states the host, port and TLS mode. */
   docsUrl: string;
+  /** Where a signed-in user gets this login: see CatalogEntry.keyUrl. */
+  keyUrl?: string;
+  /** What to open from there: see CatalogEntry.keyPath. */
+  keyPath?: string;
   /** When docsUrl was read. */
   asOf: string;
   /** Limits, terms or setup, only as the provider's own page states them. */
@@ -44,6 +48,9 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "An SMTP credential's username and password, not an API key.",
     docsUrl: "https://ahasend.com/docs/smtp.md",
+    // https://ahasend.com/docs/smtp/credentials
+    keyUrl: "https://dash.ahasend.com",
+    keyPath: "Open Credentials, then Create Credential.",
     asOf: AS_OF,
     preset: {
       monthly: 1000,
@@ -72,6 +79,8 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The word bird, and a bk_eu1_ API key.",
     docsUrl: "https://bird.com/en-ch/docs/guides/email/smtp",
+    // https://bird.com/docs/knowledge-base/account-security/api-keys
+    keyUrl: "https://bird.com/dashboard/w/api-keys",
     asOf: AS_OF,
     preset: {
       daily: 50,
@@ -90,6 +99,7 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The word bird, and a bk_us1_ API key.",
     docsUrl: "https://bird.com/en-ch/docs/guides/email/smtp",
+    keyUrl: "https://bird.com/dashboard/w/api-keys",
     asOf: AS_OF,
     preset: {
       daily: 50,
@@ -108,6 +118,8 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The word emailit, and an API key.",
     docsUrl: "https://emailit.com/docs/smtp/settings/",
+    keyUrl: "https://dash.emailit.com",
+    keyPath: "Open Email API, then API Keys.",
     asOf: AS_OF,
     preset: {
       daily: 100,
@@ -161,6 +173,7 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The SMTP username and password from the dashboard.",
     docsUrl: "https://www.inboxroad.com/help/sending-via-smtp/",
+    keyUrl: "https://app.inboxroad.com/dashboard/connect-smtp",
     asOf: AS_OF,
     preset: {
       monthly: 1000,
@@ -310,6 +323,8 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The SMTP user and its password.",
     docsUrl: "https://jetemail.com/docs/outbound/getting-started",
+    keyUrl: "https://dash.jetemail.com",
+    keyPath: "Open Outbound, then SMTP.",
     asOf: AS_OF,
     preset: {
       monthly: 3000,
@@ -327,6 +342,8 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The SMTP user and its password.",
     docsUrl: "https://jetemail.com/docs/outbound/getting-started",
+    keyUrl: "https://dash.jetemail.com",
+    keyPath: "Open Outbound, then SMTP.",
     asOf: AS_OF,
     preset: {
       monthly: 3000,
@@ -344,6 +361,8 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The word lettermint, and a project API token.",
     docsUrl: "https://lettermint.co/docs/guides/send-email-with-smtp.md",
+    keyUrl: "https://app.lettermint.co/projects",
+    keyPath: "Open your project, then API tokens, and turn on Enable SMTP.",
     asOf: AS_OF,
     preset: {
       monthly: 300,
@@ -361,6 +380,7 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The word lettr, and an API key.",
     docsUrl: "https://docs.lettr.com/quickstart/smtp/introduction",
+    keyUrl: "https://app.lettr.com/api-keys",
     asOf: AS_OF,
     preset: {
       daily: 100,
@@ -379,6 +399,9 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The SMTP account's address and password.",
     docsUrl: "https://maileroo.com/docs/smtp-relay/server-configuration",
+    // https://maileroo.com/docs/smtp-relay/authentication-details
+    keyUrl: "https://app.maileroo.com",
+    keyPath: "Open Domains, pick your domain, then SMTP Accounts.",
     asOf: AS_OF,
     preset: {
       monthly: 3000,
@@ -408,6 +431,9 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP username and password from Settings, Integrations.",
     docsUrl:
       "https://cpaasdocs.netcore.ai/docs/smtp-integration-with-netcore.md",
+    // The docs never link the dashboard, so this opens the guide.
+    keyUrl: "https://cpaasdocs.netcore.ai/docs/smtp-integration-with-netcore",
+    keyPath: "In your Netcore dashboard, open Settings, then Integrations.",
     asOf: AS_OF,
     preset: {
       daily: 100,
@@ -448,6 +474,9 @@ export const smtpServices: SmtpService[] = [
     username: "The SMTP login and password.",
     docsUrl:
       "https://sendpulse.com/knowledge-base/smtp/smtp-sendpulse-phpmailer",
+    // https://sendpulse.com/knowledge-base/smtp/smtp-sendpulse-phpmailer
+    keyUrl: "https://login.sendpulse.com/smtp/",
+    keyPath: "Open SMTP, Settings, General, then Create SMTP password.",
     asOf: AS_OF,
     preset: {
       monthly: 12000,
@@ -522,6 +551,9 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The Consumer Key, and the Consumer Secret.",
     docsUrl: "https://serversmtp.com/docs/get-started/smtp-configuration",
+    // https://serversmtp.com/docs/get-started/api-keys
+    keyUrl: "https://dashboard.serversmtp.com",
+    keyPath: "Open Settings, Integrations, then API Keys.",
     asOf: AS_OF,
     preset: {
       daily: 200,
@@ -539,6 +571,8 @@ export const smtpServices: SmtpService[] = [
     security: "starttls",
     username: "The Consumer Key, and the Consumer Secret.",
     docsUrl: "https://serversmtp.com/docs/get-started/smtp-configuration",
+    keyUrl: "https://dashboard.serversmtp.com",
+    keyPath: "Open Settings, Integrations, then API Keys.",
     asOf: AS_OF,
     preset: {
       daily: 200,
@@ -724,6 +758,11 @@ export const smtpServices: SmtpService[] = [
     username: "SMTP credentials generated for your OCI user.",
     docsUrl:
       "https://docs.oracle.com/en-us/iaas/Content/Email/Tasks/configuresmtpconnection.htm",
+    // No page that was read links the console, so this opens the guide.
+    keyUrl:
+      "https://docs.oracle.com/en-us/iaas/Content/Email/Reference/gettingstarted_topic-create-smtp-credentials.htm",
+    keyPath:
+      "In the Oracle Cloud Console, open Profile, User settings, Saved passwords, then SMTP credentials.",
     asOf: AS_OF,
     note: "The console shows your region's public endpoint under SMTP sending information.",
     preset: {
@@ -744,6 +783,9 @@ export const smtpServices: SmtpService[] = [
     username: "The Project ID, and the secret key of an API key.",
     docsUrl:
       "https://www.scaleway.com/en/docs/transactional-email/reference-content/smtp-configuration/",
+    // https://github.com/scaleway/docs-content/blob/main/pages/iam/credentials/create-api-keys.mdx
+    keyUrl: "https://console.scaleway.com",
+    keyPath: "Open IAM & API keys, then API keys.",
     asOf: AS_OF,
     preset: {
       monthly: 300,
@@ -795,6 +837,9 @@ export const smtpServices: SmtpService[] = [
     username: "The API key's ID, and its secret part.",
     docsUrl:
       "https://docs.yandex.cloud/int/en/postbox/operations/send-email.md",
+    // https://docs.yandex.cloud/int/en/iam/operations/authentication/manage-api-keys
+    keyUrl: "https://console.yandex.cloud/link/iam",
+    keyPath: "Open Service accounts, pick the account, then API keys.",
     asOf: AS_OF,
     preset: {
       monthly: 2000,
