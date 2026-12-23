@@ -70,6 +70,21 @@ export const elasticemail: ProviderAdapter = {
       }),
       fetch: ctx.fetch,
       timeoutMs: ctx.timeoutMs,
+    }).catch((error: unknown) => {
+      // Elastic Email answers a wrong or expired key with 400, not 401.
+      if (
+        error instanceof ProviderSendError &&
+        error.status === 400 &&
+        /api ?key/i.test(error.message)
+      )
+        throw new ProviderSendError(
+          error.message,
+          ctx.providerId,
+          true,
+          "auth",
+          400,
+        );
+      throw error;
     });
     const body = asRecord(result.json);
     const messageId = asString(body.MessageID) ?? asString(body.TransactionID);

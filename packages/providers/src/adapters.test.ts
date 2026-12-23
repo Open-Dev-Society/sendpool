@@ -204,6 +204,17 @@ describe("adapter sends", () => {
     expect(seen.headers["x-elasticemail-apikey"]).toBe("key");
   });
 
+  // The live API's own answer to a bad key. Anything but "auth" would stop failover.
+  it("reads Elastic Email's 400 for a bad key as a bad key", async () => {
+    await expect(
+      capture(
+        elasticemail,
+        new Response('{"Error":"APIKey Expired"}', { status: 400 }),
+        {},
+      ),
+    ).rejects.toMatchObject({ kind: "auth", retryable: true });
+  });
+
   it("calls Plunk and refuses to hide cc", async () => {
     const plain: OutboundEmail = { ...email, cc: [], bcc: [] };
     const seen = await capture(
