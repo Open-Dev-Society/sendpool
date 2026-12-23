@@ -14,6 +14,13 @@ export type CatalogEntry = {
   name: string;
   summary: string;
   docsUrl: string;
+  /**
+   * Where a signed-in user creates the key, as linked from the service's own docs. The
+   * dashboard's home page when the docs only describe the clicks from there.
+   */
+  keyUrl?: string;
+  /** What every new key starts with, only if the service's own docs show it. No two entries may clash. */
+  keyPrefix?: string;
   secretFields: CatalogField[];
   configFields: CatalogField[];
   /** Only set when an official page, last read 22 December 2026, restricts extra accounts or bypassing limits. */
@@ -54,6 +61,9 @@ export const catalog: CatalogEntry[] = [
     name: "Resend",
     summary: "Transactional email. The Sendpool send API matches this shape.",
     docsUrl: "https://resend.com/docs/api-reference/emails/send-email",
+    // https://resend.com/docs/api-reference/errors
+    keyUrl: "https://resend.com/api-keys",
+    keyPrefix: "re_",
     secretFields: [apiKey("re_..."), webhook],
     configFields: [],
     tosNote:
@@ -73,6 +83,9 @@ export const catalog: CatalogEntry[] = [
     summary: "SES API v2 SendEmail, signed with AWS Signature Version 4.",
     docsUrl:
       "https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html",
+    // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html
+    keyUrl: "https://console.aws.amazon.com/iam/",
+    keyPrefix: "AKIA",
     secretFields: [
       {
         key: "apiKey",
@@ -111,6 +124,8 @@ export const catalog: CatalogEntry[] = [
     name: "Postmark",
     summary: "Server API token. Message stream defaults to outbound.",
     docsUrl: "https://postmarkapp.com/developer/api/email-api",
+    // Servers, a server, API Tokens: https://postmarkapp.com/support/article/1008-what-are-the-account-and-server-api-tokens
+    keyUrl: "https://account.postmarkapp.com",
     secretFields: [apiKey("server token"), webhook],
     configFields: [
       {
@@ -132,6 +147,8 @@ export const catalog: CatalogEntry[] = [
     summary: "Messages API. Use the EU region if the domain lives in the EU.",
     docsUrl:
       "https://documentation.mailgun.com/docs/mailgun/api-reference/openapi-final/tag/Messages/",
+    // https://github.com/mailgun/mailgun-mcp-server
+    keyUrl: "https://app.mailgun.com/settings/api_security",
     secretFields: [apiKey("key-..."), webhook],
     configFields: [
       {
@@ -166,6 +183,9 @@ export const catalog: CatalogEntry[] = [
       "Mail Send v3. The free plan is a 60-day trial, not a permanent allowance.",
     docsUrl:
       "https://www.twilio.com/docs/sendgrid/api-reference/mail-send/mail-send",
+    // https://www.twilio.com/docs/verify/email
+    keyUrl: "https://app.sendgrid.com/settings/api_keys",
+    keyPrefix: "SG.",
     secretFields: [apiKey("SG...."), webhook],
     configFields: [],
     tosNote:
@@ -183,6 +203,9 @@ export const catalog: CatalogEntry[] = [
     name: "Brevo",
     summary: "Transactional SMTP API.",
     docsUrl: "https://developers.brevo.com/reference/sendtransacemail",
+    // https://developers.brevo.com/docs/v0-integration
+    keyUrl: "https://app.brevo.com/settings/keys/api",
+    keyPrefix: "xkeysib-",
     secretFields: [apiKey("xkeysib-..."), webhook],
     configFields: [],
     preset: {
@@ -198,6 +221,9 @@ export const catalog: CatalogEntry[] = [
     summary:
       "Email API. A successful send returns 202 and an x-message-id header.",
     docsUrl: "https://developers.mailersend.com/api/v1/email",
+    // Pick a domain, then API tokens: https://www.mailersend.com/help/managing-api-tokens . Prefix: https://developers.mailersend.com/tools/cli
+    keyUrl: "https://app.mailersend.com/domains",
+    keyPrefix: "mlsn.",
     secretFields: [apiKey("mlsn...."), webhook],
     configFields: [],
     tosNote:
@@ -215,6 +241,9 @@ export const catalog: CatalogEntry[] = [
     name: "SMTP2GO",
     summary: "Email API v3.",
     docsUrl: "https://developers.smtp2go.com/reference/send-standard-email",
+    // Sending, API Keys: https://developers.smtp2go.com/docs/getting-started
+    keyUrl: "https://app.smtp2go.com/",
+    keyPrefix: "api-",
     secretFields: [apiKey("api-..."), webhook],
     configFields: [],
     tosNote:
@@ -232,6 +261,7 @@ export const catalog: CatalogEntry[] = [
     name: "Mailjet",
     summary: "Send API v3.1. Needs both the public key and the secret key.",
     docsUrl: "https://dev.mailjet.com/email/guides/send-api-v31/",
+    keyUrl: "https://app.mailjet.com/account/apikeys",
     secretFields: [
       { key: "apiKey", label: "API key", required: true },
       { key: "apiSecret", label: "Secret key", required: true },
@@ -255,6 +285,7 @@ export const catalog: CatalogEntry[] = [
       "Email Sending transactional stream. Point base URL at the bulk host for the bulk stream.",
     docsUrl:
       "https://docs.mailtrap.io/developers/email-sending/transactional/send-transactional-email",
+    keyUrl: "https://mailtrap.io/api-tokens",
     secretFields: [apiKey("token"), webhook],
     configFields: [
       {
@@ -277,6 +308,8 @@ export const catalog: CatalogEntry[] = [
     name: "Elastic Email",
     summary: "REST API v4 transactional endpoint.",
     docsUrl: "https://elasticemail.com/developers/api-documentation/rest-api",
+    // https://docs.elasticemail.com/docs/create-api-key
+    keyUrl: "https://app.elasticemail.com/marketing/settings/new/manage-api",
     secretFields: [apiKey("..."), webhook],
     configFields: [],
     tosNote:
@@ -295,6 +328,9 @@ export const catalog: CatalogEntry[] = [
     summary:
       "Hosted Plunk public API. cc and bcc are refused so they are not silently merged into To.",
     docsUrl: "https://docs.useplunk.com/api-reference/public-api/sendEmail",
+    // Settings, General, API keys: https://docs.useplunk.com/api-keys . New keys start sk_plunk_, older ones just sk_.
+    keyUrl: "https://next-app.useplunk.com",
+    keyPrefix: "sk_",
     secretFields: [apiKey("sk_..."), webhook],
     configFields: [],
     preset: {
@@ -309,6 +345,8 @@ export const catalog: CatalogEntry[] = [
     name: "Mailchimp Transactional (Mandrill)",
     summary: "Messages API. Each recipient gets its own message id.",
     docsUrl: "https://mailchimp.com/developer/transactional/api/messages/send/",
+    // NOTE: the "md-" in the placeholder is not on any official page that was read, so there is no keyPrefix.
+    keyUrl: "https://mandrillapp.com/settings",
     secretFields: [apiKey("md-..."), webhook],
     configFields: [
       {
@@ -324,6 +362,8 @@ export const catalog: CatalogEntry[] = [
     name: "SparkPost",
     summary: "Transmissions API. Pick the region the account was opened in.",
     docsUrl: "https://developers.sparkpost.com/api/transmissions/",
+    // https://developers.sparkpost.com/api/ . EU accounts: app.eu.sparkpost.com
+    keyUrl: "https://app.sparkpost.com/account/api-keys",
     secretFields: [apiKey("API key"), webhook],
     configFields: [
       {
@@ -342,6 +382,8 @@ export const catalog: CatalogEntry[] = [
     summary:
       "Email API, now documented as Zoho CPaaS. Accounts outside the US data centre can use SMTP instead.",
     docsUrl: "https://www.zoho.com/cpaas/help/api/email-sending.html",
+    // Agents, SMTP/API, API Setup: https://www.zoho.com/cpaas/help/api/api-authentication.html
+    keyUrl: "https://cpaas.zoho.com/",
     secretFields: [apiKey("Zoho-enczapikey ..."), webhook],
     configFields: [
       {
