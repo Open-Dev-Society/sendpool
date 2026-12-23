@@ -9,7 +9,9 @@ export {
   SetupError,
   type SetupSender,
   type WebhookSetup,
+  isMailboxDomain,
   parseDomain,
+  parseEmail,
 } from "./shared.ts";
 
 const services: Record<string, ServiceSetup> = { resend, brevo };

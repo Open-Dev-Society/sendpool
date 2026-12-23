@@ -119,9 +119,46 @@ The price of a send is stored when the provider accepts it, so editing a price l
 - `unknown`: Sendpool couldn't tell. The service has no read-only call, the key may send but not read (normal for sending-only keys), or the service didn't answer. ZeptoMail is always `unknown`. Mailgun and SparkPost answer `ok` or `unknown` but never 422, because they give a wrong key and a limited key the same answer.
 - HTTP 422 with a message such as `Resend says this API key is wrong.`: the service refused the key. Invalid settings also answer 422, as they do on save.
 
+## Setting up a service
+
+Sendpool can do the two steps that otherwise need the service's own site: verifying where you send from, and registering the webhook. These calls act on your account there, so they only run when you call them. They never delete or edit anything. Whatever a service can't do through its API answers 200 with `{ "supported": false }`.
+
+| Method | Path | Body | Answer |
+| --- | --- | --- | --- |
+| GET | `/v1/providers/:id/domains` | | `{ "supported": true, "senders": false, "data": [domain] }` |
+| POST | `/v1/providers/:id/domains` | `{ "name": "example.com" }` | `{ "supported": true, "domain": domain }` |
+| POST | `/v1/providers/:id/domains/:name/verify` | | `{ "supported": true, "domain": domain }` |
+| POST | `/v1/providers/:id/senders` | `{ "email": "you@example.com" }` | `{ "supported": true, "sender": sender }` |
+| POST | `/v1/providers/:id/senders/:email/confirm` | `{ "code": "123456" }` | `{ "supported": true, "sender": sender }` |
+| POST | `/v1/providers/:id/webhook` | | `{ "supported": true, "url": "https://…", "existing": false }` |
+
+A domain:
+
+```json
+{
+  "name": "example.com",
+  "verified": false,
+  "records": [
+    { "type": "MX", "name": "send.example.com", "value": "feedback-smtp.us-east-1.amazonses.com", "priority": 10, "ok": false },
+    { "type": "TXT", "name": "resend._domainkey.example.com", "value": "p=MIGf…", "ok": true }
+  ]
+}
+```
+
+- Record names are always the full name, domain included, without a dot at the end. If your DNS editor adds the domain by itself, paste only the part before it.
+- `ok` is whether the service has found that record. It is left out when the service doesn't say.
+- The list has no records for domains that are verified. Adding a domain that is there already changes nothing and returns it with its records.
+- Some services check DNS in the background, so read the domains again a little later if the first answer isn't verified yet.
+
+`senders` in the list says whether the service can verify one address by email instead, with no DNS. A sender is `{ "email", "verified", "confirm" }`. `confirm` is `code` when the service emails a code to send to `/confirm`, or `link` when the person has to open a link in that email. For a link, post the address again to read `verified`.
+
+The webhook needs `SENDPOOL_PUBLIC_URL` to be an https address, or it answers 422. It is registered for the events Sendpool understands, and its secret is saved with the service and never returned. If the URL is registered there already, `existing` is true and nothing is created. `problem` then says what to change by hand, if anything.
+
+Errors have a sentence you can show as it is. `name` is `wrong_key`, `no_permission` (such as a sending-only key), `refused`, or `validation_error` with HTTP 422, `not_found` with 404, and `unavailable` with 503.
+
 ## Webhooks in
 
-Point a provider at `POST /hooks/providers/<provider id>`.
+`POST /v1/providers/:id/webhook` registers this for you where the [service allows it](#setting-up-a-service). To do it by hand, point the service at `POST /hooks/providers/<provider id>`.
 
 Resend: set the provider webhook secret to the `whsec_…` signing secret. Mailgun: set it to the HTTP webhook signing key. Everyone else: set a shared secret and send it as `X-Sendpool-Webhook-Secret`, `Authorization: Bearer <secret>`, or HTTP basic auth (the password is the secret). Postmark can use the basic-auth fields in its webhook settings.
 
@@ -161,6 +198,7 @@ Header `X-Sendpool-Signature` is `t=<unix>,v1=<hex>`. The hex is HMAC-SHA256 of 
 | GET | `/v1/savings?days=30` | What sends cost against using only your first provider. See [Cost](#cost) |
 | GET, POST | `/v1/providers` | List or connect. Secrets are write-only. Takes `includedMonthly` and `costPerThousand`. |
 | POST | `/v1/providers/check` | Test a key before saving it. See [Checking a key](#checking-a-key). |
+| GET, POST | `/v1/providers/:id/domains` and more | See [Setting up a service](#setting-up-a-service). |
 | PATCH, DELETE | `/v1/providers/:id` | Update or remove. An empty secret field keeps the saved value. |
 | GET, POST | `/v1/routes` | List or create |
 | PATCH, DELETE | `/v1/routes/:id` | Update or delete |
