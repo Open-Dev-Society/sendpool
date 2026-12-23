@@ -7,6 +7,7 @@ import { ProviderSettings, TestSend } from "./forms.tsx";
 import { Avatar } from "./logos.tsx";
 import { Log, useList, useMore, useSearch } from "./pages.tsx";
 import { isCooling } from "./routing.ts";
+import { track } from "./setup.tsx";
 import { ServiceTable } from "./table.tsx";
 import {
   Bar,
@@ -111,6 +112,12 @@ export function ServicePage(props: Shell & { provider: ProviderRecord }) {
     ...(provider.kind === "smtp"
       ? []
       : [
+          {
+            label: "Turn on delivery tracking",
+            icon: "hook" as const,
+            onSelect: () =>
+              run(() => track(provider), "Delivery tracking is on"),
+          },
           {
             label: "Copy webhook URL",
             icon: "copy" as const,

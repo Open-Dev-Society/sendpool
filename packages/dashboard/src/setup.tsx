@@ -1,0 +1,302 @@
+import { type FormEvent, useState } from "react";
+import { type ProviderRecord, api } from "./api.ts";
+import { Field, Icon, text } from "./ui.tsx";
+
+type Domain = {
+  name: string;
+  verified: boolean;
+  records: {
+    type: string;
+    name: string;
+    value: string;
+    priority?: number;
+    ok?: boolean;
+  }[];
+};
+type Sender = { email: string; verified: boolean; confirm: "code" | "link" };
+export type Senders =
+  | { supported: false }
+  | { supported: true; senders: boolean; data: Domain[] };
+
+const pathOf = (provider: ProviderRecord) =>
+  `/v1/providers/${encodeURIComponent(provider.id)}`;
+
+/** The domains a service knows, or null when this step has nothing to do there. */
+export async function unverified(
+  provider: ProviderRecord,
+): Promise<(Senders & { supported: true }) | null> {
+  if (provider.kind === "smtp" || provider.kind === "mock") return null;
+  // A key that may not read this can still send, so a refusal is not a no.
+  const found = await api<Senders>(`${pathOf(provider)}/domains`).catch(
+    () => null,
+  );
+  return found?.supported && !found.data.some((domain) => domain.verified)
+    ? found
+    : null;
+}
+
+export async function track(provider: ProviderRecord) {
+  const answer = await api<{ supported: boolean; problem?: string }>(
+    `${pathOf(provider)}/webhook`,
+    { method: "POST" },
+  );
+  if (!answer.supported)
+    throw new Error(
+      `${provider.name} can't turn this on from here. Copy the webhook URL and add it there.`,
+    );
+  if (answer.problem) throw new Error(answer.problem);
+}
+
+/** Shown only when a service has no verified address or domain to send from. */
+export function Verify({
+  provider,
+  known,
+  onReady,
+  onSkip,
+}: {
+  provider: ProviderRecord;
+  known: Senders & { supported: true };
+  onReady: (from: string) => void;
+  onSkip: () => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [domain, setDomain] = useState<Domain | null>(known.data[0] ?? null);
+  const [sender, setSender] = useState<Sender | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  /** Nothing went wrong, it just isn't there yet. */
+  const [notYet, setNotYet] = useState("");
+  const base = pathOf(provider);
+
+  const attempt = async (task: () => Promise<string | undefined>) => {
+    if (busy) return;
+    setBusy(true);
+    setProblem("");
+    setNotYet("");
+    try {
+      setNotYet((await task()) ?? "");
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : "Request failed.");
+    }
+    setBusy(false);
+  };
+  const askSender = async () => {
+    const answer = await api<{ sender: Sender }>(`${base}/senders`, {
+      method: "POST",
+      body: { email },
+    });
+    if (answer.sender.verified) onReady(email);
+    else setSender(answer.sender);
+    return answer.sender.verified;
+  };
+  const showRecords = async () => {
+    const name = email.split("@").pop() ?? "";
+    const answer = await api<{ domain: Domain }>(`${base}/domains`, {
+      method: "POST",
+      body: { name },
+    });
+    if (answer.domain.verified) onReady(email);
+    else setDomain(answer.domain);
+  };
+  const checkRecords = async (name: string) => {
+    let now = (
+      await api<{ domain: Domain }>(
+        `${base}/domains/${encodeURIComponent(name)}/verify`,
+        { method: "POST" },
+      )
+    ).domain;
+    // Some services look the records up after they have answered.
+    for (let tries = 0; !now.verified && tries < 3; tries++) {
+      await new Promise((done) => setTimeout(done, 2000));
+      const list = await api<Senders>(`${base}/domains`);
+      now =
+        (list.supported && list.data.find((item) => item.name === name)) || now;
+    }
+    if (now.verified) {
+      onReady(email.endsWith(`@${name}`) ? email : `hello@${name}`);
+      return;
+    }
+    if (now.records.length) setDomain(now);
+    return "Not found yet. New records can take a few hours to show up.";
+  };
+
+  const trouble =
+    problem || notYet ? (
+      <p className={problem ? "notice bad" : "notice"} role="alert">
+        {problem || notYet}
+      </p>
+    ) : null;
+  const skip = (
+    <button type="button" className="link" onClick={onSkip}>
+      Skip
+    </button>
+  );
+
+  if (domain)
+    return (
+      <div className="fields">
+        <p className="full">
+          Add these DNS records where you manage <b>{domain.name}</b>.
+        </p>
+        <ul className="records full">
+          {domain.records.map((record) => (
+            <li key={`${record.type} ${record.name} ${record.value}`}>
+              <strong>
+                {record.type}
+                {record.ok ? <Icon name="check" /> : null}
+                {record.ok ? <span className="sr">Found</span> : null}
+              </strong>
+              <Copy label="Name" value={record.name} />
+              <Copy label="Value" value={record.value} />
+              {record.priority === undefined ? null : (
+                <Copy label="Priority" value={String(record.priority)} />
+              )}
+            </li>
+          ))}
+        </ul>
+        {trouble}
+        <div className="actions full">
+          {skip}
+          <button
+            type="button"
+            onClick={() => {
+              setDomain(null);
+              setProblem("");
+              setNotYet("");
+            }}
+          >
+            Use another address
+          </button>
+          <button
+            type="button"
+            className="primary"
+            aria-disabled={busy}
+            onClick={() => attempt(() => checkRecords(domain.name))}
+          >
+            {busy ? "Checking" : "Check records"}
+          </button>
+        </div>
+      </div>
+    );
+
+  if (sender)
+    return (
+      <form
+        key="confirm"
+        className="fields"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const code = text(new FormData(event.currentTarget).get("code"));
+          attempt(async () => {
+            if (sender.confirm === "link")
+              return (await askSender())
+                ? undefined
+                : "Not confirmed yet. Open the link in that email first.";
+            const answer = await api<{ sender: Sender }>(
+              `${base}/senders/${encodeURIComponent(sender.email)}/confirm`,
+              { method: "POST", body: { code } },
+            );
+            if (!answer.sender.verified) return "That code didn't work.";
+            onReady(sender.email);
+          });
+        }}
+      >
+        <p className="full">
+          {provider.name} sent an email to <b>{sender.email}</b>.
+          {sender.confirm === "link" ? " Open the link in it." : ""}
+        </p>
+        {sender.confirm === "code" ? (
+          <Field label="Code from the email" full>
+            <input
+              name="code"
+              required
+              inputMode="numeric"
+              autoComplete="one-time-code"
+            />
+          </Field>
+        ) : null}
+        {trouble}
+        <div className="actions full">
+          {skip}
+          <button
+            type="button"
+            onClick={() => {
+              setSender(null);
+              setProblem("");
+              setNotYet("");
+            }}
+          >
+            Back
+          </button>
+          <button type="submit" className="primary" aria-disabled={busy}>
+            {busy ? "Checking" : "Confirm address"}
+          </button>
+        </div>
+      </form>
+    );
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    const dns = !known.senders || submitter?.getAttribute("value") === "domain";
+    attempt(async () => {
+      await (dns ? showRecords() : askSender());
+      return undefined;
+    });
+  };
+  return (
+    <form key="ask" className="fields" onSubmit={submit}>
+      <p className="full">
+        {provider.name} has to confirm that the address is yours.
+      </p>
+      <Field label="Address to send from" full>
+        <input
+          type="email"
+          required
+          placeholder="hello@example.com"
+          value={email}
+          onChange={(event) => setEmail(event.target.value.trim())}
+        />
+      </Field>
+      {trouble}
+      <div className="actions full">
+        {skip}
+        {known.senders ? (
+          <button type="submit" value="domain" aria-disabled={busy}>
+            Verify the whole domain
+          </button>
+        ) : null}
+        <button type="submit" className="primary" aria-disabled={busy}>
+          {busy
+            ? "Asking"
+            : known.senders
+              ? "Email me a confirmation"
+              : "Show DNS records"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Copy({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      title={value}
+      aria-label={`Copy ${label.toLowerCase()} ${value}`}
+      onClick={async () => {
+        await navigator.clipboard.writeText(value);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      <small>{label}</small>
+      <code>{value}</code>
+      <Icon name={copied ? "check" : "copy"} />
+      <span className="sr" aria-live="polite">
+        {copied ? "Copied" : ""}
+      </span>
+    </button>
+  );
+}

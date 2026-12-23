@@ -6,7 +6,8 @@
   "description": "Email provider adapters for Sendpool. HTTP or SMTP, no provider SDKs.",
   "exports": {
     ".": "./src/index.ts",
-    "./catalog": "./src/catalog.ts"
+    "./catalog": "./src/catalog.ts",
+    "./setup": "./src/setup/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
