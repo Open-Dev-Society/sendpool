@@ -125,7 +125,7 @@ Sendpool can do the two steps that otherwise need the service's own site: verify
 
 | Method | Path | Body | Answer |
 | --- | --- | --- | --- |
-| GET | `/v1/providers/:id/domains` | | `{ "supported": true, "senders": false, "data": [domain] }` |
+| GET | `/v1/providers/:id/domains` | | `{ "supported": true, "senders": false, "addresses": [], "data": [domain] }` |
 | POST | `/v1/providers/:id/domains` | `{ "name": "example.com" }` | `{ "supported": true, "domain": domain }` |
 | POST | `/v1/providers/:id/domains/:name/verify` | | `{ "supported": true, "domain": domain }` |
 | POST | `/v1/providers/:id/senders` | `{ "email": "you@example.com" }` | `{ "supported": true, "sender": sender }` |
@@ -153,7 +153,7 @@ A domain:
 - `note`, when present, says what else the service is waiting for.
 - Some services check DNS in the background, so read the domains again a little later if the first answer isn't verified yet.
 
-`senders` in the list says whether the service can verify one address by email instead, with no DNS. A sender is `{ "email", "verified", "confirm" }`. `confirm` is `code` when the service emails a code to send to `/confirm`, or `link` when the person has to open a link in that email. For a link, post the address again to read `verified`.
+`addresses` holds single addresses the service has confirmed already, or `null` when it wouldn't say. `senders` in the list says whether the service can verify one address by email instead, with no DNS. A sender is `{ "email", "verified", "confirm" }`. `confirm` is `code` when the service emails a code to send to `/confirm`, or `link` when the person has to open a link in that email. For a link, post the address again to read `verified`.
 
 The webhook needs `SENDPOOL_PUBLIC_URL` to be an https address, or it answers 422. It is registered for the events Sendpool understands, and its secret is saved with the service and never returned. If the URL is registered there already, `existing` is true and nothing is created. `problem`, when present, says what is left to do by hand.
 

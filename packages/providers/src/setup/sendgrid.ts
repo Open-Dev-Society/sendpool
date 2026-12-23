@@ -80,7 +80,10 @@ async function find(ctx: ProviderCallContext, name: string) {
 }
 
 /** https://www.twilio.com/docs/sendgrid/api-reference/sender-verification/get-all-verified-senders */
-async function findSender(ctx: ProviderCallContext, email: string) {
+async function findSender(
+  ctx: ProviderCallContext,
+  wanted: (item: Record<string, unknown>) => boolean,
+) {
   let after = "";
   for (;;) {
     const { results } = asRecord(
@@ -90,9 +93,7 @@ async function findSender(ctx: ProviderCallContext, email: string) {
       ),
     );
     const page = list(results);
-    const match = page.find(
-      (item) => asString(item.from_email)?.toLowerCase() === email,
-    );
+    const match = page.find(wanted);
     const last = asString(page.at(-1)?.id);
     if (match || page.length < 50 || !last) return match;
     after = `&lastSeenID=${encodeURIComponent(last)}`;
@@ -121,9 +122,17 @@ export const sendgrid: ServiceSetup = {
     await call("POST", `${path}/validate`);
     return shape(await call("GET", path));
   },
+  /** The first one is enough to send from. */
+  async senders(ctx) {
+    const one = await findSender(ctx, ({ verified }) => verified === true);
+    return [asString(one?.from_email) ?? []].flat();
+  },
   /** https://www.twilio.com/docs/sendgrid/api-reference/sender-verification/create-verified-sender-request */
   async addSender(ctx, email) {
-    const there = await findSender(ctx, email);
+    const there = await findSender(
+      ctx,
+      (item) => asString(item.from_email)?.toLowerCase() === email,
+    );
     if (!there)
       await caller(ctx, service)("POST", "/v3/verified_senders", {
         nickname: email,

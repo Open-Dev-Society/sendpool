@@ -122,6 +122,12 @@ export const mailjet: ServiceSetup = {
       await dnsOf(ctx, name),
     );
   },
+  async senders(ctx) {
+    return (await senders(ctx))
+      .filter(({ Status }) => Status === "Active")
+      .flatMap(({ Email }) => asString(Email) ?? [])
+      .filter((email) => !email.startsWith("*"));
+  },
   /** Adding an address makes Mailjet email it a link, which asks for the Mailjet login. */
   async addSender(ctx, email) {
     const there = named(await senders(ctx), email);

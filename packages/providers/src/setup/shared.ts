@@ -53,6 +53,8 @@ export type ServiceSetup = {
   domains?(ctx: ProviderCallContext): Promise<SetupDomain[]>;
   addDomain?(ctx: ProviderCallContext, name: string): Promise<SetupDomain>;
   verifyDomain?(ctx: ProviderCallContext, name: string): Promise<SetupDomain>;
+  /** Single addresses that are confirmed already. */
+  senders?(ctx: ProviderCallContext): Promise<string[]>;
   /** Makes the service email that address. Returns how it stands when it's there already. */
   addSender?(ctx: ProviderCallContext, email: string): Promise<SetupSender>;
   /** Only where addSender says "code". */

@@ -958,6 +958,59 @@ describe("one address, without DNS", () => {
     expect(again.sent.at(-1)?.body).toEqual({ otp: 123456 });
   });
 
+  it("lists the addresses that are confirmed already", async () => {
+    const sendgrid = fake("sendgrid", {
+      "GET /v3/verified_senders?limit=50": [
+        200,
+        {
+          results: [
+            { id: 1, from_email: "new@example.com", verified: false },
+            { id: 2, from_email: "me@example.com", verified: true },
+          ],
+        },
+      ],
+    });
+    expect(await sendgrid.setup.senders?.(sendgrid.ctx)).toEqual([
+      "me@example.com",
+    ]);
+    const mailjet = fake("mailjet", {
+      "GET /v3/REST/sender?Limit=1000": [
+        200,
+        {
+          Data: [
+            { ID: 1, Email: "*@example.com", Status: "Active" },
+            { ID: 2, Email: "me@example.com", Status: "Active" },
+            { ID: 3, Email: "new@example.com", Status: "Inactive" },
+          ],
+        },
+      ],
+    });
+    expect(await mailjet.setup.senders?.(mailjet.ctx)).toEqual([
+      "me@example.com",
+    ]);
+    const identity = { IdentityType: "EMAIL_ADDRESS", SendingEnabled: true };
+    const ses = fake("ses", {
+      "POST /v2/email/list-identities": [
+        200,
+        {
+          EmailIdentities: [
+            {
+              ...identity,
+              IdentityName: "me@example.com",
+              VerificationStatus: "SUCCESS",
+            },
+            {
+              ...identity,
+              IdentityName: "new@example.com",
+              VerificationStatus: "PENDING",
+            },
+          ],
+        },
+      ],
+    });
+    expect(await ses.setup.senders?.(ses.ctx)).toEqual(["me@example.com"]);
+  });
+
   it("sendgrid emails a link, once", async () => {
     const sender = {
       email: "orders@example.com",

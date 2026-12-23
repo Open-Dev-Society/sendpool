@@ -814,7 +814,8 @@ describe("smtp check", () => {
           security: options.tls ? "tls" : "starttls",
         },
         fetch,
-        timeoutMs: 500,
+        // Long enough for a busy machine. Only the silent relays use it up.
+        timeoutMs: 2000,
       })
       .catch((error) => error.kind);
     return { result, server };

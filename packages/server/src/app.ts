@@ -365,11 +365,20 @@ export function createApp(deps: AppDeps): Hono<{ Variables: Variables }> {
   const NOT_AN_ADDRESS = "Enter one email address, such as you@example.com.";
 
   app.get("/v1/providers/:id/domains", (c) =>
-    atService(c, c.req.param("id"), (setup, ctx) =>
-      setup.domains?.(ctx).then((data) => ({
-        senders: Boolean(setup.addSender),
-        data,
-      })),
+    atService(
+      c,
+      c.req.param("id"),
+      (setup, ctx) =>
+        setup.domains &&
+        Promise.all([
+          setup.domains(ctx),
+          // Null means the service didn't say, which is not the same as none.
+          setup.senders?.(ctx).catch(() => null) ?? [],
+        ]).then(([data, addresses]) => ({
+          senders: Boolean(setup.addSender),
+          addresses,
+          data,
+        })),
     ),
   );
 

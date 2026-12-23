@@ -155,6 +155,15 @@ export const ses: ServiceSetup = {
       throw error;
     }
   },
+  async senders(ctx) {
+    return (await all(ctx))
+      .filter(
+        (item) =>
+          item.VerificationStatus === "SUCCESS" && item.SendingEnabled === true,
+      )
+      .flatMap(({ IdentityName }) => asString(IdentityName) ?? [])
+      .filter((name) => name.includes("@"));
+  },
   /** AWS emails the address a link. */
   async addSender(ctx, email) {
     const there = await find(ctx, email);

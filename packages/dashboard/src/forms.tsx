@@ -810,7 +810,11 @@ export function TestSend({
   >(provider && !checked?.domains.length ? undefined : null);
   const [tracking, setTracking] = useState(false);
   useEffect(() => {
-    if (provider && known === undefined) unverified(provider).then(setKnown);
+    if (provider && known === undefined)
+      unverified(provider).then((answer) => {
+        setFrom((typed) => typed || answer.from);
+        setKnown(answer.known);
+      });
   }, [provider, known]);
   const id = provider?.id;
   useEffect(() => {

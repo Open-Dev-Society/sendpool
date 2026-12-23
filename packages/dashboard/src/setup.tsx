@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ProviderRecord, api } from "./api.ts";
 import { DocLink } from "./docs.tsx";
 import { Field, Icon, text } from "./ui.tsx";
@@ -19,23 +19,31 @@ type Domain = {
 type Sender = { email: string; verified: boolean; confirm: "code" | "link" };
 export type Senders =
   | { supported: false }
-  | { supported: true; senders: boolean; data: Domain[] };
+  | {
+      supported: true;
+      senders: boolean;
+      /** Single addresses it has confirmed. Null when it won't say. */
+      addresses: string[] | null;
+      data: Domain[];
+    };
 
 const pathOf = (provider: ProviderRecord) =>
   `/v1/providers/${encodeURIComponent(provider.id)}`;
 
-/** The domains a service knows, or null when this step has nothing to do there. */
+/** What is left to verify, or null for nothing, and an address that works already. */
 export async function unverified(
   provider: ProviderRecord,
-): Promise<(Senders & { supported: true }) | null> {
-  if (provider.kind === "smtp" || provider.kind === "mock") return null;
+): Promise<{ known: (Senders & { supported: true }) | null; from: string }> {
+  const nothing = { known: null, from: "" };
+  if (provider.kind === "smtp" || provider.kind === "mock") return nothing;
   // A key that may not read this can still send, so a refusal is not a no.
   const found = await api<Senders>(`${pathOf(provider)}/domains`).catch(
     () => null,
   );
-  return found?.supported && !found.data.some((domain) => domain.verified)
-    ? found
-    : null;
+  if (!found?.supported) return nothing;
+  const ready = found.data.find((domain) => domain.verified);
+  const from = found.addresses?.[0] ?? (ready ? `hello@${ready.name}` : "");
+  return { known: from || !found.addresses ? null : found, from };
 }
 
 const tracking = new Map<string, Promise<void>>();
@@ -74,7 +82,10 @@ export function Verify({
   onSkip: () => void;
 }) {
   const [email, setEmail] = useState("");
-  const [domain, setDomain] = useState<Domain | null>(known.data[0] ?? null);
+  const [domain, setDomain] = useState<Domain | null>(
+    // With several half-done domains, only the person knows which one they mean.
+    (known.data.length === 1 && known.data[0]) || null,
+  );
   const [sender, setSender] = useState<Sender | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -82,26 +93,61 @@ export function Verify({
   const [notYet, setNotYet] = useState("");
   const base = pathOf(provider);
 
-  const attempt = async (task: () => Promise<string | undefined>) => {
+  /** Counts screens. An answer to a question from an earlier one is dropped. */
+  const screen = useRef(0);
+  const form = useRef<HTMLFormElement>(null);
+  const leave = () => {
+    screen.current++;
+    setBusy(false);
+    setProblem("");
+    setNotYet("");
+  };
+  useEffect(
+    () => () => {
+      screen.current++;
+    },
+    [],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new screen starts at its first box
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("input")?.focus();
+  }, [domain, sender]);
+
+  /** The task says what to do with its answer, so that a late one can be ignored. */
+  const attempt = async (task: () => Promise<() => void>) => {
     if (busy) return;
+    const now = ++screen.current;
     setBusy(true);
     setProblem("");
     setNotYet("");
+    let then: () => void;
     try {
-      setNotYet((await task()) ?? "");
+      then = await task();
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : "Request failed.");
+      then = () =>
+        setProblem(
+          err instanceof TypeError
+            ? "Can't reach Sendpool."
+            : err instanceof Error
+              ? err.message
+              : "Request failed.",
+        );
     }
+    if (now !== screen.current) return;
     setBusy(false);
+    then();
   };
   const askSender = async () => {
     const answer = await api<{ sender: Sender }>(`${base}/senders`, {
       method: "POST",
       body: { email },
     });
-    if (answer.sender.verified) onReady(email);
-    else setSender(answer.sender);
-    return answer.sender.verified;
+    return () => {
+      if (answer.sender.verified) onReady(email);
+      else if (sender)
+        setNotYet("Not confirmed yet. Open the link in that email first.");
+      else setSender(answer.sender);
+    };
   };
   const showRecords = async () => {
     const name = email.split("@").pop() ?? "";
@@ -109,8 +155,8 @@ export function Verify({
       method: "POST",
       body: { name },
     });
-    if (answer.domain.verified) onReady(email);
-    else setDomain(answer.domain);
+    return () =>
+      answer.domain.verified ? onReady(email) : setDomain(answer.domain);
   };
   const checkRecords = async (name: string) => {
     let now = (
@@ -126,12 +172,14 @@ export function Verify({
       now =
         (list.supported && list.data.find((item) => item.name === name)) || now;
     }
-    if (now.verified) {
-      onReady(email.endsWith(`@${name}`) ? email : `hello@${name}`);
-      return;
-    }
-    if (now.records.length) setDomain(now);
-    return "Not found yet. New records can take a few hours to show up.";
+    return () => {
+      if (now.verified) {
+        onReady(email.endsWith(`@${name}`) ? email : `hello@${name}`);
+        return;
+      }
+      if (now.records.length) setDomain(now);
+      setNotYet("Not found yet. New records can take a few hours to show up.");
+    };
   };
 
   const trouble =
@@ -154,6 +202,10 @@ export function Verify({
           <DocLink page="verify" section="Add the DNS records">
             Where is that?
           </DocLink>
+        </p>
+        <p className="full hint">
+          If a name is refused or ends up doubled, leave {domain.name} out of
+          it.
         </p>
         <ul className="records full">
           {domain.records.map((record) => (
@@ -187,9 +239,8 @@ export function Verify({
           <button
             type="button"
             onClick={() => {
+              leave();
               setDomain(null);
-              setProblem("");
-              setNotYet("");
             }}
           >
             Use another address
@@ -210,27 +261,29 @@ export function Verify({
     return (
       <form
         key="confirm"
+        ref={form}
         className="fields"
         onSubmit={(event) => {
           event.preventDefault();
-          const code = text(new FormData(event.currentTarget).get("code"));
+          const code = text(
+            new FormData(event.currentTarget).get("code"),
+          ).replace(/\s/g, "");
           attempt(async () => {
-            if (sender.confirm === "link")
-              return (await askSender())
-                ? undefined
-                : "Not confirmed yet. Open the link in that email first.";
+            if (sender.confirm === "link") return askSender();
             const answer = await api<{ sender: Sender }>(
               `${base}/senders/${encodeURIComponent(sender.email)}/confirm`,
               { method: "POST", body: { code } },
             );
-            if (!answer.sender.verified) return "That code didn't work.";
-            onReady(sender.email);
+            return () =>
+              answer.sender.verified
+                ? onReady(sender.email)
+                : setNotYet("That code didn't work.");
           });
         }}
       >
         <p className="full">
-          {provider.name} sent an email to <b>{sender.email}</b>.
-          {sender.confirm === "link" ? " Open the link in it." : ""}
+          {sender.confirm === "link" ? "Open the link" : "Find the code"} in the
+          email from {provider.name} to <b>{sender.email}</b>.
         </p>
         {sender.confirm === "code" ? (
           <Field label="Code from the email" full>
@@ -248,9 +301,8 @@ export function Verify({
           <button
             type="button"
             onClick={() => {
+              leave();
               setSender(null);
-              setProblem("");
-              setNotYet("");
             }}
           >
             Back
@@ -262,17 +314,16 @@ export function Verify({
       </form>
     );
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const { submitter } = event.nativeEvent as SubmitEvent;
-    const dns = !known.senders || submitter?.getAttribute("value") === "domain";
-    attempt(async () => {
-      await (dns ? showRecords() : askSender());
-      return undefined;
-    });
-  };
   return (
-    <form key="ask" className="fields" onSubmit={submit}>
+    <form
+      key="ask"
+      ref={form}
+      className="fields"
+      onSubmit={(event) => {
+        event.preventDefault();
+        attempt(known.senders ? askSender : showRecords);
+      }}
+    >
       <p className="full">
         {provider.name} has to confirm that the address is yours.{" "}
         <DocLink page="verify" section="Who needs this">
@@ -282,6 +333,7 @@ export function Verify({
       <Field label="Address to send from" full>
         <input
           type="email"
+          data-first
           required
           placeholder="hello@example.com"
           value={email}
@@ -292,7 +344,14 @@ export function Verify({
       <div className="actions full">
         {skip}
         {known.senders ? (
-          <button type="submit" value="domain" aria-disabled={busy}>
+          // Not a submit button: Enter must never add a domain to someone's account.
+          <button
+            type="button"
+            aria-disabled={busy}
+            onClick={() => {
+              if (form.current?.reportValidity()) attempt(showRecords);
+            }}
+          >
             Verify the whole domain
           </button>
         ) : null}

@@ -699,7 +699,7 @@ describe("sendpool http", () => {
     };
     expect(await call("re/domains")).toEqual([
       200,
-      { supported: true, senders: false, data: [shown] },
+      { supported: true, senders: false, addresses: [], data: [shown] },
     ]);
     const one = [200, { supported: true, domain: shown }];
     expect(await call("re/domains", { name: "Example.com" })).toEqual(one);
@@ -751,6 +751,26 @@ describe("sendpool http", () => {
           "This Resend key can only send. Use a full access key to do this here.",
       },
     ]);
+    const brevoSays = async (answer: [number, unknown]) => {
+      answers = {
+        "GET /v3/senders/domains": [200, { domains: [] }],
+        "GET /v3/senders": answer,
+      };
+      return (await call("bv/domains"))[1];
+    };
+    expect(
+      await brevoSays([
+        200,
+        {
+          senders: [
+            { id: 1, email: "new@example.com", active: false },
+            { id: 2, email: "me@example.com", active: true },
+          ],
+        },
+      ]),
+    ).toMatchObject({ senders: true, addresses: ["me@example.com"], data: [] });
+    // Not knowing is not the same as having none.
+    expect(await brevoSays([500, {}])).toMatchObject({ addresses: null });
     answers = {
       "GET /v3/senders/domains": [401, { message: "Key not found" }],
     };

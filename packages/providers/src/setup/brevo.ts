@@ -66,11 +66,13 @@ async function get(
 }
 
 /** https://developers.brevo.com/reference/get-senders */
+async function senders(ctx: ProviderCallContext) {
+  const answer = asRecord(await caller(ctx, service)("GET", "/v3/senders"));
+  return list(answer.senders);
+}
+
 async function sender(ctx: ProviderCallContext, email: string) {
-  const { senders } = asRecord(
-    await caller(ctx, service)("GET", "/v3/senders"),
-  );
-  return list(senders).find(
+  return (await senders(ctx)).find(
     (item) => asString(item.email)?.toLowerCase() === email,
   );
 }
@@ -109,6 +111,11 @@ export const brevo: ServiceSetup = {
     const domain = await get(ctx, name).catch(saidNo);
     if (!domain) throw notThere(service, name);
     return domain;
+  },
+  async senders(ctx) {
+    return (await senders(ctx))
+      .filter(({ active }) => active === true)
+      .flatMap((item) => asString(item.email) ?? []);
   },
   /** https://developers.brevo.com/reference/create-sender : Brevo emails a 6-digit code. */
   async addSender(ctx, email) {
