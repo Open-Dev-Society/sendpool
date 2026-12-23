@@ -2,6 +2,7 @@ import {
   base64ToBytes,
   bytesToBase64,
   hex,
+  parseAddress,
   timingSafeEqualString,
   utf8,
 } from "@opendevsociety/sendpool-core";
@@ -57,6 +58,8 @@ export function event(
   type: EventType,
   fields: Omit<NormalizedEvent, "type" | "suppress"> & { suppress?: boolean },
 ): NormalizedEvent {
+  // Some services pass on "Ada <ada@example.com>", and Mailgun can send "[REDACTED]".
+  const email = fields.email && parseAddress(fields.email).email.toLowerCase();
   const suppress =
     fields.suppress ??
     (type === "bounced" || type === "complained" || type === "unsubscribed");
@@ -64,7 +67,7 @@ export function event(
     type,
     suppress,
     providerMessageId: fields.providerMessageId,
-    email: fields.email?.toLowerCase(),
+    email: email?.includes("@") ? email : undefined,
     reason: fields.reason,
     occurredAt: fields.occurredAt,
   };
@@ -98,15 +101,22 @@ export async function verifySharedSecret(
   return false;
 }
 
-/** Resend signs webhooks with Svix. `secret` is the whsec_ value from the Resend dashboard. */
+/**
+ * Resend signs webhooks with Svix. `secret` is the whsec_ value from the Resend dashboard.
+ * https://docs.svix.com/receiving/verifying-payloads/how-manual : the timestamp is the time of
+ * this attempt, so one more than five minutes off (Svix's own limit) is a replay.
+ */
 export async function verifySvix(
   input: WebhookInput,
   secret: string,
+  now = new Date(),
 ): Promise<boolean> {
   const id = input.headers["svix-id"];
   const timestamp = input.headers["svix-timestamp"];
   const signature = input.headers["svix-signature"];
   if (!id || !timestamp || !signature) return false;
+  if (!(Math.abs(now.getTime() / 1000 - Number(timestamp)) <= 300))
+    return false;
   const raw = secret.startsWith("whsec_")
     ? secret.slice("whsec_".length)
     : secret;
@@ -137,7 +147,61 @@ export async function verifySvix(
   });
 }
 
-/** Mailgun signs `timestamp + token` with the webhook signing key. */
+/** SendGrid's "verification key": a P-256 public key as base64 SPKI. */
+export function isSendgridKey(secret: string | undefined): secret is string {
+  return secret?.trim().startsWith("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcD") ?? false;
+}
+
+/**
+ * https://www.twilio.com/docs/sendgrid/for-developers/tracking-events/getting-started-event-webhook-security-features
+ * ECDSA with SHA-256 over timestamp + raw body.
+ */
+export async function verifySendgrid(
+  input: WebhookInput,
+  publicKey: string,
+): Promise<boolean> {
+  const signature = input.headers["x-twilio-email-event-webhook-signature"];
+  const timestamp = input.headers["x-twilio-email-event-webhook-timestamp"];
+  if (!signature || !timestamp) return false;
+  try {
+    const key = await crypto.subtle.importKey(
+      "spki",
+      base64ToBytes(publicKey.trim()),
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    return await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      derToRaw(base64ToBytes(signature)),
+      utf8(timestamp + input.rawBody),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The signature arrives as DER, SEQUENCE { INTEGER r, INTEGER s }. WebCrypto wants 32 bytes of each. */
+function derToRaw(der: Uint8Array): Uint8Array {
+  const raw = new Uint8Array(64);
+  let at = 2;
+  for (const end of [32, 64]) {
+    const length = der[at + 1] ?? 0;
+    const start = at + 2;
+    at = start + length;
+    // A leading zero only marks the number as positive.
+    const digits = der.subarray(der[start] === 0 ? start + 1 : start, at);
+    raw.set(digits, end - digits.length);
+  }
+  return raw;
+}
+
+/**
+ * Mailgun signs `timestamp + token` with the webhook signing key. A subaccount's event also
+ * carries `parent-signature`, made with the primary account's key.
+ * https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/securing-webhooks
+ */
 export async function verifyMailgun(
   input: WebhookInput,
   signingKey: string,
@@ -146,8 +210,8 @@ export async function verifyMailgun(
   const signature = asRecord(body.signature);
   const timestamp = asString(signature.timestamp);
   const token = asString(signature.token);
-  const expected = asString(signature.signature);
-  if (!timestamp || !token || !expected) return false;
+  const given = [signature.signature, signature["parent-signature"]];
+  if (!timestamp || !token) return false;
   const key = await crypto.subtle.importKey(
     "raw",
     utf8(signingKey),
@@ -158,7 +222,9 @@ export async function verifyMailgun(
   const mac = hex(
     await crypto.subtle.sign("HMAC", key, utf8(`${timestamp}${token}`)),
   );
-  return timingSafeEqualString(mac, expected);
+  return given.some(
+    (value) => typeof value === "string" && timingSafeEqualString(value, mac),
+  );
 }
 
 export async function hmacBase64(

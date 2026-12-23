@@ -2364,8 +2364,9 @@ dialog .well:has(> .picker) > input {
   line-height: 20px;
 }
 .plan label:has(:checked) {
-  color: rgb(255 255 255 / 88%);
-  background: var(--lit);
+  color: #fff;
+  background: linear-gradient(rgb(0 12 44 / 24%), rgb(0 12 44 / 24%)),
+    var(--lit);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
 }
 .plan label:has(:focus-visible) {
@@ -3132,4 +3133,60 @@ dialog .well:has(> .picker) > input {
 }
 .stage :is(small.bad, .why) {
   color: #ffc4bf;
+}
+
+/* DNS records to paste somewhere else: every part is a copy button. */
+.records {
+  display: grid;
+  gap: 14px;
+}
+.records li {
+  display: grid;
+  gap: 6px;
+}
+.records strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.records strong .icon {
+  color: var(--mint);
+}
+.records button {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 14px;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  text-align: left;
+}
+.records small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.records code {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wait {
+  padding: 26px 0;
+  color: var(--soft);
+  text-align: center;
+}
+.actions > .link {
+  margin-right: auto;
+}
+@media (max-width: 639px) {
+  .actions:has(> .link) {
+    flex-wrap: wrap;
+  }
+  .actions:has(> .link) > .primary {
+    order: -1;
+    width: 100%;
+  }
 }

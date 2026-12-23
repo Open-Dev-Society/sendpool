@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ClipboardEvent, useEffect, useState } from "react";
 import type { Shell } from "./App.tsx";
 import {
   type CatalogEntry,
@@ -12,6 +12,7 @@ import {
   seedOf,
 } from "./api.ts";
 import { Avatar } from "./logos.tsx";
+import { type Senders, Verify, track, unverified } from "./setup.tsx";
 import { Dialog, Field, Icon, full, numberOrNull, text } from "./ui.tsx";
 
 function providerBody(entry: CatalogEntry, data: FormData) {
@@ -41,13 +42,21 @@ function Secret({
   field,
   saved,
   value,
-}: { field: CatalogField; saved: boolean; value?: string }) {
+  first,
+}: {
+  field: CatalogField;
+  saved: boolean;
+  value?: string;
+  /** The box to start typing in. */
+  first?: boolean;
+}) {
   return (
     <input
       name={`secret.${field.key}`}
       type="password"
       autoComplete="off"
       defaultValue={value}
+      data-first={first || undefined}
       required={field.required && !saved}
       title={[saved && "Saved. Type to replace it.", field.hint]
         .filter(Boolean)
@@ -153,7 +162,7 @@ function Fields({
   const getKey =
     keyUrl && !provider ? (
       <a className="get" href={keyUrl} target="_blank" rel="noreferrer">
-        {service ? "Get your login" : "Get your key"}
+        {service && !login ? "Get your login" : "Get your key"}
       </a>
     ) : undefined;
   const control = (field: CatalogField) => (
@@ -165,7 +174,11 @@ function Fields({
       full
     >
       {entry.secretFields.includes(field) ? (
-        <Secret field={field} saved={Boolean(provider)} />
+        <Secret
+          field={field}
+          saved={Boolean(provider)}
+          first={Boolean(login) && field.key === "apiSecret"}
+        />
       ) : (
         <Config
           field={{
@@ -255,7 +268,12 @@ function Fields({
           link={getKey}
           full
         >
-          <Secret field={main} saved={Boolean(provider)} value={pasted} />
+          <Secret
+            field={main}
+            saved={Boolean(provider)}
+            value={pasted}
+            first={!provider}
+          />
         </Field>
       ) : null}
       {required.map(control)}
@@ -472,19 +490,21 @@ export function NewProvider({
     setProblem("");
     setPaid(false);
   };
-  /** A pasted key says which service it belongs to. */
-  const search = (value: string) => {
-    const key = value.trim();
+  /** A pasted key says which service it belongs to. Typing never jumps. */
+  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const key = event.clipboardData
+      .getData("text")
+      .trim()
+      .replace(/^Bearer\s+|^["']|["']$/g, "");
     const owner = services.find(
       ({ entry, regions }) =>
         !regions.length &&
         entry.keyPrefix &&
         key.startsWith(entry.keyPrefix) &&
-        // Long enough to be a key, not a word being typed.
-        key.length >= entry.keyPrefix.length + 12,
+        /^\S{16,}$/.test(key),
     );
-    setQuery(owner ? "" : value);
     if (!owner) return;
+    event.preventDefault();
     pick(owner);
     setPasted(key);
   };
@@ -525,7 +545,8 @@ export function NewProvider({
           autoComplete="off"
           spellCheck={false}
           value={query}
-          onChange={(event) => search(event.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
+          onPaste={paste}
         />
         {found.length > 0 ? (
           <div className="picker">
@@ -761,6 +782,7 @@ const remember = (to: string) => {
 
 export function TestSend({
   provider,
+  meta,
   run,
   onClose,
   checked,
@@ -773,6 +795,14 @@ export function TestSend({
   const [check, setCheck] = useState(checked);
   const [problem, setProblem] = useState("");
   const [from, setFrom] = useState(() => senderOf(checked));
+  // Undefined while it's being asked, null when there is nothing left to verify.
+  const [known, setKnown] = useState<
+    (Senders & { supported: true }) | null | undefined
+  >(provider && !checked?.domains.length ? undefined : null);
+  const [tracking, setTracking] = useState(false);
+  useEffect(() => {
+    if (provider && known === undefined) unverified(provider).then(setKnown);
+  }, [provider, known]);
   const id = provider?.id;
   useEffect(() => {
     if (!id || checked) return;
@@ -794,8 +824,31 @@ export function TestSend({
   const [result, setResult] = useState<SendRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const off = provider?.enabled === false;
+  if (provider && known === undefined)
+    return (
+      <Dialog title={`Test ${provider.name}`} onClose={onClose}>
+        <p className="wait" aria-live="polite">
+          Looking for your verified addresses
+        </p>
+      </Dialog>
+    );
+  if (provider && known)
+    return (
+      <Dialog key="verify" title="Verify your address" onClose={onClose}>
+        <Verify
+          provider={provider}
+          known={known}
+          onReady={(address) => {
+            setFrom(address);
+            setKnown(null);
+          }}
+          onSkip={() => setKnown(null)}
+        />
+      </Dialog>
+    );
   return (
     <Dialog
+      key="test"
       title={provider ? `Test ${provider.name}` : "Send a test"}
       onClose={onClose}
     >
@@ -872,6 +925,24 @@ export function TestSend({
             <Icon name="check" /> Accepted
             {provider ? "" : ` by ${result.provider}`}. Check the inbox.
           </output>
+        ) : null}
+        {result &&
+        provider &&
+        !tracking &&
+        !["smtp", "mock"].includes(provider.kind) &&
+        meta.publicUrl?.startsWith("https:") ? (
+          <button
+            type="button"
+            className="full"
+            title="See when each email is delivered or bounces"
+            onClick={async () =>
+              setTracking(
+                await run(() => track(provider), "Delivery tracking is on"),
+              )
+            }
+          >
+            Turn on delivery tracking
+          </button>
         ) : null}
         <button
           type="submit"

@@ -7,9 +7,11 @@ import { basicAuth, endpoint, requestJson } from "../http.ts";
 import {
   asRecord,
   asString,
+  bareId,
   event,
-  isSoft,
+  eventMap,
   parseJson,
+  unixTime,
   verifyMailgun,
 } from "../webhook.ts";
 import { extra, plan, probe, requireKey, verified } from "./shared.ts";
@@ -63,7 +65,7 @@ export const mailgun: ProviderAdapter = {
       fetch: ctx.fetch,
       timeoutMs: ctx.timeoutMs,
     });
-    const id = asString(asRecord(result.json).id)?.replace(/^<|>$/g, "");
+    const id = bareId(asRecord(result.json).id);
     if (!id)
       throw new ProviderSendError(
         "Mailgun did not return an id.",
@@ -115,72 +117,54 @@ export const mailgun: ProviderAdapter = {
     if (!ctx.secrets.webhookSecret) return true;
     return verifyMailgun(input, ctx.secrets.webhookSecret);
   },
+  /**
+   * https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/webhook-payloads
+   * https://documentation.mailgun.com/docs/mailgun/user-manual/reporting/metric-definitions :
+   * "permanent" only means Mailgun stopped trying. bounce-type says whether it was hard.
+   */
   parseWebhook(input) {
-    const body = asRecord(parseJson(input.rawBody));
-    const data = asRecord(body["event-data"]);
-    const name = asString(data.event);
-    const message = asRecord(asRecord(data.message).headers);
-    const providerMessageId = asString(message["message-id"])?.replace(
-      /^<|>$/g,
-      "",
-    );
-    const email = asString(data.recipient);
+    const data = asRecord(asRecord(parseJson(input.rawBody))["event-data"]);
+    let type = mailgunEvents.get(asString(data.event));
+    if (!type) return [];
     const delivery = asRecord(data["delivery-status"]);
-    const reason =
-      asString(delivery.description) ??
-      asString(delivery.message) ??
-      asString(data.reason);
-    const occurredAt = asString(data.timestamp)
-      ? new Date(Number(data.timestamp) * 1000).toISOString()
-      : undefined;
-    if (name === "delivered")
-      return [
-        event("delivered", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "opened")
-      return [
-        event("opened", {
-          providerMessageId,
-          email,
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "clicked")
-      return [
-        event("clicked", {
-          providerMessageId,
-          email,
-          reason: asString(asRecord(data.url).url) ?? asString(data.url),
-          occurredAt,
-          suppress: false,
-        }),
-      ];
-    if (name === "unsubscribed")
-      return [event("unsubscribed", { providerMessageId, email, occurredAt })];
-    if (name === "complained")
-      return [event("complained", { providerMessageId, email, occurredAt })];
-    if (name === "failed") {
-      const permanent =
-        asString(data.severity) === "permanent" && !isSoft(reason);
-      return [
-        event(permanent ? "bounced" : "deferred", {
-          providerMessageId,
-          email,
-          reason,
-          occurredAt,
-          suppress: permanent,
-        }),
-      ];
-    }
-    return [];
+    const cause = asString(data.reason);
+    const bounce = asString(delivery["bounce-type"]);
+    if (
+      data.event === "failed" &&
+      (data.severity !== "permanent" || bounce === "soft")
+    )
+      type = "deferred";
+    const hard =
+      bounce === "hard" ||
+      (!bounce && cause === "bounce") ||
+      cause?.startsWith("suppress-");
+    return [
+      event(type, {
+        providerMessageId: bareId(
+          asRecord(asRecord(data.message).headers)["message-id"],
+        ),
+        email: asString(data.recipient),
+        reason:
+          type === "bounced" || type === "deferred"
+            ? (asString(delivery.description) ??
+              asString(delivery.message) ??
+              cause)
+            : asString(data.url),
+        occurredAt: unixTime(data.timestamp),
+        suppress: type === "bounced" ? hard === true : undefined,
+      }),
+    ];
   },
 };
+
+const mailgunEvents = eventMap({
+  delivered: "delivered",
+  failed: "bounced",
+  complained: "complained",
+  unsubscribed: "unsubscribed",
+  opened: "opened",
+  clicked: "clicked",
+});
 
 function toBufferSource(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
