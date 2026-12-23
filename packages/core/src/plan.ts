@@ -108,6 +108,19 @@ export function planRoute(input: RoutePlanInput): RoutePlan {
     return { order, skipped };
   }
 
+  // A mock accepts email and delivers none. Next to a real provider, even a full or
+  // resting one, it would report lost email as sent, so it only runs when asked for by id.
+  if (input.providers.some(({ kind, enabled }) => enabled && kind !== "mock")) {
+    for (let i = eligible.length - 1; i >= 0; i--) {
+      if (eligible[i]?.kind !== "mock") continue;
+      skipped.push({
+        id: eligible[i]?.id ?? "",
+        reason: "test provider, real ones are connected",
+      });
+      eligible.splice(i, 1);
+    }
+  }
+
   if (input.strategy === "round-robin") {
     const ordered = sortPool("failover", eligible, input.recipientCount);
     if (ordered.length === 0)

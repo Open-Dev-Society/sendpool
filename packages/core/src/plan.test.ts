@@ -63,6 +63,35 @@ describe("planRoute", () => {
     ]);
   });
 
+  it("never lets a mock take email meant for real providers", () => {
+    const mock = provider({ id: "mock", priority: 1 });
+    const real = provider({ id: "real", kind: "resend", dailyLimit: 1 });
+    const order = (
+      providers: ProviderSnapshot[],
+      extra: Partial<Parameters<typeof planRoute>[0]> = {},
+    ) =>
+      planRoute({
+        strategy: "failover",
+        providers,
+        recipientCount: 1,
+        now,
+        ...extra,
+      }).order;
+    for (const strategy of [
+      "failover",
+      "cost",
+      "quota",
+      "round-robin",
+    ] as const)
+      expect(order([mock, real], { strategy })).toEqual(["real"]);
+    // Not even when the real one is full: a failed send is better than a lost one.
+    expect(order([mock, { ...real, dailyUsed: 1 }])).toEqual([]);
+    // Asked for by name, or alone, it still works for trying things out.
+    expect(order([mock, real], { preferred: "mock" })).toEqual(["mock"]);
+    expect(order([mock])).toEqual(["mock"]);
+    expect(order([mock, { ...real, enabled: false }])).toEqual(["mock"]);
+  });
+
   it("does not start a send that would cross a ceiling", () => {
     const plan = planRoute({
       strategy: "failover",
