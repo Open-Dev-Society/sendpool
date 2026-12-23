@@ -35,6 +35,24 @@ export function parseJson(raw: string): unknown {
   }
 }
 
+/** A service's event names. A Map, so a name such as "constructor" is unknown like any other. */
+export function eventMap(
+  names: Record<string, EventType>,
+): Map<string | undefined, EventType> {
+  return new Map(Object.entries(names));
+}
+
+/** ISO time from a Unix timestamp in seconds. Anything that isn't one gives undefined, never a throw. */
+export function unixTime(value: unknown): string | undefined {
+  const date = new Date(Number(asString(value)) * 1000);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+/** A Message-ID without its angle brackets, so what send() stores equals what a webhook sends. */
+export function bareId(value: unknown): string | undefined {
+  return asString(asString(value)?.replace(/^<|>$/g, ""));
+}
+
 export function event(
   type: EventType,
   fields: Omit<NormalizedEvent, "type" | "suppress"> & { suppress?: boolean },

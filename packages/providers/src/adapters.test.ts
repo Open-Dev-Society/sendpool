@@ -739,6 +739,77 @@ describe("adapter webhooks", () => {
   });
 });
 
+describe("webhook payloads copied from the official docs", () => {
+  const call = { providerId: "p", secrets: { apiKey: "k" }, config: {}, fetch };
+  const read = async (adapter: ProviderAdapter, payload: unknown) =>
+    adapter.parseWebhook(raw(payload), call);
+
+  it("reads Brevo", async () => {
+    // https://developers.brevo.com/docs/transactional-webhooks
+    // The docs print "id": xxxxx, which isn't JSON; it is 1 here.
+    const common = {
+      email: "example@domain.com",
+      id: 1,
+      date: "2020-10-09 00:00:00",
+      ts: 1604933619,
+      "message-id": "201798300811.5787683@relay.domain.com",
+      ts_event: 1604933654,
+      subject: "My first Transactional",
+      "X-Mailin-custom": "some_custom_header",
+      sending_ip: "xxx.xxx.xxx.xxx",
+      template_id: 22,
+      tags: ["transac_messages"],
+      source: "automation",
+      step_id: 2,
+      workflow_id: 120,
+    };
+    const expected = {
+      email: "example@domain.com",
+      providerMessageId: "201798300811.5787683@relay.domain.com",
+      occurredAt: "2020-11-09T14:54:14.000Z",
+    };
+    for (const [event, type, suppress] of [
+      ["delivered", "delivered", false],
+      ["hard_bounce", "bounced", true],
+      ["invalid_email", "bounced", true],
+      ["blocked", "bounced", true],
+      ["soft_bounce", "deferred", false],
+      ["deferred", "deferred", false],
+      ["spam", "complained", true],
+      ["unsubscribed", "unsubscribed", true],
+      ["unique_opened", "opened", false],
+      ["opened", "opened", false],
+      ["click", "clicked", false],
+    ] as const) {
+      expect(await read(brevo, { event, ...common })).toMatchObject([
+        { ...expected, type, suppress },
+      ]);
+    }
+    // A hard bounce stays one, whatever its reason says.
+    expect(
+      await read(brevo, {
+        event: "hard_bounce",
+        ...common,
+        reason: "550 temporary-looking text, timeout",
+      }),
+    ).toMatchObject([{ type: "bounced", suppress: true }]);
+    for (const event of ["request", "error", "proxy_open", "constructor", ""])
+      expect(await read(brevo, { event, ...common })).toEqual([]);
+
+    // https://developers.brevo.com/reference/send-transac-email and docs/how-to-use-webhooks:
+    // the same id, with angle brackets.
+    const id = "<201798300811.5787683@relay.domain.com>";
+    const sent = await brevo.send(
+      email,
+      ctx(async () => jsonResponse({ messageId: id }, 201)),
+    );
+    expect(sent.providerMessageId).toBe(expected.providerMessageId);
+    expect(
+      await read(brevo, { event: "delivered", ...common, "message-id": id }),
+    ).toMatchObject([expected]);
+  });
+});
+
 describe("mock provider", () => {
   it("fails over styles of error and synthesizes a bounce", async () => {
     await expect(
