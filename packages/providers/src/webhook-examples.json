@@ -1667,5 +1667,134 @@
       "bounceType": "Transient",
       "transientBounce": true
     }
+  },
+  "elasticemail": {
+    "source": "https://docs.elasticemail.com/docs/webhooks/event-types",
+    "Sent": {
+      "transaction": "00000000-0000-4000-8000-000000000001",
+      "to": "ann@example.com",
+      "from": "hello@yourdomain.com",
+      "date": "9/29/2026 1:02:03 PM",
+      "status": "Sent",
+      "channel": null,
+      "account": "you@yourdomain.com",
+      "category": "Unknown",
+      "subject": "Your invoice",
+      "messageid": "EXAMPLE-MESSAGE-ID-0001"
+    },
+    "Error": {
+      "transaction": "00000000-0000-4000-8000-000000000004",
+      "to": "nobody@example.com",
+      "from": "hello@yourdomain.com",
+      "date": "9/29/2026 1:02:03 PM",
+      "status": "Error",
+      "channel": null,
+      "account": "you@yourdomain.com",
+      "category": "NoMailbox",
+      "postback": "order-1042",
+      "subject": "Your invoice",
+      "messageid": "EXAMPLE-MESSAGE-ID-0004"
+    },
+    "AbuseReport": {
+      "transaction": "00000000-0000-4000-8000-000000000005",
+      "to": "ann@example.com",
+      "from": "hello@yourdomain.com",
+      "date": "9/29/2026 1:02:03 PM",
+      "status": "AbuseReport",
+      "channel": "September newsletter",
+      "account": "you@yourdomain.com",
+      "category": "Unknown",
+      "subject": "Our September news",
+      "messageid": "EXAMPLE-MESSAGE-ID-0005"
+    },
+    "Unsubscribed": {
+      "transaction": "00000000-0000-4000-8000-000000000006",
+      "to": "ann@example.com",
+      "from": "hello@yourdomain.com",
+      "date": "9/29/2026 1:02:03 PM",
+      "status": "Unsubscribed",
+      "channel": "September newsletter",
+      "account": "you@yourdomain.com",
+      "category": "Unknown",
+      "postback": "user-42",
+      "subject": "Our September news",
+      "messageid": "EXAMPLE-MESSAGE-ID-0006"
+    },
+    "Clicked": {
+      "transaction": "00000000-0000-4000-8000-000000000003",
+      "to": "ann@example.com",
+      "from": "hello@yourdomain.com",
+      "date": "9/29/2026 1:02:03 PM",
+      "status": "Clicked",
+      "channel": null,
+      "account": "you@yourdomain.com",
+      "category": "Unknown",
+      "target": "https://yourdomain.com/invoices/42",
+      "ip": "203.0.113.7",
+      "subject": "Your invoice",
+      "messageid": "EXAMPLE-MESSAGE-ID-0003"
+    }
+  },
+  "sparkpost": {
+    "source": "https://developers.sparkpost.com/api/webhooks/",
+    "bounce": {
+      "msys": {
+        "message_event": {
+          "amp_enabled": true,
+          "bounce_class": "1",
+          "campaign_id": "Example Campaign Name",
+          "click_tracking": true,
+          "customer_id": "1",
+          "delv_method": "esmtp",
+          "device_token": "45c19189783f867973f6e6a5cca60061ffe4fa77c547150563a1192fa9847f8a",
+          "error_code": "554",
+          "event_id": "92356927693813856",
+          "friendly_from": "sender@example.com",
+          "initial_pixel": true,
+          "injection_time": "2016-04-18T14:25:07.000Z",
+          "injection_time_ms": "1460989507000",
+          "ip_address": "18.236.253.72",
+          "ip_pool": "example-ip-pool",
+          "mailbox_provider": "Gsuite",
+          "mailbox_provider_region": "Europe - UK",
+          "message_id": "000443ee14578172be22",
+          "msg_from": "sender@example.com",
+          "msg_size": "1337",
+          "num_retries": "2",
+          "open_tracking": true,
+          "rcpt_meta": {
+            "customKey": "customValue"
+          },
+          "rcpt_tags": ["male", "US"],
+          "rcpt_to": "recipient@example.com",
+          "rcpt_hash": "2aae6c35c94fcfb415dbe95f408b9ce91ee846ed",
+          "raw_rcpt_to": "recipient@example.com",
+          "rcpt_type": "cc",
+          "raw_reason": "MAIL REFUSED - IP (17.99.99.99) is in black list",
+          "reason": "MAIL REFUSED - IP (a.b.c.d) is in black list",
+          "recipient_domain": "example.com",
+          "recv_method": "esmtp",
+          "routing_domain": "example.com",
+          "scheduled_time": "1588348800",
+          "sending_ip": "18.236.253.72",
+          "sms_coding": "ASCII",
+          "sms_dst": "7876712656",
+          "sms_dst_npi": "E164",
+          "sms_dst_ton": "International",
+          "sms_src": "1234",
+          "sms_src_npi": "E164",
+          "sms_src_ton": "Unknown",
+          "subaccount_id": "101",
+          "subject": "Summer deals are here!",
+          "template_id": "templ-1234",
+          "template_version": "1",
+          "timestamp": "1460989507",
+          "timestamp_ms": "1460989507000",
+          "transactional": "1",
+          "transmission_id": "65832150921904138",
+          "type": "bounce"
+        }
+      }
+    }
   }
 }
